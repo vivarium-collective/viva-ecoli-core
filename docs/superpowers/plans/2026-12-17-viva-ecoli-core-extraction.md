@@ -14,7 +14,7 @@
 
 - Package import path is `viva_ecoli_core`. **No `v2ecoli` import survives in engine code** (enforced by a test).
 - `ecoli-sources` pinned at `rev 86607c4dff73f56a33844bf4941804827d14a190`.
-- `scipy<1.18` (ParCa `CubicSpline`/`PPoly` pickles are not portable across the bump).
+- `scipy>=1.14,<1.17` — the authoritative pin copied verbatim from `v2ecoli/pyproject.toml` (ParCa interpolate/pickle portability; `scipy.interpolate` refactors and `array_api_compat` removal break ParCa pickles above the cap). The frozen golden must be captured in an env honoring this pin and record the exact scipy version in its metadata.
 - `numpy>=2`, build backend `setuptools>=68` + `cython`.
 - Public API mirrors `v2ecoli/__init__.py`: `build_composite`, `build_core`, `register_types`.
 - Parity = **gate, not cage**: the committed golden changes only via a deliberate, explained commit; the gate never auto-updates.

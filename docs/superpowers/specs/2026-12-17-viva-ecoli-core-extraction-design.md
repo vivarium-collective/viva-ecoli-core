@@ -260,8 +260,9 @@ different questions. Phase 1 uses the first as its blocking gate.**
   composite is obtained in CI the **same way `v2ecoli` CI obtains it today**
   (from `ecoli-sources`/workspace/cache — reuse, don't invent); if no such CI
   provisioning exists yet, regenerating ParCa in CI (minutes) is the fallback.
-  The gate environment must honor the `scipy<1.18` pin (ParCa pickles are
-  scipy-version-fragile).
+  The gate environment must honor the `scipy>=1.14,<1.17` pin (authoritative in
+  `v2ecoli/pyproject.toml`; ParCa pickles are scipy-version-fragile) and record
+  the exact scipy version in the golden metadata.
 
 Builder decides (§8): bit-identical vs per-observable tolerance in the signature
 comparison, and the exact (seed, condition, n_steps) of the golden — but the
