@@ -9,10 +9,10 @@ description = "Pure E. coli whole-cell simulator engine on process-bigraph (extr
 readme = "README.md"
 requires-python = "==3.12.12"
 dependencies = [
-    "viva-discovery-engine>=0.1,<0.3",
-    "bigraph-schema>=0.0.60",
-    "process-bigraph>=0.0.38",
-    "viva-superpowers",
+    "viva-discovery-engine>=0.9.8,<0.10",
+    "bigraph-schema>=1.8.4",
+    "process-bigraph>=1.11.0",
+    "viva-superpowers>=0.28.0",
     # Shared source of truth for workspace-layout logic (WorkspacePaths,
     # find_workspace_root, study_dir, package_slug). Replaces v2ecoli's own
     # divergent study-dir resolvers + root-walkers. Git source pinned below.
@@ -29,7 +29,7 @@ dependencies = [
     # types); declared directly so [tool.uv.sources] below resolves its git
     # source (uv applies sources to direct deps, not arbitrary transitive ones).
     "investigation-contracts",
-    "vEcoli[dev]>=1.1.0",
+    "vEcoli>=1.1.0",
     "viva-munk>=0.0.1",
     # viva-munk's __init__.py imports from spatio_flux.processes.particles
     # AND spatio_flux.visualizations at module-import time. We pin via
@@ -120,8 +120,23 @@ testpaths = ["tests"]
 timeout = 120
 timeout_method = "thread"
 
+[tool.setuptools.package-data]
+# Ship the ParCa override files; bulk KB data is provided by the ecoli-sources bundle.
+"viva_ecoli_core.processes.parca.reconstruction.ecoli" = ["flat_overrides/*", "parca_overrides.tsv"]
+# Cython sources + pickled library defaults the engine loads at runtime.
+"viva_ecoli_core.processes.parca.wholecell.utils" = ["*.pyx", "*.pxd"]
+"viva_ecoli_core.library" = ["*.pickle"]
+
 [tool.setuptools]
 packages = { find = { where = ["."], include = ["viva_ecoli_core*"] } }
+
+[tool.uv]
+override-dependencies = [
+    "process-bigraph @ git+https://github.com/vivarium-collective/process-bigraph.git@8c422be8a68ecbbc0511479498190dbc6c6bd403",
+    "bigraph-schema>=1.8.4",
+    "viva-superpowers>=0.28.0",
+    "pbg-superpowers>=0.28.0",
+]
 
 [tool.uv.sources]
 # process-bigraph `main` at 55b70676 = #209 merged (2026-09-12): the events

@@ -1,0 +1,514 @@
+"""
+SimulationData for Ecoli
+
+Raw data processed into forms convenient for whole-cell modeling
+
+"""
+
+from __future__ import annotations
+
+import collections
+
+import numpy as np
+
+# Data classes
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.getter_functions import (
+    GetterFunctions,
+    EXCLUDED_RNA_TYPES,
+)
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.molecule_groups import MoleculeGroups
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.molecule_ids import MoleculeIds
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.constants import Constants
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.common_names import CommonNames
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.state.internal_state import InternalState
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.state.external_state import ExternalState
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.process.process import Process
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.growth_rate_dependent_parameters import (
+    Mass,
+    GrowthRateParameters,
+)
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.relation import Relation
+from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.adjustments import Adjustments
+from viva_ecoli_core.processes.parca.wholecell.utils.fitting import normalize
+
+
+VERBOSE = False
+
+
+class SimulationDataEcoli(object):
+    """SimulationDataEcoli"""
+
+    def __init__(self):
+        # Doubling time (used in fitting)
+        self.doubling_time = None
+
+    def initialize(self, raw_data, basal_expression_condition="M9 Glucose minus AAs",
+                   rnaseq_source="reference", rnaseq_cross_fill=True):
+        """Build sim_data from raw_data.
+
+        ``rnaseq_source`` (``reference`` | ``experimental``) selects which
+        transcriptome tier basal cistron expression is built from, and
+        ``rnaseq_cross_fill`` says whether model genes the experimental dataset
+        does not measure are filled from the basal reference tier. Both live
+        HERE, on sim_data, rather than on the KnowledgeBase: the CLI injects a
+        KB while the composite path builds one, but both converge on this
+        method, so this is the only field both entry points can share. The
+        KnowledgeBase loads both TPM tables unconditionally and gates on
+        neither.
+
+        The selector is not trusted to have worked — ``transcription.py``
+        stamps what it actually did onto ``sim_data.rnaseq_provenance`` and
+        cross-checks it against what was declared here.
+        """
+        from viva_ecoli_core.processes.parca.reconstruction.ecoli.dataclasses.process.transcription import (
+            RNASEQ_SOURCES,
+        )
+
+        if rnaseq_source not in RNASEQ_SOURCES:
+            # Fail early and by name. A typo'd selector silently falling back to
+            # the reference tier is the failure mode this whole path exists to
+            # remove.
+            raise ValueError(
+                f"rnaseq_source must be one of {list(RNASEQ_SOURCES)}, "
+                f"got {rnaseq_source!r}")
+
+        self.operons_on = raw_data.operons_on
+        self.stable_rrna = raw_data.stable_rrna
+
+        self._add_condition_data(raw_data)
+        self.condition = "basal"
+        self.doubling_time = self.condition_to_doubling_time[self.condition]
+
+        # TODO: Check that media condition is valid
+        self.basal_expression_condition = basal_expression_condition
+        self.rnaseq_source = rnaseq_source
+        self.rnaseq_cross_fill = bool(rnaseq_cross_fill)
+        #: Set by Transcription at the moment the selector takes effect.
+        #: Pre-seeded so a sim_data whose transcription build was skipped never
+        #: LOOKS like a reference-tier fit.
+        self.rnaseq_provenance = None
+
+        self._add_molecular_weight_keys(raw_data)
+        self._add_compartment_keys(raw_data)
+        self._add_base_codes(raw_data)
+
+        # General helper functions (have no dependencies)
+        self.common_names = CommonNames(raw_data)
+        self.constants = Constants(raw_data)
+        self.adjustments = Adjustments(raw_data)
+
+        # Reference helper function for molecule IDs (can depend on preceding
+        # helper functions)
+        self.molecule_ids = MoleculeIds(raw_data, self)
+
+        # Reference helper function for molecule groups (can depend on preceding
+        # helper functions)
+        self.molecule_groups = MoleculeGroups(raw_data, self)
+
+        # Getter functions (can depend on helper functions and reference classes)
+        self.getter = GetterFunctions(raw_data, self)
+
+        # Growth rate dependent parameters are set first
+        self.growth_rate_parameters = GrowthRateParameters(raw_data, self)
+        self.mass = Mass(raw_data, self)
+
+        # Data classes (can depend on helper and getter functions)
+        # Data classes cannot depend on each other
+        self.external_state = ExternalState(raw_data, self)
+        self.process = Process(raw_data, self)
+        self.internal_state = InternalState(raw_data, self)
+
+        # Relations between data classes (can depend on data classes)
+        # Relations cannot depend on each other
+        self.relation = Relation(raw_data, self)
+
+        self.translation_supply_rate = {}
+        self.pPromoterBound = {}
+
+    def _add_molecular_weight_keys(self, raw_data):
+        self.submass_name_to_index = {
+            mw_key["submass_name"]: mw_key["index"]
+            for mw_key in raw_data.molecular_weight_keys
+        }
+
+    def _add_compartment_keys(self, raw_data):
+        self.compartment_abbrev_to_index = {
+            compartment["abbrev"]: i
+            for i, compartment in enumerate(raw_data.compartments)
+        }
+        self.compartment_id_to_index = {
+            compartment["id"]: i for i, compartment in enumerate(raw_data.compartments)
+        }
+        self.compartment_abbrev_to_id = {}
+        for compartment in raw_data.compartments:
+            self.compartment_abbrev_to_id[compartment["abbrev"]] = compartment["id"]
+
+    def _add_base_codes(self, raw_data):
+        self.amino_acid_code_to_id_ordered = collections.OrderedDict(
+            tuple((row["code"], row["id"]) for row in raw_data.base_codes.amino_acids)
+        )
+
+        self.ntp_code_to_id_ordered = collections.OrderedDict(
+            tuple((row["code"], row["id"]) for row in raw_data.base_codes.ntp)
+        )
+
+        self.nmp_code_to_id_ordered = collections.OrderedDict(
+            tuple((row["code"], row["id"]) for row in raw_data.base_codes.nmp)
+        )
+
+        self.dntp_code_to_id_ordered = collections.OrderedDict(
+            tuple((row["code"], row["id"]) for row in raw_data.base_codes.dntp)
+        )
+
+    def _add_condition_data(self, raw_data):
+        abbrToActiveId = {
+            x["TF"]: x["activeId"].split(", ")
+            for x in raw_data.transcription_factors
+            if len(x["activeId"]) > 0
+        }
+        gene_id_to_rna_id = {gene["id"]: gene["rna_ids"][0] for gene in raw_data.genes}
+        gene_symbol_to_rna_id = {
+            gene["symbol"]: gene["rna_ids"][0] for gene in raw_data.genes
+        }
+        gene_symbol_to_rna_id.update(
+            {
+                x["name"]: gene_id_to_rna_id[x["geneId"]]
+                for x in raw_data.translation_efficiency
+                if x["geneId"] != "#N/A"
+            }
+        )
+
+        rna_ids_with_coordinates = {
+            gene["rna_ids"][0]
+            for gene in raw_data.genes
+            if gene["left_end_pos"] is not None and gene["right_end_pos"] is not None
+        }
+        rna_id_to_rna_type = {rna["id"]: rna["type"] for rna in raw_data.rnas}
+
+        self.tf_to_fold_change = {}
+        self.tf_to_direction = {}
+
+        for fc_file in ["fold_changes", "fold_changes_nca"]:
+            gene_not_found = set()
+            tf_not_found = set()
+            gene_location_not_specified = set()
+            gene_excluded = set()
+
+            for row in getattr(raw_data, fc_file):
+                FC = row["log2 FC mean"]
+
+                # Skip fold changes that do not agree with curation
+                if row["Regulation_direct"] != "" and row["Regulation_direct"] > 2:
+                    continue
+
+                # Skip positive autoregulation
+                if row["TF"] == row["Target"] and FC > 0:
+                    continue
+
+                try:
+                    tf = abbrToActiveId[row["TF"]][0]
+                except KeyError:
+                    tf_not_found.add(row["TF"])
+                    continue
+
+                try:
+                    target = gene_symbol_to_rna_id[row["Target"]]
+                except KeyError:
+                    gene_not_found.add(row["Target"])
+                    continue
+
+                if target not in rna_ids_with_coordinates:
+                    gene_location_not_specified.add(row["Target"])
+                    continue
+
+                if rna_id_to_rna_type[target] in EXCLUDED_RNA_TYPES:
+                    gene_excluded.add(row["Target"])
+                    continue
+
+                if tf not in self.tf_to_fold_change:
+                    self.tf_to_fold_change[tf] = {}
+                    self.tf_to_direction[tf] = {}
+
+                self.tf_to_direction[tf][target] = np.sign(FC)
+                self.tf_to_fold_change[tf][target] = 2**FC
+
+            if VERBOSE:
+                if gene_not_found:
+                    print(
+                        f"The following target genes listed in {fc_file}.tsv"
+                        " have no corresponding entry in genes.tsv:"
+                    )
+                    for item in gene_not_found:
+                        print(item)
+
+                if tf_not_found:
+                    print(
+                        "The following transcription factors listed in"
+                        f" {fc_file}.tsv have no corresponding active entry in"
+                        " transcription_factors.tsv:"
+                    )
+                    for tf in tf_not_found:
+                        print(tf)
+
+                if gene_location_not_specified:
+                    print(
+                        f"The following target genes listed in {fc_file}.tsv"
+                        " have no chromosomal location specified in"
+                        " genes.tsv:"
+                    )
+                    for item in gene_location_not_specified:
+                        print(item)
+
+                if gene_excluded:
+                    print(
+                        f"The following target genes listed in {fc_file}.tsv"
+                        " have been excluded from the model:"
+                    )
+                    for item in gene_excluded:
+                        print(item)
+
+        self.tf_to_active_inactive_conditions = {}
+        for row in raw_data.condition.tf_condition:
+            tf = row["active TF"]
+
+            if tf not in self.tf_to_fold_change:
+                continue
+
+            activeGenotype = row["active genotype perturbations"]
+            activeNutrients = row["active nutrients"]
+            inactiveGenotype = row["inactive genotype perturbations"]
+            inactiveNutrients = row["inactive nutrients"]
+
+            if tf not in self.tf_to_active_inactive_conditions:
+                self.tf_to_active_inactive_conditions[tf] = {}
+            else:
+                print("Warning: overwriting TF fold change conditions for %s" % tf)
+
+            self.tf_to_active_inactive_conditions[tf][
+                "active genotype perturbations"
+            ] = activeGenotype
+            self.tf_to_active_inactive_conditions[tf]["active nutrients"] = (
+                activeNutrients
+            )
+            self.tf_to_active_inactive_conditions[tf][
+                "inactive genotype perturbations"
+            ] = inactiveGenotype
+            self.tf_to_active_inactive_conditions[tf]["inactive nutrients"] = (
+                inactiveNutrients
+            )
+
+        # Populate combined conditions data from condition_defs
+        self.conditions = {}
+        self.condition_to_doubling_time = {}
+        self.condition_active_tfs = {}
+        self.condition_inactive_tfs = {}
+        self.ordered_conditions = []  # order for variant to run
+        for row in raw_data.condition.condition_defs:
+            condition = row["condition"]
+            self.ordered_conditions.append(condition)
+            self.conditions[condition] = {}
+            self.conditions[condition]["nutrients"] = row["nutrients"]
+            self.conditions[condition]["perturbations"] = row["genotype perturbations"]
+            self.condition_to_doubling_time[condition] = row["doubling time"]
+            self.condition_active_tfs[condition] = row["active TFs"]
+            self.condition_inactive_tfs[condition] = row["inactive TFs"]
+
+        # Populate nutrientToDoubling for each set of combined conditions
+        self.nutrient_to_doubling_time = {}
+        for condition in self.condition_to_doubling_time:
+            if len(self.conditions[condition]["perturbations"]) > 0:
+                continue
+            nutrientLabel = self.conditions[condition]["nutrients"]
+            if (
+                nutrientLabel in self.nutrient_to_doubling_time
+                and self.condition_to_doubling_time[condition]
+                != self.nutrient_to_doubling_time[nutrientLabel]
+            ):
+                raise Exception(
+                    "Multiple doubling times correspond to the same media conditions"
+                )
+            self.nutrient_to_doubling_time[nutrientLabel] = (
+                self.condition_to_doubling_time[condition]
+            )
+
+        # Populate conditions and conditionToDboulingTime for active and inactive TF conditions
+        basal_dt = self.condition_to_doubling_time["basal"]
+        for tf in sorted(self.tf_to_active_inactive_conditions):
+            for status in ["active", "inactive"]:
+                condition = "{}__{}".format(tf, status)
+                nutrients = self.tf_to_active_inactive_conditions[tf][
+                    "{} nutrients".format(status)
+                ]
+                self.conditions[condition] = {}
+                self.conditions[condition]["nutrients"] = nutrients
+                self.conditions[condition]["perturbations"] = (
+                    self.tf_to_active_inactive_conditions[tf][
+                        "{} genotype perturbations".format(status)
+                    ]
+                )
+                self.condition_to_doubling_time[condition] = (
+                    self.nutrient_to_doubling_time.get(nutrients, basal_dt)
+                )
+
+    def calculate_ppgpp_expression(self, condition: str):
+        """
+        Calculates the expected expression of RNA based on ppGpp regulation
+        in a given condition and the expected transcription factor effects in
+        that condition.
+
+        Relies on other values that are calculated in the fitting process so
+        should only be called after the parca has been run.
+
+        Args:
+                condition: label for the desired condition to calculate the average
+                        expression for (eg. 'basal', 'with_aa', etc)
+        """
+
+        ppgpp = self.growth_rate_parameters.get_ppGpp_conc(
+            self.condition_to_doubling_time[condition]
+        )
+        delta_prob = self.process.transcription_regulation.get_delta_prob_matrix(
+            ppgpp=True
+        )
+        p_promoter_bound = np.array(
+            [
+                self.pPromoterBound[condition][tf]
+                for tf in self.process.transcription_regulation.tf_ids
+            ]
+        )
+        delta = delta_prob @ p_promoter_bound
+        prob, factor = self.process.transcription.synth_prob_from_ppgpp(
+            ppgpp, self.process.replication.get_average_copy_number
+        )
+        rna_expression = prob * (1 + delta) / factor
+
+        # For units with no basal ppGpp expression (exp_free and exp_ppgpp both
+        # zero, so prob == 0), estimate expression from the TF delta alone.
+        #
+        # The branch above is a NORMALISED quantity (prob sums to 1), so the
+        # fallback must be on the same scale: scale delta by the sum of the
+        # normalised branch, rather than dividing by the per-unit ``factor``.
+        # Dividing by ``factor`` tied a unit's fallback expression to the
+        # proteome-wide, expression-weighted average factor (because the final
+        # normalize() divides by ~1/<factor>), so an unrelated expression
+        # change elsewhere could inflate it many-fold: #993 — a flagellar x0.2
+        # expression override drove the overlapping gat-operon units ~10-60x
+        # over their plain value, crowding out the proteome and crashing the
+        # next generation's metabolism. Scaling by the normalised sum keeps the
+        # fallback a function of the unit's own delta, so it no longer moves
+        # with unrelated expression changes; the non-fallback units are
+        # unchanged after normalisation. (The minimum-transcriptional-cost fit,
+        # #984, is what first drove these units to exact zeros and so exposed
+        # the latent scale bug.)
+        mask = prob == 0
+        normalized_sum = rna_expression.sum()  # masked entries are still 0 here
+        rna_expression[mask] = delta[mask] * normalized_sum
+
+        rna_expression[rna_expression < 0] = 0
+        return normalize(rna_expression)
+
+    def adjust_final_expression(self, gene_indices, factors):
+        transcription = self.process.transcription
+        transcription_regulation = self.process.transcription_regulation
+
+        for gene_index, factor in zip(gene_indices, factors):
+            recruitment_mask = np.array(
+                [i == gene_index for i in transcription_regulation.delta_prob["deltaI"]]
+            )
+            for synth_prob in transcription.rna_synth_prob.values():
+                synth_prob[gene_index] *= factor
+            for exp in transcription.rna_expression.values():
+                exp[gene_index] *= factor
+            transcription.exp_free[gene_index] *= factor
+            transcription.exp_ppgpp[gene_index] *= factor
+            transcription.attenuation_basal_prob_adjustments[
+                transcription.attenuated_rna_indices == gene_index
+            ] *= factor
+            transcription_regulation.basal_prob[gene_index] *= factor
+            transcription_regulation.delta_prob["deltaV"][recruitment_mask] *= factor
+
+        # Renormalize parameters
+        for synth_prob in transcription.rna_synth_prob.values():
+            synth_prob /= synth_prob.sum()
+        for exp in transcription.rna_expression.values():
+            exp /= exp.sum()
+        transcription.exp_free /= transcription.exp_free.sum()
+        transcription.exp_ppgpp /= transcription.exp_ppgpp.sum()
+
+    def adjust_new_gene_final_expression(self, gene_indices, factors):
+        """
+        Adjusting the final expression values of new genes must be handled
+        separately because the baseline new gene expression values need to be
+        set to small non-zero values using data loaded from
+        flat/new_gene_data/new_gene_baseline_expression_parameters.tsv,
+        as new genes are knocked out by default.
+
+        Args:
+            gene_indices: Indices of new genes to adjust
+            factors: Multiplicative factor to adjust by
+        """
+
+        transcription = self.process.transcription
+        transcription_regulation = self.process.transcription_regulation
+
+        new_gene_rna_synth_prob_baseline = transcription.new_gene_expression_baselines[
+            "new_gene_rna_synth_prob_baseline"
+        ]
+        new_gene_rna_expression_baseline = transcription.new_gene_expression_baselines[
+            "new_gene_rna_expression_baseline"
+        ]
+        new_gene_exp_free_baseline = transcription.new_gene_expression_baselines[
+            "new_gene_exp_free_baseline"
+        ]
+        new_gene_exp_ppgpp_baseline = transcription.new_gene_expression_baselines[
+            "new_gene_exp_ppgpp_baseline"
+        ]
+        new_gene_reg_basal_prob_baseline = transcription.new_gene_expression_baselines[
+            "new_gene_reg_basal_prob_baseline"
+        ]
+
+        for gene_index, factor in zip(gene_indices, factors):
+            recruitment_mask = np.array(
+                [i == gene_index for i in transcription_regulation.delta_prob["deltaI"]]
+            )
+            for synth_prob in transcription.rna_synth_prob.values():
+                synth_prob[gene_index] = new_gene_rna_synth_prob_baseline * factor
+
+            for exp in transcription.rna_expression.values():
+                exp[gene_index] = new_gene_rna_expression_baseline * factor
+
+            transcription.exp_free[gene_index] = new_gene_exp_free_baseline * factor
+            transcription.exp_ppgpp[gene_index] = new_gene_exp_ppgpp_baseline * factor
+            transcription_regulation.basal_prob[gene_index] = (
+                new_gene_reg_basal_prob_baseline * factor
+            )
+
+            # For the forseeable future, these will not be needed in the new
+            # gene implementation. For now, encode the assumption that these
+            # will be empty numpy arrays.
+            assert (
+                (
+                    transcription.attenuation_basal_prob_adjustments[
+                        transcription.attenuated_rna_indices == gene_index
+                    ]
+                ).size
+                == 0
+            ), (
+                "Attenuation basal probability adjustment for new genes is"
+                " not currently implemented in the model."
+            )
+            assert (
+                (transcription_regulation.delta_prob["deltaV"][recruitment_mask]).size
+                == 0
+            ), (
+                "Transcriptional regulation of new genes is not currently"
+                " implemented in the model."
+            )
+
+        # Renormalize parameters
+        for synth_prob in transcription.rna_synth_prob.values():
+            synth_prob /= synth_prob.sum()
+        for exp in transcription.rna_expression.values():
+            exp /= exp.sum()
+        transcription.exp_free /= transcription.exp_free.sum()
+        transcription.exp_ppgpp /= transcription.exp_ppgpp.sum()

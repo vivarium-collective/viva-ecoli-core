@@ -1,0 +1,41 @@
+"""Test-only shim: let legacy pre-built sim_data bundles load without v2ecoli installed.
+
+The existing ``sim_data_cache.dill`` / ``simData.cPickle`` bundles were pickled by
+v2ecoli and reference classes as ``v2ecoli.processes.parca...``. This package does NOT
+co-install v2ecoli, so alias ``v2ecoli[.x]`` -> ``viva_ecoli_core[.x]`` at import time.
+Regenerating the bundle with this package makes the shim unnecessary.
+"""
+import importlib
+import importlib.abc
+import importlib.util
+import sys
+
+_OLD, _NEW = "v2ecoli", "viva_ecoli_core"
+
+
+class _AliasLoader(importlib.abc.Loader):
+    def __init__(self, real):
+        self._real = real
+
+    def create_module(self, spec):
+        return importlib.import_module(self._real)
+
+    def exec_module(self, module):
+        pass
+
+
+class _AliasFinder(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == _OLD or fullname.startswith(_OLD + "."):
+            real = _NEW + fullname[len(_OLD):]
+            try:
+                if importlib.util.find_spec(real) is None:
+                    return None
+            except (ImportError, ValueError):
+                return None
+            return importlib.util.spec_from_loader(fullname, _AliasLoader(real))
+        return None
+
+
+if importlib.util.find_spec(_OLD) is None:  # only when v2ecoli is genuinely absent
+    sys.meta_path.insert(0, _AliasFinder())
