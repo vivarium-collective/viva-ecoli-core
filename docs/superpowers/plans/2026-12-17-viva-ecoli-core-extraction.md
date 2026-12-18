@@ -185,7 +185,11 @@ def test_missing_parca_bundle_errors_clearly(monkeypatch):
 
 ---
 
-### Task 6: Repoint `viva-ecoli-studies` at `viva-ecoli-core`
+### Task 6: Repoint `viva-ecoli-studies` at `viva-ecoli-core` — DEFERRED (Eran, 2026-12-17)
+
+> **Deferred out of this plan.** Scouting found `v2ecoli` is referenced in **489 files** of `viva-ecoli-studies` (237 Python imports, 54 study/investigation YAML dotted composite paths, and the committed frozen dashboard snapshot that publishes to vivarium-workbench.org) — far beyond a dependency-line repoint. Eran's ruling: close Phase 1 as the extraction + parity gate + published private repo, and do the studies repoint **together with the `v2ecoli` research fold-in** as a dedicated follow-on project (it will decide compat-alias vs full-rename then). The task text below is retained for that follow-on.
+
+<details><summary>Original Task 6 text (for the follow-on)</summary>
 
 **Files (in a `viva-ecoli-studies` worktree):**
 - Modify: `viva-ecoli-studies/pyproject.toml` (engine extra), `workspace.yaml` if it names the engine.
@@ -206,6 +210,8 @@ def test_engine_is_core():
 ```
 - [ ] **Step 4: Run** `pip install -e '.[engine]'` then `pytest tests/test_engine_repoint.py -v` plus the studies' existing smoke suite. Expected: PASS.
 - [ ] **Step 5: Commit, push, open PR** (`build: repoint engine extra to viva-ecoli-core`). (Do not merge — Eran approves merges.)
+
+</details>
 
 ---
 
