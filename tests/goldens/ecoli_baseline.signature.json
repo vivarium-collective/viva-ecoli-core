@@ -1,7 +1,7 @@
 {
   "meta": {
     "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
-    "cache_bundle": "/Users/eranagmon/code/v2ecoli/out/cache",
+    "cache_bundle": "v2ecoli/out/cache (legacy bundle; <VIVA_ECOLI_SIMDATA_CACHE>)",
     "captured_by": "v2ecoli scripts/parity_check.py, unmodified, at source commit",
     "chunk": 10,
     "composite": "ecoli_baseline",

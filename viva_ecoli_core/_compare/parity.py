@@ -13,7 +13,8 @@ Two independent checks, BOTH required (they cover different failure modes):
 
 For multi-cell composites (``ecoli_colony``) there is no ``agents/0``; the
 signature additionally digests every ``cells/<id>`` entry except its ``ecoli``
-process node and non-reproducible physics leaves (location/velocity/angle) (the ``colony`` key). The baseline signature is unchanged.
+process node and non-reproducible physics leaves (location/velocity/angle); each
+cell's remaining leaves are recorded individually (the ``colony`` key). The baseline signature is unchanged.
 
 CLI:  python -m viva_ecoli_core._compare.parity --composite ecoli_baseline \
           --seconds 60 --compare tests/goldens/ecoli_baseline.signature.json --build-check
@@ -83,6 +84,26 @@ def _walk(obj, acc):
             acc["n"] += 1
 
 
+def _leaves(obj, prefix=""):
+    """Stable key -> value map of the scalar/array-sum leaves of nested state."""
+    out = {}
+    if isinstance(obj, dict):
+        for k in sorted(obj, key=str):
+            out.update(_leaves(obj[k], f"{prefix}{k}."))
+    elif isinstance(obj, (list, tuple)):
+        for i, v in enumerate(obj):
+            out.update(_leaves(v, f"{prefix}{i}."))
+    elif isinstance(obj, np.ndarray):
+        if obj.dtype.kind in "fiu":
+            arr = obj.astype("float64", copy=False)
+            out[prefix.rstrip(".")] = float(arr[np.isfinite(arr)].sum())
+    else:
+        f = _num(obj)
+        if f is not None:
+            out[prefix.rstrip(".")] = f
+    return out
+
+
 def signature(composite_or_state) -> dict:
     """Deep state signature of a composite (or a raw state dict)."""
     state = getattr(composite_or_state, "state", composite_or_state) or {}
@@ -117,9 +138,8 @@ def signature(composite_or_state) -> dict:
             cell = cells[cid]
             if not isinstance(cell, dict):
                 continue
-            a = {"s": 0.0, "n": 0}
-            _walk({k: v for k, v in cell.items() if k not in _COLONY_SKIP}, a)
-            colony[str(cid)] = {"sum": a["s"], "n": a["n"]}
+            colony[str(cid)] = _leaves(
+                {k: v for k, v in cell.items() if k not in _COLONY_SKIP})
         sig["colony"] = colony
     return sig
 
@@ -162,8 +182,9 @@ def _build(build_composite, name, cache_dir):
     kw = {"cache_dir": str(cache_dir)} if cache_dir is not None else {}
     try:
         return build_composite(name, **kw)
-    except (FileNotFoundError, EOFError, ModuleNotFoundError, AttributeError,
-            ImportError) as e:
+    except (FileNotFoundError, EOFError, ModuleNotFoundError) as e:
+        # Narrow on purpose: missing file / truncated pickle / missing module while
+        # unpickling. Other errors (AttributeError, ImportError...) propagate as-is.
         raise RuntimeError(f"ParCa bundle at {cache_dir} unloadable: "
                            f"{type(e).__name__}: {e}") from e
 

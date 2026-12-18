@@ -1,11 +1,11 @@
 {
   "meta": {
     "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
-    "cache_bundle": "/Users/eranagmon/code/v2ecoli/out/cache",
+    "cache_bundle": "v2ecoli/out/cache (legacy bundle; <VIVA_ECOLI_SIMDATA_CACHE>)",
     "captured_by": "ported parity.signature() (adds colony digest) driven against the v2ecoli engine at source commit",
     "chunk": 10,
     "composite": "ecoli_colony",
-    "note": "colony digest excludes ecoli node + location/velocity/angle (multibody physics non-reproducible run-to-run in v2ecoli itself); verified identical across 2 reference runs",
+    "note": "Colony parity is wrapper-scalar-only: per-cell leaves (mass, length, volume, radius, ...) recorded individually; inner whole-cell (ecoli) state and physics leaves (location/velocity/angle) are excluded, the latter being non-deterministic run-to-run even within v2ecoli. Verified identical across 2 reference runs.",
     "numpy": "2.4.6",
     "scipy": "1.16.3",
     "seconds": 20,
@@ -18,12 +18,20 @@
     "cell_mass": null,
     "colony": {
       "a_0": {
-        "n": 6,
-        "sum": 4.720987208311254
+        "adhesins": 1.0,
+        "elasticity": 0.0,
+        "length": 1.803345909159133,
+        "mass": 1.416487189536988,
+        "radius": 0.5,
+        "volume": 0.0011541096151328478
       },
       "a_1": {
-        "n": 6,
-        "sum": 4.724060826396361
+        "adhesins": 1.0,
+        "elasticity": 0.0,
+        "length": 1.8033461309269103,
+        "mass": 1.4195604116783125,
+        "radius": 0.5,
+        "volume": 0.0011542837911378
       }
     },
     "dry_mass": null,
