@@ -57,3 +57,13 @@ def test_v2ecoli_alias_still_required_for_legacy_bundle():
         "v2ecoli no longer aliases viva_ecoli_core — if a native-chassis fixture "
         "now exists, remove the alias AND this test; otherwise the legacy "
         "reference bundle can no longer be unpickled.")
+
+
+def test_verify_cache_version_rejects_param_db_dir(tmp_path):
+    """A parameter-DB dir reaching the legacy validator fails loudly and clearly."""
+    import pytest
+    from viva_ecoli_core.library.cache_version import verify_cache_version
+
+    (tmp_path / "parameters.duckdb").write_bytes(b"")
+    with pytest.raises(ValueError, match="parameter-DB.*load_cache_bundle"):
+        verify_cache_version(str(tmp_path))

@@ -117,7 +117,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Content-addressed parameter-DB store root (default: "
              "$VIVA_ECOLI_CORE_PARAMDB_STORE or out/paramdb_store). The fit "
              "materializes <DIR>/<key>/{parameters.duckdb,arrays/,chassis.pkl,"
-             "meta.json}; an identical earlier fit is reused without re-running.")
+             "meta.json}; an identical earlier fit is reused without re-running. "
+             "A store HIT skips the fit entirely and does NOT refresh the "
+             "legacy out/cache bundle or parca_state.pkl.")
     return parser
 
 
@@ -164,13 +166,20 @@ def main():
 
     build_params = _build_params(args)
 
+    fitted = []
+
     def build_fn(target):
+        fitted.append(True)
         state = _run_fit(args, outdir, cache_dir)
         materialize_param_db(state["sim_data_root"], target,
                              build_params=build_params)
 
     db_dir = resolve_or_build(build_params, build_fn,
                               store_root=args.paramdb_store)
+    if not fitted:
+        print(f"Cache hit: fit skipped; parameter DB at {db_dir}. The legacy "
+              "out/cache bundle and parca_state.pkl were NOT regenerated on "
+              "this hit.")
     print(f"Parameter DB: {db_dir}")
 
 
