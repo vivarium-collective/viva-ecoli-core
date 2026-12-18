@@ -447,12 +447,37 @@ def load_param_db_loader(db_dir: str):
         db_dir, raw_sim_data_path=chassis if os.path.exists(chassis) else None)
 
 
-def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
+@functools.lru_cache(maxsize=2)
+def _load_param_db_core(db_dir: str):
+    """Heavy DB-bundle load — memoized by ``db_dir``.
+
+    Builds the DB-backed ``LoadSimData`` (one ``ParamDBReader``, one lazily
+    -loaded ~300MB ``chassis.pkl``) and decodes all 27 cached configs ONCE,
+    plus the chassis-derived ``unique_names`` / ``dry_mass_inc_dict`` and the
+    founder ``initial_state``. In a colony run every daughter rebuilds its
+    baseline from the same ``db_dir``, so without this memo the chassis was
+    reloaded and the 27 configs re-decoded per daughter.
+
+    This mirrors ``_load_cache_bundle_cached`` exactly: the heavy objects are
+    shared read-only across calls and ONLY the mutated ``initial_state`` is
+    deep-copied (in ``_load_param_db_bundle``). Sharing is safe because the
+    baseline/colony build path wraps these in a ``CachedConfigLoader`` whose
+    mock ``sim_data`` carries ``unique_names`` / ``dry_mass_inc_dict`` (so
+    daughters never touch the shared chassis), and it deep-copies ``configs``
+    before any ``config_overrides`` mutation — the SAME read-only contract the
+    legacy path already relies on. The chassis itself is only ever read here
+    (``.unique_molecule_definitions.keys()`` / ``expectedDryMassIncreaseDict``),
+    never mutated per daughter. ``maxsize=2`` bounds memory (a colony reuses a
+    single ``db_dir``; each entry pins one ~300MB chassis).
+
+    NOTE: the ``open_and_validate`` schema gate (inside ``load_param_db_loader``)
+    now runs ONCE per ``db_dir`` rather than per call — intentional, and safe
+    only because a content-addressed DB dir is immutable (no staleness/env-bypass
+    concept applies, unlike the legacy per-call ``verify_cache_version``). Do not
+    "restore" per-call validation into this memo; it would defeat the win.
+    """
     loader = load_param_db_loader(db_dir)
-    out: dict[str, Any] = {
-        'configs': {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES},
-        'param_db_loader': loader,
-    }
+    configs = {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES}
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -460,15 +485,35 @@ def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
     # getters use — exactly as the live build-cache path reads them off
     # ``loader.sim_data`` (see ``_write_sim_input_bundle``). Chassis-absent DB
     # dirs (config-only consumers) simply omit these keys.
+    unique_names = None
+    dry_mass_inc_dict = None
     if getattr(loader, '_raw_sim_data_path', None):
         raw = loader._raw_loader('param_db_bundle').sim_data
-        out['unique_names'] = list(
+        unique_names = list(
             raw.internal_state.unique_molecule
             .unique_molecule_definitions.keys())
-        out['dry_mass_inc_dict'] = getattr(raw, 'expectedDryMassIncreaseDict', {})
+        dry_mass_inc_dict = getattr(raw, 'expectedDryMassIncreaseDict', {})
     init = os.path.join(db_dir, 'initial_state.json')
-    if os.path.exists(init):
-        out['initial_state'] = load_initial_state(init)
+    initial_state = load_initial_state(init) if os.path.exists(init) else None
+    return loader, configs, unique_names, dry_mass_inc_dict, initial_state
+
+
+def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
+    (loader, configs, unique_names,
+     dry_mass_inc_dict, initial_state) = _load_param_db_core(db_dir)
+    out: dict[str, Any] = {
+        'configs': configs,
+        'param_db_loader': loader,
+    }
+    if unique_names is not None:
+        out['unique_names'] = unique_names
+        out['dry_mass_inc_dict'] = dry_mass_inc_dict
+    if initial_state is not None:
+        # Deep-copy the founder per call: ``build_document`` mutates it, and the
+        # memoized core shares the SAME object across colony daughters. Mirrors
+        # ``load_cache_bundle``'s legacy branch (configs shared read-only, only
+        # initial_state copied).
+        out['initial_state'] = copy.deepcopy(initial_state)
     return out
 
 

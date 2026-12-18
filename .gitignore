@@ -6,3 +6,6 @@ build/
 *.c
 dist/
 out/
+
+# task-local report (not committed)
+MEMO_REPORT.md
