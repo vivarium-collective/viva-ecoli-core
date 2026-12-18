@@ -11,7 +11,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12.12"
-      - run: pip install -e . --no-deps
-      - run: pip install pytest pytest-timeout
+      # uv (not pip): ecoli-sources, viva-torch, viva-ketchup, viva-bioreactordesign
+      # are git-only deps declared in [tool.uv.sources]; plain pip cannot resolve them.
+      - uses: astral-sh/setup-uv@v5
+      - run: uv pip install --system -e ".[dev]"
       - run: python -c "import viva_ecoli_core"
-      - run: pytest tests/test_scaffold.py -v
+      # Fast suite. Bundle-dependent tests (parity gate, sim_data build tests)
+      # skip when VIVA_ECOLI_SIMDATA_CACHE is unset; see docs/parity-gate.md.
+      - run: pytest tests
