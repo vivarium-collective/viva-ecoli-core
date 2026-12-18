@@ -123,6 +123,27 @@ def test_callable_repr_fallback():
         assert_configs_equal({"f": Opaque(1)}, {"f": Opaque(2)}, name="f")
 
 
+def test_callable_structure_sees_constants_and_bound_state():
+    # 2-arg callables are not grid-evaluable, so these hit the structural fallback.
+    same = lambda t, y: t * 2.0  # noqa: E731
+    same2 = lambda t, y: t * 2.0  # noqa: E731
+    other = lambda t, y: t * 3.0  # noqa: E731
+    assert_configs_equal({"f": same}, {"f": same2}, name="f")
+    with pytest.raises(AssertionError, match=r"config\['f'\]"):
+        assert_configs_equal({"f": same}, {"f": other}, name="f")
+
+    class Box:
+        def __init__(self, k):
+            self.k = k
+
+        def m(self, t, y):
+            return self.k
+
+    assert_configs_equal({"f": Box(1).m}, {"f": Box(1).m}, name="f")
+    with pytest.raises(AssertionError, match=r"config\['f'\]\.__self__"):
+        assert_configs_equal({"f": Box(1).m}, {"f": Box(2).m}, name="f")
+
+
 def test_cached_names_single_source():
     from viva_ecoli_core import core
     assert all_cached_config_names() == list(core._CACHE_CONFIG_NAMES)

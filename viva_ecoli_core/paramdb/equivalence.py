@@ -86,6 +86,12 @@ def _isnan(a):
         return np.zeros(a.shape, dtype=bool)
 
 
+def _code_key(c):
+    consts = tuple(_code_key(k) if hasattr(k, "co_code") else k for k in c.co_consts)
+    return (c.co_code, consts, c.co_names, c.co_varnames, c.co_freevars, c.co_cellvars,
+            c.co_argcount, c.co_posonlyargcount, c.co_kwonlyargcount, c.co_flags)
+
+
 def _cmp_callable_structure(a, b, path):
     import functools
     if isinstance(a, functools.partial):
@@ -93,9 +99,15 @@ def _cmp_callable_structure(a, b, path):
         _cmp(a.args, b.args, f"{path}.args")
         _cmp(a.keywords, b.keywords, f"{path}.keywords")
         return None
+    import types
+    if isinstance(a, types.MethodType):
+        _cmp(a.__self__, b.__self__, f"{path}.__self__")
+        return _cmp_callable_structure(a.__func__, b.__func__, f"{path}.__func__")
     if hasattr(a, "__code__"):
-        if (a.__module__, a.__qualname__, a.__code__.co_code) != \
-                (b.__module__, b.__qualname__, b.__code__.co_code):
+        # Code identity: bytecode, consts, names, arity. (code.__eq__ also compares
+        # line/column tables, so identical lambdas on different lines would differ.)
+        if (a.__module__, a.__qualname__) != (b.__module__, b.__qualname__) or \
+                _code_key(a.__code__) != _code_key(b.__code__):
             _fail(path, "callables not evaluable on sample grid and code differs")
         _cmp(a.__defaults__ or (), b.__defaults__ or (), f"{path}.__defaults__")
         ca = [c.cell_contents for c in (a.__closure__ or ())]
