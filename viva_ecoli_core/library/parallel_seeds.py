@@ -1,12 +1,12 @@
 """Run a multiseed job with optional Ray parallelism — one worker per seed.
 
-This is the reusable form of the fan-out proven in the v2ecoli↔vEcoli
+This is the reusable form of the fan-out proven in the viva_ecoli_core↔vEcoli
 comparison (`scripts/_perf_v2_driver_ray.py`, PR #151): independent seeds are
 embarrassingly parallel, so each runs in its own Ray worker PROCESS (no GIL
 contention), with per-worker BLAS/OpenMP threads capped to `cores // n_seeds`
 so the workers don't oversubscribe the machine. Step-matched, this reaches
 parity with vEcoli's Nextflow fan-out — see
-`docs/perf/v2ecoli-vs-vecoli-performance.md`.
+`docs/perf/viva_ecoli_core-vs-vecoli-performance.md`.
 
 Use it anywhere you have a `for seed in seeds: run_one(seed)` loop over
 INDEPENDENT seeds (ensemble runners, sweeps). It is a drop-in:
@@ -147,7 +147,7 @@ def run_seeds_parallel(
         except ImportError:
             warnings.warn(
                 "run_seeds_parallel: runtime.parallel='ray' but `ray` is not "
-                "installed (pip install 'v2ecoli[ray]'); running sequentially.",
+                "installed (pip install 'viva-ecoli-core[ray]'); running sequentially.",
                 stacklevel=2,
             )
 

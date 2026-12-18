@@ -30,7 +30,7 @@ upstream of us (``by_cell`` is ``[[seed, gen, value], ...]``, the shape
 ``workflow/analysis.py`` emits and ``library/report_card._decompose`` reads).
 
 Import-safe: no CLI, no duckdb, no sweep access. The Gen-2 Step is
-``v2ecoli/workflow/report_cards/panel_screen_card.py``; observable ids, the reference
+``viva_ecoli_core/workflow/report_cards/panel_screen_card.py``; observable ids, the reference
 arm, the strata keys and all three bands are **study inputs** via
 ``report_card_refs.panel_screen`` — nothing here is organism-, product- or
 pathway-specific.

@@ -52,7 +52,7 @@ def realize(core, schema: Method, encode, path=()):
         attribute_name = encode.get('attribute') or str(schema.attribute)
 
         # A serialized method names a module to import, and importing a module runs its code: imported only with the
-        # owner's opt-in (v2ecoli/trust.py), since a document can carry one. Callables built in the process (above)
+        # owner's opt-in (viva_ecoli_core/trust.py), since a document can carry one. Callables built in the process (above)
         # are never imported.
         if not trusted():
             raise UntrustedFileError(

@@ -7,7 +7,7 @@ def _mM_float(value) -> float:
     """Return ``value`` as a plain mM float.
 
     ``boundary.external`` is declared ``map[overwrite[float[mM]]]`` (plain mM
-    floats, see ``v2ecoli/processes/metabolism.py``), so saved-media
+    floats, see ``viva_ecoli_core/processes/metabolism.py``), so saved-media
     concentrations must be stored as plain floats rather than pint Quantities:
     a Quantity written into a ``float`` leaf is turned into ``0.0`` by a later
     full-state ``core.realize``, silently starving a cell that swaps media.

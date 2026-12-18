@@ -1,6 +1,6 @@
 """Multi-state LQR for Millard 2017 — closes the bandwidth limit of the scalar variant.
 
-Uses linearization saved at v2ecoli/data/millard_linearization.npz (15-state
+Uses linearization saved at viva_ecoli_core/data/millard_linearization.npz (15-state
 Jacobian + B vector around Millard's published steady state). Solves the
 continuous-time Riccati via scipy.linalg.solve_continuous_are for the
 optimal gain K (1×15 row), then applies u = -K(x - x_ss) per tick.

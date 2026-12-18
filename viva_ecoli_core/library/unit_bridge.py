@@ -1,6 +1,6 @@
-"""Unum <-> pint translation at the boundary between v2ecoli (pint) and
+"""Unum <-> pint translation at the boundary between viva_ecoli_core (pint) and
 upstream vEcoli/wholecell (Unum). All call sites that cross into upstream
-Unum-native code must convert here. The v2ecoli internal codebase should
+Unum-native code must convert here. The viva_ecoli_core internal codebase should
 never touch Unum directly outside this module.
 """
 
@@ -142,7 +142,7 @@ def unum_magnitude_in(u: Any, target: Any) -> Any:
 
 def unum_to_pint(u: Any) -> Any:
     """Convert an Unum quantity (scalar or ndarray-valued) to a pint Quantity
-    on the shared v2ecoli registry. Non-Unum inputs are rebound to ureg if
+    on the shared viva_ecoli_core registry. Non-Unum inputs are rebound to ureg if
     they are pint Quantities on a different registry, otherwise returned
     unchanged. Rebinding handles the case where a cache.dill round-trip —
     or a side-effectful import (e.g. ecoli.library.bigraph_types, which

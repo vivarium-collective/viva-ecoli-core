@@ -25,8 +25,8 @@ from viva_ecoli_core.processes.parca import _scipy_compat
 _scipy_compat.install()
 
 
-# ``v2ecoli/processes/parca/data_loader.py`` → repo root is four parents up.
-# Kept as the final fallback candidate below: when v2ecoli is an INSTALLED
+# ``viva_ecoli_core/processes/parca/data_loader.py`` → repo root is four parents up.
+# Kept as the final fallback candidate below: when viva_ecoli_core is an INSTALLED
 # dependency (e.g. a downstream workspace), source lives under the package but this data
 # file lives in the consuming WORKSPACE, so the package root alone may not
 # have it — see ``viva_ecoli_core.library.cache_version.candidate_repo_roots``,
@@ -56,7 +56,7 @@ _DEFAULT_PATH = _resolve_default_parca_state_path()
 # v2parca or vEcoli embed module paths like ``v2parca.reconstruction.ecoli…``
 # or bare ``reconstruction.ecoli…``.  This table rewrites them to the
 # canonical ``viva_ecoli_core.processes.parca.*`` path **without** touching
-# ``sys.modules`` globally — which is critical because v2ecoli's own
+# ``sys.modules`` globally — which is critical because viva_ecoli_core's own
 # code depends on the pypi ``wholecell.*`` / ``reconstruction.*`` from
 # vEcoli[dev], and global aliasing would clobber those.
 _MODULE_REMAP_PREFIXES = [
@@ -100,7 +100,7 @@ class _RemappingUnpickler(pickle.Unpickler):
 
     This avoids global ``sys.modules`` aliasing, so the pypi
     ``wholecell.*`` / ``reconstruction.*`` from vEcoli[dev] remain
-    intact for v2ecoli's own non-parca code."""
+    intact for viva_ecoli_core's own non-parca code."""
 
     def find_class(self, module: str, name: str):
         for old_prefix, new_prefix in _MODULE_REMAP_PREFIXES:
@@ -117,7 +117,7 @@ def _install_legacy_pickle_aliases() -> None:
 
     Only installs v2parca/vparca aliases — does NOT touch the bare
     ``wholecell.*`` / ``reconstruction.*`` names to avoid clobbering
-    the pypi vEcoli versions that v2ecoli's own processes depend on."""
+    the pypi vEcoli versions that viva_ecoli_core's own processes depend on."""
     _ensure_parca_modules_loaded()
     base = 'viva_ecoli_core.processes.parca'
     for name, mod in list(sys.modules.items()):
@@ -152,12 +152,12 @@ class ParcaFixtureLFSPointerError(RuntimeError):
             f"from a checkout where `git lfs pull` has already run.\n"
             f"  • Or point the run at a prebuilt cache directory instead of "
             f"cache_dir='packaged'.\n"
-            f"See https://github.com/vivarium-collective/v2ecoli/issues/1029."
+            f"See source-engine issue #1029."
         )
 
 
 def load_parca_state(path: str | Path | None = None) -> dict[str, Any]:
-    """Return the gzipped, pre-computed v2ecoli-ParCa composite state.
+    """Return the gzipped, pre-computed viva_ecoli_core-ParCa composite state.
 
     Uses a custom ``Unpickler`` that remaps legacy module names
     (``v2parca.*``, ``vparca.*``, bare ``reconstruction.*`` /
@@ -165,7 +165,7 @@ def load_parca_state(path: str | Path | None = None) -> dict[str, Any]:
     path — without modifying ``sys.modules`` globally.
 
     Accepts both the gzipped fixture and an UNCOMPRESSED ``parca_state.pkl``:
-    ``v2ecoli-parca`` writes the latter (see ``cli/parca.py``), so a state
+    ``viva-ecoli-core-parca`` writes the latter (see ``cli/parca.py``), so a state
     produced by a local run could not be read back through this loader.
     Compression is detected from the gzip magic bytes rather than the file
     extension, because the CLI's output keeps a ``.pkl`` name either way.
@@ -198,7 +198,7 @@ def load_parca_state(path: str | Path | None = None) -> dict[str, Any]:
 # Sibling composite stores that are produced by Steps 1–9 but never
 # installed onto ``sim_data_root`` during the run (the ParCa composite
 # keeps pure-data leaves at sibling store paths; see
-# ``v2ecoli/processes/parca/composite.py`` STORE_PATH).  Downstream
+# ``viva_ecoli_core/processes/parca/composite.py`` STORE_PATH).  Downstream
 # online-sim code reaches these via ``sim_data.<attr>``, so the
 # extraction step must copy them over.  Each tuple is
 # ``(store_key, sim_data_attr, install_if_present_and_empty_only)``.

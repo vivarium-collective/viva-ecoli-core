@@ -1,4 +1,4 @@
-"""Shared helpers for the v2ecoli composite generators.
+"""Shared helpers for the viva_ecoli_core composite generators.
 
 Exported names (all are considered semi-private implementation details):
   - make_edge
@@ -23,7 +23,7 @@ from collections.abc import Sequence
 
 
 # Framework-generic per-agent emitter-lifecycle registry (register / get /
-# unregister + finalize) now lives in pbg-emitters. v2ecoli re-exports the
+# unregister + finalize) now lives in pbg-emitters. viva_ecoli_core re-exports the
 # parquet-named wrappers below so existing call sites keep working.
 from viva_emitters.lifecycle import (
     register_emitter as register_parquet_emitter,
@@ -128,7 +128,7 @@ ALL_PARTITIONED = list(PARTITIONED_PROCESSES.keys())
 # ---------------------------------------------------------------------------
 # Shared by baseline / baseline_millard — both resolve to the
 # same observables.mass / unique-molecule layout so the same viz tiles apply.
-# Opt-in: every study built on one of the v2ecoli single-cell composites
+# Opt-in: every study built on one of the viva_ecoli_core single-cell composites
 # (baseline / baseline_millard) that wants the legacy
 # WorkflowVisualization + NetworkVisualization panels must declare them
 # explicitly in its study.yaml `visualizations:` block. Auto-attaching them
@@ -136,7 +136,7 @@ ALL_PARTITIONED = list(PARTITIONED_PROCESSES.keys())
 # planning-not-yet-run studies and for any study whose runs.db wasn't
 # populated yet. Re-enable per study by copying the two-entry list below into
 # the study's spec, OR opt back into project-wide auto-attach by setting
-# ``visualizations=v2ecoli_default_single_cell_visualizations()`` on the
+# ``visualizations=viva_ecoli_core_default_single_cell_visualizations()`` on the
 # specific @composite_generator call.
 #
 # History: the earlier port-wired TimeSeriesPlots came out with empty y-data
@@ -147,8 +147,8 @@ ALL_PARTITIONED = list(PARTITIONED_PROCESSES.keys())
 # run's hive-partitioned parquet sweep + hydrated ParCa sim_data — the same
 # analyses that produced the showcase-2 figure gallery.
 DEFAULT_SINGLE_CELL_VISUALIZATIONS: list[dict] = [
-    # Native-analysis gallery: each panel is a real v2ecoli analysis
-    # (v2ecoli/workflow/analyses/) rendered by ParquetAnalysisView from the run's
+    # Native-analysis gallery: each panel is a real viva_ecoli_core analysis
+    # (viva_ecoli_core/workflow/analyses/) rendered by ParquetAnalysisView from the run's
     # hive-partitioned parquet sweep (installed by the dashboard's
     # inject_analysis_parquet_emitters) + a hydrated ParCa sim_data. The
     # dashboard injects `sweep_dir` + `sim_data_path` per run. These reproduce the
@@ -252,7 +252,7 @@ DEFAULT_BATCH_VISUALIZATIONS: list[dict] = DEFAULT_SINGLE_CELL_VISUALIZATIONS + 
 ]
 
 
-def v2ecoli_default_single_cell_visualizations() -> list[dict]:
+def viva_ecoli_core_default_single_cell_visualizations() -> list[dict]:
     """The legacy workflow + topology viz spec, available for explicit opt-in.
 
     Returns a fresh list each call so the consumer can mutate without
@@ -262,7 +262,7 @@ def v2ecoli_default_single_cell_visualizations() -> list[dict]:
         {
             'name': 'workflow',
             'address': 'local:!viva_ecoli_core.visualizations.workflow.WorkflowVisualization',
-            'config': {'title': 'v2ecoli — single-cell lifecycle'},
+            'config': {'title': 'viva_ecoli_core — single-cell lifecycle'},
         },
         {
             'name': 'topology',
@@ -296,7 +296,7 @@ ALLOCATOR_LAYERS = {
 _EMITTER_OVERRIDE: dict | None = None
 
 # Parallel override for the ParquetEmitter path. When set, the 'emitter' step
-# materialises as a v2ecoli ParquetEmitter writing to a hive-partitioned dir,
+# materialises as a viva_ecoli_core ParquetEmitter writing to a hive-partitioned dir,
 # independent of the SQLite override above. Both may be set simultaneously
 # (parquet wins — sqlite stays available for dashboard's Simulations-DB tab).
 _PARQUET_EMITTER_OVERRIDE: dict | None = None
@@ -480,11 +480,11 @@ def _merge_emit_paths(emit_schema: dict, topo: dict, emit_paths) -> None:
         topo[segments[0]] = (segments[0],)
 
 
-# The typed emit schema v2ecoli attaches to each store root the generator
+# The typed emit schema viva_ecoli_core attaches to each store root the generator
 # declares for its parquet sink. Roots the generator declares beyond these
 # (a domain store, e.g. ``compartment``) are captured as ``node``. Only the
 # ROOT SET comes from the generator declaration; the per-root dtype is
-# v2ecoli's (the emitter needs ``bulk`` as an integer array, not a node).
+# viva_ecoli_core's (the emitter needs ``bulk`` as an integer array, not a node).
 _PARQUET_ROOT_SCHEMAS = {
     "global_time": "float",
     "bulk": "array[integer]",
@@ -573,10 +573,10 @@ def _build_declared_emitter(decl: dict, listeners_schema: dict, core,
 
     Maps ``decl['address']`` (the registered emitter link, with or without a
     ``local:`` prefix) to the right emitter class and an emit-schema/topology
-    appropriate for v2ecoli. ``decl['config']`` is merged in as the base
+    appropriate for viva_ecoli_core. ``decl['config']`` is merged in as the base
     config. Returns ``(instance, topo)``.
 
-    Only the emitters v2ecoli actually ships are recognised; an unknown
+    Only the emitters viva_ecoli_core actually ships are recognised; an unknown
     address raises rather than silently falling back, so a typo in a
     generator's ``emitters=`` declaration surfaces at build time.
 
@@ -586,7 +586,7 @@ def _build_declared_emitter(decl: dict, listeners_schema: dict, core,
     that believed it was persisting parquet to disk would silently keep
     everything in RAM and lose ALL of it on exit, with no error anywhere
     (CD2 pipeline audit finding P1-4, §2.10). ``viva-emitters[parquet,xarray]``
-    is a BASE v2ecoli dependency today, so this import failing normally means
+    is a BASE viva_ecoli_core dependency today, so this import failing normally means
     the active environment is stale/incomplete (e.g. ``uv sync`` needed), not
     a genuinely absent optional extra — exactly the case that must not fail
     silently. Set ``allow_ram_fallback=True`` to opt into the old degrade-and-
@@ -606,7 +606,7 @@ def _build_declared_emitter(decl: dict, listeners_schema: dict, core,
                     "generator declared a ParquetEmitter default but "
                     f"`from viva_emitters import ParquetEmitter` failed "
                     f"({exc}). viva-emitters[parquet,xarray] is a BASE "
-                    "v2ecoli dependency, so this usually means the active "
+                    "viva_ecoli_core dependency, so this usually means the active "
                     "venv is stale/incomplete — run `uv sync` — rather than "
                     "a genuinely missing optional extra. Refusing to "
                     "silently degrade to an in-memory RAMEmitter: that would "
@@ -972,7 +972,7 @@ def parquet_emitter(*, out_dir: str | None = None,
     final rows never flush. Always .bind() (or call flush_parquet explicitly).
 
     Storage trade-off vs ``sqlite_emitter()``: Parquet is column-oriented and
-    typically 3-5x smaller on disk for v2ecoli-shaped runs (sparse arrays,
+    typically 3-5x smaller on disk for viva_ecoli_core-shaped runs (sparse arrays,
     listener-heavy schema). The dashboard's Simulations-DB tab reads the sqlite
     DB, so use ``sqlite_emitter()`` if you need a run to appear there; analyses
     and the per-study parquet views read the parquet output directly.
@@ -1592,7 +1592,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
             if ParquetEmitter is None:
                 raise ImportError(
                     "ParquetEmitter override set but [parquet] extra not "
-                    "installed. Run: pip install 'v2ecoli[parquet]'"
+                    "installed. Run: pip install 'viva-ecoli-core[parquet]'"
                 )
             # Root set from the generator's declaration (global_time / bulk /
             # listeners for ecoli_baseline) + the override's config-declared

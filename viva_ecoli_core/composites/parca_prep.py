@@ -13,11 +13,11 @@ has no ``build_composite("parca_prep", ...)`` entry point — the runner can
 build/run every OTHER study uniformly except this one.
 
 This module closes that gap with a thin wrapper: it calls
-``resolve_or_build_parca`` for the candidate engine (v2ecoli) and, when
+``resolve_or_build_parca`` for the candidate engine (viva_ecoli_core) and, when
 ``reference_cache_dir`` is given, the reference engine (vEcoli) too,
 escalating a ``"stale"`` check to a real rebuild (``build=True``) only when
 ``build_if_stale`` is set. It performs NO ParCa science itself — the 9-step
-fit lives in ``v2ecoli/processes/parca/`` (see ``composites/parca.py``); this
+fit lives in ``viva_ecoli_core/processes/parca/`` (see ``composites/parca.py``); this
 is purely the pull-or-compute *gate* a comparison investigation's later
 studies (``ecoli_baseline``, ``vecoli``, ...) depend on.
 
@@ -63,7 +63,7 @@ def _resolve(engine: str, cache_dir: str, *, reference_repo: str = "",
     description=(
         "ParCa pull-or-compute prerequisite, as an ordinary study on the "
         "investigation-as-composite substrate. Resolves (and, when stale, "
-        "rebuilds) the candidate (v2ecoli) ParCa cache and, when "
+        "rebuilds) the candidate (viva_ecoli_core) ParCa cache and, when "
         "reference_cache_dir is given, the reference (vEcoli) cache too, via "
         "viva_ecoli_core.workflow.parca_study.resolve_or_build_parca. No ParCa "
         "science of its own -- a prep marker, not a sim."
@@ -72,7 +72,7 @@ def _resolve(engine: str, cache_dir: str, *, reference_repo: str = "",
         "candidate_cache_dir": {
             "type": "string",
             "default": "",
-            "description": "Cache dir checked/rebuilt for the candidate (v2ecoli) ParCa sim_data.",
+            "description": "Cache dir checked/rebuilt for the candidate (viva_ecoli_core) ParCa sim_data.",
         },
         "reference_cache_dir": {
             "type": "string",
@@ -115,7 +115,7 @@ def parca_prep(
         core: bigraph-schema core. Unused -- this composite builds no
             processes/steps, so no core registration is needed; accepted
             only to match the ``@composite_generator`` calling convention.
-        candidate_cache_dir: cache dir for the candidate (v2ecoli) engine.
+        candidate_cache_dir: cache dir for the candidate (viva_ecoli_core) engine.
         reference_cache_dir: cache dir for the reference (vEcoli) engine.
             Empty (default) skips the reference engine entirely.
         reference_repo: vEcoli fork checkout path, forwarded to the

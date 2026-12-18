@@ -7,7 +7,7 @@ from bigraph_schema.methods.serialize import serialize
 from bigraph_schema.methods.handle_parameters import align_parameters
 
 # bigraph-schema 1.1.2+ ships its own Quantity in BASE_TYPES. Subclass it
-# when present so v2ecoli's parameterized version passes isinstance checks
+# when present so viva_ecoli_core's parameterized version passes isinstance checks
 # against the upstream type and resolves cleanly during register_types.
 try:
     from bigraph_schema.schema import Quantity as _BaseQuantity
@@ -15,7 +15,7 @@ except ImportError:
     _BaseQuantity = Node
 
 import pint
-# Share bigraph-schema's UnitRegistry so v2ecoli, bigraph-schema, and
+# Share bigraph-schema's UnitRegistry so viva_ecoli_core, bigraph-schema, and
 # anything else on the bigraph stack use the same registry — and
 # register it as pint's application registry so pint Quantities survive
 # dill round-trips (cache.dill, save-state). The application registry
@@ -118,7 +118,7 @@ if _BaseQuantity is not Node:
         # Core.update_type passes the stored class and the new class
         # (not instances) to resolve. bigraph-schema 1.1.2+ seeds
         # BASE_TYPES['quantity'] with its own Quantity class, so our
-        # register_types(ECOLI_TYPES) call hits this path. The v2ecoli
+        # register_types(ECOLI_TYPES) call hits this path. The viva_ecoli_core
         # subclass extends the upstream one (adds `_units` and the
         # parameterized `quantity[...]` form) — supersede with `update`.
         return update

@@ -1,4 +1,4 @@
-"""Multi-generation XArray run helper for v2ecoli composites.
+"""Multi-generation XArray run helper for viva_ecoli_core composites.
 
 Wraps the validated emitter-per-generation pattern (see
 ``docs/superpowers/notes/2026-05-22-xarray-multigen-emit-validated.py``) so the
@@ -33,7 +33,7 @@ import numpy as np
 # view/coord helpers must remain importable without it (e.g. in CI fast-tests).
 
 
-#: v2ecoli observables known to be vectors/arrays.
+#: viva_ecoli_core observables known to be vectors/arrays.
 #:
 #: Vectors need a coord array in ``output_metadata`` so XArrayEmitter can
 #: allocate them as (buf_size, N)-shape buffers instead of scalar slots.
@@ -116,13 +116,13 @@ def view_from_emit_paths(
     skip_leaves: set[str] | None = None,
     include_vectors: bool = True,
 ) -> list[dict]:
-    """Build a v2ecoli-shaped XArray view config from a flat list of dotted emit paths.
+    """Build a viva_ecoli_core-shaped XArray view config from a flat list of dotted emit paths.
 
     For dashboard-driven runs, each study declares its observables as dotted
     paths like ``"listeners.replication_data.number_of_oric"``. The XArray
     view config is nested by root + variable path. This helper builds it.
 
-    Only handles ``listeners.<...>`` paths for v0 (the v2ecoli convention).
+    Only handles ``listeners.<...>`` paths for v0 (the viva_ecoli_core convention).
     Drops other roots (``bulk``, etc.) with a warning.
 
     Default dtype is ``<f8`` (float64); pass an explicit ``dtype_overrides``
@@ -447,7 +447,7 @@ def build_emitter_config(
         "emit": {"global_time": "node"},
         "out_uri": str(store_path),
         # Drive the (pbg-emitters >=0.2.0) generic XArrayEmitter Step with the
-        # v2ecoli colony partition config so the multi-cell/lineage zarr layout
+        # viva_ecoli_core colony partition config so the multi-cell/lineage zarr layout
         # is preserved:
         #   * ``strategy="colony"`` makes ``extract_partition`` read ``agent_id``
         #     from metadata (``generation == len(agent_id)``, with a ``parent``
@@ -531,10 +531,10 @@ def run_multigen_xarray(
     observable_bulk_ids: list | None = None,
     raise_on_zero_daughters: bool = False,
 ) -> dict:
-    """Run a v2ecoli composite past divisions, swapping XArrayEmitters per generation.
+    """Run a viva_ecoli_core composite past divisions, swapping XArrayEmitters per generation.
 
     Args:
-      composite: a process-bigraph ``Composite`` with v2ecoli agent state.
+      composite: a process-bigraph ``Composite`` with viva_ecoli_core agent state.
       store_path: zarr store path; partitions accumulate by generation.
       view: XArray view config (list of ``{"root": tuple, "variables": dict}``).
       metadata_base: base metadata for the emitter; ``agent_id`` and
@@ -622,7 +622,7 @@ def run_multigen_xarray(
         raise ValueError(
             f"initial_generation must be >= 1 (got {initial_generation}); "
             f"generation labels are 1-based on both engines. A 0 here is the "
-            f"0-based convention from v2ecoli's OTHER emitting path "
+            f"0-based convention from viva_ecoli_core's OTHER emitting path "
             f"(workflow/lineage.py) leaking in.")
 
     if overwrite and store_path.exists():
@@ -642,7 +642,7 @@ def run_multigen_xarray(
     # "shape mismatch: value array of shape (N,) could not be broadcast to
     # indexing result with 0 dimensions."
     #
-    # At t=0 v2ecoli's listeners are empty dicts — the listener Steps
+    # At t=0 viva_ecoli_core's listeners are empty dicts — the listener Steps
     # populate them only on first run-tick. Warm the composite with 1 tick
     # so the listener vectors materialise and we can read their length.
     # Cost: we lose tick 0 from the capture, which is fine (the emit
@@ -937,7 +937,7 @@ def run_multigen_xarray(
         # surfacing a NEW agent id that the division detector reads as a division
         # — and once gen == max_generations the very next such signal hits the
         # `gen >= max_generations` break below, TRUNCATING the last generation to
-        # a few ticks (the "v2ecoli runs one generation fewer than vEcoli"
+        # a few ticks (the "viva_ecoli_core runs one generation fewer than vEcoli"
         # artifact). With pruning, only the followed cell's own division ends a
         # generation, so the last generation runs to completion like vEcoli.
         # Mirrors run_multigen_parquet / sqlite_run's single_daughters prune.

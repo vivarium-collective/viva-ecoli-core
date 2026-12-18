@@ -1,6 +1,6 @@
 """Simplified scalar LQR controller for Millard 2017 + Bridge composite.
 
-v2ecoli-pdmp Phase 1 deliverable: outer LQR control layer that drives a
+viva_ecoli_core-pdmp Phase 1 deliverable: outer LQR control layer that drives a
 biomass-proxy growth rate toward the Phase 0 M9-glucose reference μ(t)
 ensemble mean.
 
@@ -13,7 +13,7 @@ Scope (intentionally minimal — proof of concept, not production):
     ẋ = a x + b u and cost J = ∫ Q(x-x_ref)² + R u² dt, the optimal gain
     is K = (1/R) × b × P, where P solves the algebraic Riccati equation
     P b² / R = 2 a P + Q. For a 1D system: P = (a + √(a² + Q b² / R)) / (b²/R).
-  - **Reference μ(t)** loaded from v2ecoli/data/phase0_glucose_mu_ref.npy
+  - **Reference μ(t)** loaded from viva_ecoli_core/data/phase0_glucose_mu_ref.npy
     (real Phase 0 M9-glucose ensemble mean, N=64).
   - **Biomass-proxy** = weighted sum of (ATP + NADH + R5P); the growth-rate
     estimate is d(proxy)/dt from finite difference across recent ticks.

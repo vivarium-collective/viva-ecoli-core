@@ -151,7 +151,7 @@ class EcoliStep(Step):
         Default behavior: if a subclass defines the legacy
         `update_condition(self, timestep, states)` method (11+
         listeners still do), delegate to it — vEcoli's v1 gate was
-        dead code in v2ecoli until this commit because `invoke` never
+        dead code in viva_ecoli_core until this commit because `invoke` never
         consulted it. Otherwise always run. Override directly for
         custom gating on any port value.
 

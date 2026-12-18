@@ -95,7 +95,7 @@ from bigraph_schema.schema import (
     Quantity as _BSQuantity,
 )
 
-# bigraph-schema 6fa6c63 added its own Quantity at key 'quantity'; v2ecoli's
+# bigraph-schema 6fa6c63 added its own Quantity at key 'quantity'; viva_ecoli_core's
 # Quantity (custom _serialize_state + parameterized units) stays registered at
 # the key, and these dispatches prefer it when a bigraph-schema Quantity meets
 # it during resolve.
@@ -401,9 +401,9 @@ ECOLI_TYPES = {
 # bare `float`. Because they are subtypes of `float` they bind to plain-float
 # stores with no wiring change, and carry through to the value's meaning.
 #
-# They are also every v2ecoli type EcoliWCM's ports name (v2ecoli/bridge.py), with PerturbationMap, its `perturbations`
-# config's type, so this table alone lets a core with no other v2ecoli types load an EcoliWCM document. compose-api
-# registers it for its v2ecoli entry (COMPOSE_RUNNER_TYPES=v2ecoli.types:ECOLI_WCM_TYPES) instead of ECOLI_TYPES, which
+# They are also every viva_ecoli_core type EcoliWCM's ports name (viva_ecoli_core/bridge.py), with PerturbationMap, its `perturbations`
+# config's type, so this table alone lets a core with no other viva_ecoli_core types load an EcoliWCM document. compose-api
+# registers it for its viva_ecoli_core entry (COMPOSE_RUNNER_TYPES=viva_ecoli_core.types:ECOLI_WCM_TYPES) instead of ECOLI_TYPES, which
 # holds `method`: a `method` value names a module that is imported, so a document could import code that compose-api's
 # address check never saw.
 ECOLI_WCM_TYPES = {
@@ -412,15 +412,15 @@ ECOLI_WCM_TYPES = {
     'femtoliter': {'_inherit': 'float', '_description': 'volume, femtoliters (fL)'},
     'radian':     {'_inherit': 'float', '_description': 'angle, radians'},
     'millimolar': {'_inherit': 'float', '_description': 'concentration, millimolar (mM)'},
-    # EcoliWCM's `perturbations` config (v2ecoli/types/perturbation_map.py), named by its class: it holds a document's
+    # EcoliWCM's `perturbations` config (viva_ecoli_core/types/perturbation_map.py), named by its class: it holds a document's
     # map as written and serializes it. A class, not a unit, and it imports nothing (unlike `method`).
     'PerturbationMap': PerturbationMap,
 }
 ECOLI_TYPES.update(ECOLI_WCM_TYPES)
 
 # The one type BatchBaselineRunner's port names (`inplace_dict`, a class already in ECOLI_TYPES), beside ECOLI_WCM_TYPES
-# for an environment that admits that step (compose-api: COMPOSE_RUNNER_TYPES=v2ecoli.types:ECOLI_WCM_TYPES,
-# v2ecoli.types:ECOLI_BATCH_TYPES). It holds no `method`, so it adds nothing a document can import.
+# for an environment that admits that step (compose-api: COMPOSE_RUNNER_TYPES=viva_ecoli_core.types:ECOLI_WCM_TYPES,
+# viva_ecoli_core.types:ECOLI_BATCH_TYPES). It holds no `method`, so it adds nothing a document can import.
 ECOLI_BATCH_TYPES = {'inplace_dict': InPlaceDict}
 
 # Study-evaluation framework enums (target_class, verdict_result,

@@ -652,7 +652,7 @@ class Metabolism(Step):
         # list-comps over reactionIDs / externalExchangeIDs / shadow IDs
         # in upstream getReducedCosts / getReactionFluxes / getShadowPrices
         # with single numpy slices into the cached col_primals / col_duals
-        # / row_duals vectors. See v2ecoli/library/fba_fast.py.
+        # / row_duals vectors. See viva_ecoli_core/library/fba_fast.py.
         self.fba_extract_indices = precompute_indices(
             self.model.fba,
             self.model.metaboliteNamesFromNutrients,
@@ -1017,7 +1017,7 @@ class Metabolism(Step):
         # slices into the solver's cached col_primals / col_duals / row_duals
         # vectors, plus a tight Python loop for the per-output-molecule sum
         # over the live _outputMoleculeCoeffs (mutated each tick).
-        # See v2ecoli/library/fba_fast.py.
+        # See viva_ecoli_core/library/fba_fast.py.
         fba_out = extract_results(fba, self.fba_extract_indices)
 
         # Map the FBA solution back to molecule-count changes

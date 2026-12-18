@@ -1,14 +1,14 @@
-"""FBAFluxCoupler — pin v2ecoli FBA reactions to Millard central-carbon fluxes.
+"""FBAFluxCoupler — pin viva_ecoli_core FBA reactions to Millard central-carbon fluxes.
 
 Each tick this Step reads a ``central_fluxes`` dict (Millard reaction id ->
 flux in mM/s, e.g. from ``basico.get_reactions()['flux']`` on the Millard 2017
-ODE), maps each Millard reaction onto its v2ecoli FBA *base* reaction id(s) via
-the reaction map (``v2ecoli/data/millard_v2ecoli_reaction_map.yaml``), and
+ODE), maps each Millard reaction onto its viva_ecoli_core FBA *base* reaction id(s) via
+the reaction map (``viva_ecoli_core/data/millard_viva_ecoli_core_reaction_map.yaml``), and
 converts the flux into the FBA bound basis with the shared coefficient. It
 emits ``pinned_flux_targets`` (FBA reaction id -> flux bound) for the
 Metabolism process to consume as pinned reaction bounds.
 
-Millard reactions with no clean v2ecoli counterpart (``millard_only``) are
+Millard reactions with no clean viva_ecoli_core counterpart (``millard_only``) are
 excluded by the reaction-map loader and so are never pinned.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ class FBAFluxCoupler(Process):
     config_schema = {
         "reaction_map_file": {
             "_type": "string",
-            "_default": "viva_ecoli_core/data/millard_v2ecoli_reaction_map.yaml"},
+            "_default": "viva_ecoli_core/data/millard_viva_ecoli_core_reaction_map.yaml"},
         "coefficient": {"_type": "float", "_default": 1.0},
     }
 

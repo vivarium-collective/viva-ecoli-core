@@ -1,7 +1,7 @@
 """
 EcoliWCM — whole-cell E. coli model as a Process with bridge.
 
-Wraps the full v2ecoli simulation (55 biological steps) as a single
+Wraps the full viva_ecoli_core simulation (55 biological steps) as a single
 Process node with inputs/outputs connected to internal stores via
 a Composite bridge. This allows the whole-cell model to be embedded
 inside viva_munk colony simulations or any other bigraph composite.
@@ -31,15 +31,15 @@ process has set ``V2ECOLI_TRUST_DOCUMENT_FILES=1`` (``TRUST_DOCUMENT_FILES_ENV``
 in its environment, and otherwise raises ``UntrustedFileError``:
 
 * ``cache_dir`` (``''`` means ``out/cache``): a cache built beforehand by
-  ``v2ecoli-cache --cache DIR``. Loading it unpickles ``DIR/sim_data_cache.dill``,
+  ``viva_ecoli_core-cache --cache DIR``. Loading it unpickles ``DIR/sim_data_cache.dill``,
   which can run any code.
 * ``carry_path``: a cell's carried state, which is merged into its model and can
   add processes there that load any file. A carry file this process wrote for a
   daughter at a division needs no opt-in.
 
 ``cache_dir: 'packaged'`` (``PACKAGED_CACHE``) needs none: the simulation input is
-built while the run starts from the ParCa state shipped inside the v2ecoli package
-(``v2ecoli/models/parca/parca_state.pkl.gz``), as ``v2ecoli-cache`` builds
+built while the run starts from the ParCa state shipped inside the viva_ecoli_core package
+(``viva_ecoli_core/models/parca/parca_state.pkl.gz``), as the cache builder (``viva_ecoli_core.cli.build_cache``) builds
 ``out/cache``, into a temporary directory removed at exit. No checkout, no
 prebuilt cache, no network. Built once per process (a few seconds and ~250 MB of
 temporary disk).
@@ -72,7 +72,7 @@ from viva_ecoli_core.colony_emitter import half_tick
 #: ``cache_dir`` value: build the simulation input from the ParCa state this package ships (module docstring).
 PACKAGED_CACHE = 'packaged'
 
-# The owner's opt-in (v2ecoli/trust.py; module docstring), shared with the `method` type's imports.
+# The owner's opt-in (viva_ecoli_core/trust.py; module docstring), shared with the `method` type's imports.
 from viva_ecoli_core.trust import TRUST_DOCUMENT_FILES_ENV, UntrustedFileError, trusted  # noqa: E402,F401
 
 # The package's own copy (a symlink to models/parca/ in a checkout, package data once installed), not
@@ -119,7 +119,7 @@ def _packaged_cache_dir(perturbations=()):
             f"this process has built {MAX_PACKAGED_BUILDS} packaged inputs (each wild type or one distinct set of "
             f"perturbations, ~250 MB of temporary disk, kept until it exits), the most it builds: put the strains in "
             f"separate runs")
-    root = tempfile.mkdtemp(prefix='v2ecoli-packaged-cache-')
+    root = tempfile.mkdtemp(prefix='viva-ecoli-core-packaged-cache-')
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     cache_dir = os.path.join(root, 'cache')
     build_cache(_PACKAGED_PARCA_STATE, cache_dir, perturbations=dict(perturbations))
@@ -149,7 +149,7 @@ def _resolve_cache_dir(cache_dir, perturbations=None):
     _require_trust(
         f"the cache directory {cache_dir!r}",
         f"loading it unpickles {os.path.join(cache_dir, 'sim_data_cache.dill')}, which can run any code (cache_dir "
-        f"{PACKAGED_CACHE!r} builds the simulation input from the ParCa state v2ecoli ships instead)")
+        f"{PACKAGED_CACHE!r} builds the simulation input from the ParCa state viva_ecoli_core ships instead)")
     return cache_dir
 
 
@@ -256,7 +256,7 @@ def _mag(value, default=0.0):
 class EcoliWCM(Process):
     """Whole-cell E. coli as a single Process with bridge to internals.
 
-    Holds an internal Composite (the full v2ecoli model) and exposes
+    Holds an internal Composite (the full viva_ecoli_core model) and exposes
     selected internal stores as external ports. Built lazily on first
     update() to avoid heavy imports at discovery time.
     """
@@ -267,7 +267,7 @@ class EcoliWCM(Process):
     # internal store of the embedded 55-process whole-cell model.
     contract = {
         "summary": (
-            "Whole-cell E. coli as one process — the full v2ecoli model "
+            "Whole-cell E. coli as one process — the full viva_ecoli_core model "
             "(transcription, translation, metabolism, replication, …) embedded "
             "via a Composite bridge, exposing a handful of colony-facing ports."
         ),
@@ -296,7 +296,7 @@ class EcoliWCM(Process):
         # V2ECOLI_TRUST_DOCUMENT_FILES=1 in the environment (see the module docstring).
         'cache_dir':      {'_type': 'string', '_default': ''},
         # With cache_dir 'packaged': {transcription unit id: synthesis probability} to fix in the built input. Held as
-        # the document wrote it, and serialized as it is (v2ecoli/types/perturbation_map.py): a typed map would coerce a
+        # the document wrote it, and serialized as it is (viva_ecoli_core/types/perturbation_map.py): a typed map would coerce a
         # document's "x", true or null to 0.0 (a unit fixed at zero) before check_perturbations could refuse it, and an
         # untyped field is dropped when the composite is saved.
         'perturbations':  {'_type': 'PerturbationMap', '_default': {}},
@@ -404,7 +404,7 @@ class EcoliWCM(Process):
         }
 
     def _build_composite(self):
-        """Lazily construct the internal v2ecoli Composite with bridge."""
+        """Lazily construct the internal viva_ecoli_core Composite with bridge."""
         from viva_ecoli_core.core import build_core
         from viva_ecoli_core.composites.ecoli_baseline import baseline
         # Import types to trigger resolve dispatch registration
@@ -758,7 +758,7 @@ class EcoliWCM(Process):
         carry_dir = self.config.get('carry_dir') or ''
         if not carry_dir:
             if getattr(self, '_own_carry_dir', None) is None:
-                self._own_carry_dir = tempfile.mkdtemp(prefix='v2ecoli-carry-')
+                self._own_carry_dir = tempfile.mkdtemp(prefix='viva-ecoli-core-carry-')
             carry_dir = self._own_carry_dir
         # Chain window: a daughter born at job-elapsed e saves itself W - e after
         # its birth; born at or past the window, its birth carry IS its save.

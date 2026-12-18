@@ -10,7 +10,7 @@ Public API:
     render_html(data, title, subtitle) -> str
     write_outputs(data, out_dir, name, title, subtitle) -> (json_path, html_path)
 
-Same HTML viewer as v2ecoli (Cytoscape.js, bipartite/dagre/fcose layouts,
+Same HTML viewer as viva_ecoli_core (Cytoscape.js, bipartite/dagre/fcose layouts,
 legend filtering, click-to-inspect details panel). The graph builder is
 viva_ecoli_core.processes.parca-specific: the composite topology here is a linear 9-Step chain
 wired through a nested sim_data-shaped store, not a whole-cell composite.

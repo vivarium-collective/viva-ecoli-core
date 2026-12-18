@@ -7,10 +7,10 @@ as ``@numba.njit`` pure-Python translations, and the hot inner loop of the
 Why
 ---
 The upstream module lives in the ``wholecell`` pip distribution and
-requires a Cython build step (``make clean compile``). v2ecoli already
+requires a Cython build step (``make clean compile``). viva_ecoli_core already
 imports from it from multiple Process modules. This vendored copy:
 
-1. Drops the runtime dep on ``wholecell.utils.polymerize`` for v2ecoli's
+1. Drops the runtime dep on ``wholecell.utils.polymerize`` for viva_ecoli_core's
    hot transcription / translation paths (ParCa still uses its separately
    vendored ``viva_ecoli_core.processes.parca.wholecell.utils.polymerize``).
 2. Replaces the three Cython kernels with ``@numba.njit`` equivalents —
@@ -48,7 +48,7 @@ import numpy as np
 # the ``V2ECOLI_DISABLE_NUMBA`` env var) the kernels below are JIT-compiled to
 # native code. When it is unavailable, ``njit`` degrades to a no-op decorator
 # and the *identical* function bodies run as pure Python/numpy — a bit-for-bit
-# fallback (the algorithm is deterministic integer logic). Nothing in v2ecoli
+# fallback (the algorithm is deterministic integer logic). Nothing in viva_ecoli_core
 # requires numba to be present.
 #
 # The kernel bodies are written so the interpreted (fallback) path is

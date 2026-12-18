@@ -529,7 +529,7 @@ class PolypeptideInitiation(Step):
         #   likelihood machinery can integrate against. Resource cap is
         #   the actual ``inactive_ribosome_count`` pool (NOT
         #   n_ribosomes_to_activate — see the equivalent fix in
-        #   v2ecoli/processes/transcript_initiation.py for the asymmetric-
+        #   viva_ecoli_core/processes/transcript_initiation.py for the asymmetric-
         #   truncation undercount rationale).
         if self.pdmp_initiation_mode == "poisson":
             poisson_means = (self.polypeptide_init_prob_scale

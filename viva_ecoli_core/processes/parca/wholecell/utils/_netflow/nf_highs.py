@@ -3,7 +3,7 @@ NetworkFlow's interface to the HiGHS linear-programming solver.
 
 HiGHS (https://highs.dev, ``pip install highspy``) is a high-performance
 open-source simplex / interior-point LP solver. It is typically several times
-faster than GLPK on the FBA problems v2ecoli solves every timestep and, because
+faster than GLPK on the FBA problems viva_ecoli_core solves every timestep and, because
 the model is built once and only coefficients / bounds / costs change each tick,
 HiGHS reuses its simplex basis for a warm start between solves.
 

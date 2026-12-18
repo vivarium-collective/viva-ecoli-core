@@ -1,6 +1,6 @@
 """Bigraph-schema types for the study-evaluation framework.
 
-A small registry of enums that any v2ecoli study can reuse to declare
+A small registry of enums that any viva_ecoli_core study can reuse to declare
 how its behavior_tests should be interpreted, how its conclusions
 break down across target classes, and how its outcomes get classified.
 These are first-class bigraph-schema types so:
@@ -17,7 +17,7 @@ These are first-class bigraph-schema types so:
      (``scripts/validate_study_biology.py``).
 
 All types are registered into ``ECOLI_TYPES`` in
-``v2ecoli/types/__init__.py`` and become available as type strings:
+``viva_ecoli_core/types/__init__.py`` and become available as type strings:
 ``target_class``, ``verdict_result``, ``failure_cause``, etc.
 
 The shape is deliberately enum-light: each entry is a registered

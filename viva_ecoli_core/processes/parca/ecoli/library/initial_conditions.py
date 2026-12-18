@@ -656,7 +656,7 @@ def initialize_replication(
         "replication_coordinate"
     ]
     # dnaa-3: extend with the 8 oriC low-aff sites. Mirrors the same change
-    # in v2ecoli/library/initial_conditions.py (cache-build path).
+    # in viva_ecoli_core/library/initial_conditions.py (cache-build path).
     _consensus_coords = sim_data.process.replication.motif_coordinates["DnaA_box"]
     _low_aff_coords = sim_data.process.replication.motif_coordinates.get(
         "DnaA_box_oric_low_aff",

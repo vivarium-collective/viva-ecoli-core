@@ -1,5 +1,5 @@
 """
-Cell division steps for v2ecoli.
+Cell division steps for viva_ecoli_core.
 
 MarkDPeriod: Sets division flag after D period has elapsed.
 Division: Detects division condition, splits state, produces daughter
@@ -446,7 +446,7 @@ class Division(V2Step):
                 # that type — and with it its overwrite updater — while the
                 # carried leaves replace the fresh zero seeds. Replacing the node
                 # with a raw dict is the ``exchange_data`` trap (see
-                # _FRESH_ENVIRONMENT_SUBSTORES in v2ecoli/workflow/lineage.py).
+                # _FRESH_ENVIRONMENT_SUBSTORES in viva_ecoli_core/workflow/lineage.py).
                 from viva_ecoli_core.library.division import (
                     apply_carried_listeners, extra_store_keys as _extra_keys,
                     merge_carried_store)
@@ -490,7 +490,7 @@ class Division(V2Step):
             # no success sentinel is written — when this _remove update tears
             # the agent subtree down. The close-flush-and-unregister itself is
             # the FRAMEWORK-generic ``finalize_emitter_for_agent`` from
-            # pbg-emitters; the v2ecoli-specific glue is only *which key* to
+            # pbg-emitters; the viva_ecoli_core-specific glue is only *which key* to
             # finalize: the parent is registered under the parquet override's
             # metadata.agent_id (the runner's per-generation identity: "0",
             # "00", ...). self.agent_id inside the composite is always "0" (the

@@ -190,7 +190,7 @@ def add_population_aggregator(
 @composite_generator(
     name="ecoli_population",
     description=(
-        "v2ecoli baseline + PopulationAggregator Step. Adds top-level "
+        "viva_ecoli_core baseline + PopulationAggregator Step. Adds top-level "
         "population.* store with total_biomass_gDW, cell_count, "
         "biomass_concentration_gL, and OD600. Default cells_per_agent=1.0 "
         "preserves literal-sum aggregation so regression tests against the "

@@ -9,7 +9,7 @@ inside one wrapper, advancing it incrementally with ``Engine.run_for``.
 
 Faithful by construction: partition, allocation, and per-tick update reconciliation are
 all handled by vivarium-core exactly as upstream intends. Multi-generation is single-
-lineage (matching v2ecoli's ``run_multigen_xarray``): each generation runs a genuine
+lineage (matching viva_ecoli_core's ``run_multigen_xarray``): each generation runs a genuine
 vEcoli Engine to its division point, vEcoli's own ``divide_cell`` splits the state, and
 the followed daughter seeds the next generation's Engine. No process-bigraph division.
 
@@ -463,7 +463,7 @@ def _state(engine):
 
 
 # The 7 report-card observables (scripts/comparison_report_card.py OBSERVABLES), at the
-# SAME paths v2ecoli emits (run_comparison_ensemble COMPARISON_PATHS) so both engines read
+# SAME paths viva_ecoli_core emits (run_comparison_ensemble COMPARISON_PATHS) so both engines read
 # identically: 5 in listeners.mass, 2 in listeners.unique_molecule_counts.
 MASS_OBS = ("cell_mass", "dry_mass", "protein_mass", "rna_mass",
             "instantaneous_growth_rate")
@@ -730,7 +730,7 @@ class VivariumEcoliProcess(Process):
     """Genuine upstream vEcoli as a SINGLE process-bigraph node, with vivarium-core's
     own Engine running inside.
 
-    This PRESERVES the process-bigraph design: v2ecoli and vEcoli compare on the SAME
+    This PRESERVES the process-bigraph design: viva_ecoli_core and vEcoli compare on the SAME
     pbg runtime (one pbg node each at ``agents/0``), so the comparison stays a true
     pbg-vs-pbg test — but vivarium handles partition / update-reconciliation / division
     *inside* this node, so none of the Engine-reimplementation bugs (the bulk-reconcile
@@ -739,7 +739,7 @@ class VivariumEcoliProcess(Process):
     ``update(state, interval)`` advances the inner vivarium Engine by ``interval`` via
     ``Engine.run_for`` and writes the cell's mass observables back to the pbg store
     (``listeners.mass.*``), so the standard ``XArrayEmitter`` view reads them exactly as
-    it does for v2ecoli. REST-ready: the in-process Engine can later be swapped for an
+    it does for viva_ecoli_core. REST-ready: the in-process Engine can later be swapped for an
     out-of-process vivarium service behind this same port interface.
     """
 
@@ -813,7 +813,7 @@ class VivariumEcoliProcess(Process):
         }}
         if self._obs_bulk_ids:
             # Emit declared bulk counts under listeners.observable_bulk.<id> so the
-            # candidate (v2ecoli) and reference (this) share ONE comparison path.
+            # candidate (viva_ecoli_core) and reference (this) share ONE comparison path.
             out["listeners"]["observable_bulk"] = {
                 i: "overwrite[float]" for i in self._obs_bulk_ids}
         if self._exchange_fluxes:
@@ -879,7 +879,7 @@ def build_vivarium_ecoli_composite(
     observables: list | None = None,
 ):
     """Wrap a single :class:`VivariumEcoliProcess` as a one-node pbg Composite under
-    ``agents/<agent_id>`` — the genuine-vEcoli analogue of the v2ecoli agent composite,
+    ``agents/<agent_id>`` — the genuine-vEcoli analogue of the viva_ecoli_core agent composite,
     so the SAME ``run_multigen_xarray`` / ``XArrayEmitter`` path serves both engines.
 
     ``initial_overlay`` (a daughter's divided bulk/unique/env/boundary) seeds a non-
@@ -983,7 +983,7 @@ def _vecoli_config_summary(handle, *, condition: str, seed: int,
     copy of ``EcoliSim.config`` (scalars/lists/small dicts only — the ~300MB
     ``sim_data`` object and other non-serializable values are dropped). Written
     next to the vEcoli zarr as ``vecoli_build_config.json`` so the comparison
-    report shows vEcoli's OWN full config alongside v2ecoli's. Best-effort."""
+    report shows vEcoli's OWN full config alongside viva_ecoli_core's. Best-effort."""
     sim = getattr(handle, "sim", None)
     ecoli = getattr(sim, "ecoli", None) if sim is not None else None
     processes = sorted((getattr(ecoli, "processes", {}) or {}).keys()) if ecoli else []
@@ -1041,7 +1041,7 @@ def run_vivarium_ecoli_pbg_multigen(
     observable_bulk_ids: list | None = None,
     observables: list | None = None,
 ) -> dict:
-    """Single-lineage multigen for the vEcoli **pbg node**, emitting the v2ecoli-format zarr.
+    """Single-lineage multigen for the vEcoli **pbg node**, emitting the viva_ecoli_core-format zarr.
 
     ``whole_config`` (a full vEcoli config-file path) makes the wrapped ``EcoliSim``
     load that config NATIVELY instead of the default baseline — so a config whose
@@ -1059,7 +1059,7 @@ def run_vivarium_ecoli_pbg_multigen(
 
     Each generation is a one-node pbg ``Composite`` (``VivariumEcoliProcess``) driven by
     ``composite.run``; a per-generation ``XArrayEmitter`` writes a ``generation=N``
-    partition into the shared store (the SAME emitter v2ecoli uses). At the division
+    partition into the shared store (the SAME emitter viva_ecoli_core uses). At the division
     criterion (dry_mass ≥ birth + expectedDryMassIncrease AND ≥2 chromosomes) vEcoli's own
     ``divide_cell`` splits the inner cell and the followed daughter seeds the next
     generation's Composite. No pbg ``_add`` — the division-handoff crash cannot occur.
@@ -1139,8 +1139,8 @@ def run_vivarium_ecoli_pbg_multigen(
     #     (``LoadSimData`` reads ``len(agent_id)``). Pinned at "0" it reports
     #     generation 1 forever, so a config's staged induction never fires and the
     #     whole lineage runs as the un-induced baseline, silently.
-    # ⇒ v2ecoli's own native lineage already advances its agent id
-    #   (``v2ecoli/workflow/lineage.py``); only this wrapped-fork driver did not.
+    # ⇒ viva_ecoli_core's own native lineage already advances its agent id
+    #   (``viva_ecoli_core/workflow/lineage.py``); only this wrapped-fork driver did not.
     composite_agent_id = "0"
     partition_agent_id = "0"
     done_global = 0

@@ -1,9 +1,9 @@
-"""Multi-generation SQLite run helper for v2ecoli composites.
+"""Multi-generation SQLite run helper for viva_ecoli_core composites.
 
 Mirrors :func:`viva_ecoli_core.library.xarray_run.run_multigen_xarray` for the SQLite
-emitter branch. Workspace-side (v2ecoli) because the daughter-walk rule
+emitter branch. Workspace-side (viva_ecoli_core) because the daughter-walk rule
 ("first sorted new agent_id after parent disappears") and the
-``agents/<id>/`` lineage convention are biological/v2ecoli choices, not
+``agents/<id>/`` lineage convention are biological/viva_ecoli_core choices, not
 framework contracts — keeping them out of vivarium-workbench avoids the
 anti-pattern flagged in dashboard PR #104.
 
@@ -117,7 +117,7 @@ def prune_to_followed_lineage(composite: Any, followed_id: str) -> int:
 
     Used by :func:`run_multigen_sqlite` when ``single_daughters=True`` to
     bound peak memory at the one-cell footprint instead of 2^N at
-    generation N (v2ecoli's composite is single-cell-by-design but
+    generation N (viva_ecoli_core's composite is single-cell-by-design but
     follows all daughters in state by default).
 
     CRITICAL behaviour: process-bigraph's Composite caches
@@ -258,10 +258,10 @@ def run_multigen_sqlite(
     single_daughters: bool = False,
     extra_root_paths: list[str] | None = None,
 ) -> dict:
-    """Run a v2ecoli composite past divisions, externally-driven SQLiteEmitter.
+    """Run a viva_ecoli_core composite past divisions, externally-driven SQLiteEmitter.
 
     Args:
-      composite: process-bigraph ``Composite`` with v2ecoli agent state.
+      composite: process-bigraph ``Composite`` with viva_ecoli_core agent state.
         Should NOT have a SQLiteEmitter already injected — this runner
         owns the emitter lifecycle.
       run_id: simulation_id stamp for runs_meta + history rows.
@@ -287,7 +287,7 @@ def run_multigen_sqlite(
         so only the followed lineage continues. Bounds peak memory at
         ~one-cell footprint regardless of ``max_generations``. Without
         this, every cell tracked by the composite ticks independently;
-        v2ecoli's composite is single-cell-by-design so after N
+        viva_ecoli_core's composite is single-cell-by-design so after N
         divisions you have 2^N cells in state and the composite runs
         ALL of them every tick — observed at 62 GB RSS during the
         2026-05-24 multi-gen sqlite shakedown. With ``single_daughters=True``
@@ -308,9 +308,9 @@ def run_multigen_sqlite(
     Notes:
       * Composite that *raises* (not just division-via-state-mutation)
         is terminal regardless of ``max_generations`` — that signal
-        means a real error. v2ecoli's ``dnaa_atp_fraction_clamp`` used
+        means a real error. viva_ecoli_core's ``dnaa_atp_fraction_clamp`` used
         to raise on division (band={} on daughter re-init); fixed
-        2026-05-23 so no v2ecoli composite should raise on normal
+        2026-05-23 so no viva_ecoli_core composite should raise on normal
         division any more.
       * No `gather_emitter_results(composite)` is needed downstream —
         the SQLiteEmitter writes durably to ``db_file`` as we go.

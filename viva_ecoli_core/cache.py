@@ -1,5 +1,5 @@
 """
-JSON cache for v2ecoli simulation states.
+JSON cache for viva_ecoli_core simulation states.
 
 Provides save/load for two checkpoint levels:
 1. sim_data cache — ParCa output (process configs + initial state parameters)

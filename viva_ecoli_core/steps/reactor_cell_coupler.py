@@ -1,10 +1,10 @@
-"""ReactorCellCoupler — bridge v2ecoli's cell population to the BiRD reactor.
+"""ReactorCellCoupler — bridge viva_ecoli_core's cell population to the BiRD reactor.
 
 Build-phase scaffold for mbp-03 (req-2). PBG Step that runs each emit cycle,
-implementing **Option B** of the v2ecoli <-> pbg-bioreactordesign coupling:
+implementing **Option B** of the viva_ecoli_core <-> pbg-bioreactordesign coupling:
 
   * BiRD owns transport physics + reads biomass as an input.
-  * v2ecoli owns biomass + the metabolic exchange demand.
+  * viva_ecoli_core owns biomass + the metabolic exchange demand.
 
 This Step is the thin translator between the two halves. Each cycle it:
 
@@ -43,7 +43,7 @@ This Step is the thin translator between the two halves. Each cycle it:
    ~3.33x dry, so using it as a gDW basis is the same error since corrected in
    PopulationAggregator. Do not reintroduce it.
 
-Sign convention (verified against ``v2ecoli/processes/metabolism.py``
+Sign convention (verified against ``viva_ecoli_core/processes/metabolism.py``
 :func:`_fba_output_to_deltas`, lines 469-492): ``external_exchange_fluxes`` is
 reported on a gDCW basis where the FBA exchange flux feeds
 ``delta_nutrients = (1/counts_to_molar) * exchange_fluxes`` — described there as
@@ -55,7 +55,7 @@ CO2 (produced) carries a positive flux and yields a POSITIVE
 ``reactor.dissolved_co2`` delta. The Step passes the signed flux straight
 through the conversion chain, so the sign is preserved without special-casing.
 
-Time base: ``BiRDTransportProcess`` works in HOURS, while v2ecoli's cell sim
+Time base: ``BiRDTransportProcess`` works in HOURS, while viva_ecoli_core's cell sim
 steps in SECONDS. The metabolic-exchange path needs NO interval scaling: it
 differences ``environment.exchange``, a cumulative COUNT, and one difference
 already covers exactly one WCM step. ``SECONDS_PER_HOUR`` and ``FG_PER_GRAM``
@@ -102,12 +102,12 @@ MW_CO2: float = 44.010
 O2_ID: str = "OXYGEN-MOLECULE[p]"
 CO2_ID: str = "CARBON-DIOXIDE[p]"
 
-# v2ecoli reports environmental exchange as CUMULATIVE molecule COUNTS at
+# viva_ecoli_core reports environmental exchange as CUMULATIVE molecule COUNTS at
 # agents.*.environment.exchange, keyed by the BARE molecule name (no compartment
 # suffix). Negative == uptake (removed from the environment), positive ==
 # secretion. This is the real consumption source the coupler reads (the molar
 # external_exchange_fluxes path the original draft assumed does not exist in
-# v2ecoli's live state — see metabolism._fba_output_to_deltas: delta_nutrients is
+# viva_ecoli_core's live state — see metabolism._fba_output_to_deltas: delta_nutrients is
 # "the cumulative count added to the environment store"). ⚠ CUMULATIVE is literal:
 # the store is a lineage running total that does not reset at division, so this
 # Step DIFFERENCES it per agent to recover this tick's exchange.
@@ -166,7 +166,7 @@ BYPRODUCT_LEAVES: dict[str, str] = {
 
 
 class ReactorCellCoupler(Step):
-    """Translate between v2ecoli's cell population and the BiRD reactor stores.
+    """Translate between viva_ecoli_core's cell population and the BiRD reactor stores.
 
     See module docstring; spec in
     ``studies/mbp-03-*/study.yaml`` req-2 (reactor<->cell coupler).
@@ -175,7 +175,7 @@ class ReactorCellCoupler(Step):
     name = "reactor_cell_coupler"
 
     description = (
-        "Couples v2ecoli's cell population to the BiRD reactor stores (the "
+        "Couples viva_ecoli_core's cell population to the BiRD reactor stores (the "
         "environment source of truth). Each cycle it passes population biomass "
         "through to the reactor, converts the reactor's dissolved gases into the "
         "cells' environment concentrations, and integrates the population's net "
@@ -333,7 +333,7 @@ class ReactorCellCoupler(Step):
 
         # 3. Metabolic exchange demand -> additive dissolved-gas delta (mg/L).
         #
-        # v2ecoli emits environmental exchange as CUMULATIVE molecule COUNTS at
+        # viva_ecoli_core emits environmental exchange as CUMULATIVE molecule COUNTS at
         # agents.*.environment.exchange (negative == uptake), DIFFERENCED per
         # agent above to recover this tick's exchange. Convert counts/step
         # for one agent, scaled by cells_per_agent (representative-sampling

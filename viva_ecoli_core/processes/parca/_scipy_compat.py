@@ -48,7 +48,7 @@ locally built ParCa states: both embed splines pickled under >=1.17 and so
 cannot have ``growth_rate_parameters.get_ribosome_elongation_rate()`` called
 under the pin without this bridge.  The runtime path is unaffected either way —
 ``get_ppGpp_conc`` is rebuilt from a linearized fit in
-``v2ecoli/library/function_registry.py``, not from a pickled interpolator.
+``viva_ecoli_core/library/function_registry.py``, not from a pickled interpolator.
 """
 
 from __future__ import annotations

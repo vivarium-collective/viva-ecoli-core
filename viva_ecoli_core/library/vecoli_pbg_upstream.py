@@ -165,7 +165,7 @@ def _ensure_upstream() -> dict:
     _purge_shadow_source_modules()
 
     # CRITICAL: clear vivarium's GLOBAL process_registry before the fresh
-    # upstream import. The v2ecoli harness (imported first) has already
+    # upstream import. The viva_ecoli_core harness (imported first) has already
     # registered its *vendored* ecoli process classes (e.g. 'ecoli-complexation')
     # into this global registry — and those vendored classes inherit from a
     # DIFFERENT ``PartitionedProcess`` object than the one upstream's
@@ -508,7 +508,7 @@ if __name__ == "__main__":
     n = int(os.environ.get("N", "5"))
     composite, info = build_upstream_pbg_composite(
         seed=0, condition="basal",
-        # The v2ecoli-built out/kb pickle predates upstream master's TCS
+        # The viva_ecoli_core-built out/kb pickle predates upstream master's TCS
         # ``modified_molecules`` and fails to unpickle cleanly under master;
         # the vEcoli-built parca pickle is upstream-compatible. monomer_counts
         # is a read-only listener that trips on a TCS 41-vs-45 sim_data skew.

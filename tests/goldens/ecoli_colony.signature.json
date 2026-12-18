@@ -1,18 +1,18 @@
 {
   "meta": {
     "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
-    "cache_bundle": "v2ecoli/out/cache (legacy bundle; <VIVA_ECOLI_SIMDATA_CACHE>)",
-    "captured_by": "ported parity.signature() (adds colony digest) driven against the v2ecoli engine at source commit",
+    "cache_bundle": "reference-engine legacy bundle ( <VIVA_ECOLI_SIMDATA_CACHE>)",
+    "captured_by": "ported parity.signature() (adds colony digest) driven against the reference engine at source commit",
     "chunk": 10,
     "composite": "ecoli_colony",
-    "note": "Colony parity is wrapper-scalar-only: per-cell leaves (mass, length, volume, radius, ...) recorded individually; inner whole-cell (ecoli) state and physics leaves (location/velocity/angle) are excluded, the latter being non-deterministic run-to-run even within v2ecoli. Verified identical across 2 reference runs.",
+    "note": "Colony parity is wrapper-scalar-only: per-cell leaves (mass, length, volume, radius, ...) recorded individually; inner whole-cell (ecoli) state and physics leaves (location/velocity/angle) are excluded, the latter being non-deterministic run-to-run even within the reference engine. Verified identical across 2 reference runs.",
     "numpy": "2.4.6",
     "scipy": "1.16.3",
     "seconds": 20,
     "seed": "composite default (null emitter, no hooks)",
     "source_commit": "de5147b84136469d9923e050535eabe5867aca10",
     "source_note": "origin/main de5147b84136 = the commit viva_ecoli_core was imported from (git archive; NOT the stale canonical checkout d6c218a)",
-    "source_repo": "v2ecoli"
+    "source_repo": "reference-engine"
   },
   "signature": {
     "cell_mass": null,

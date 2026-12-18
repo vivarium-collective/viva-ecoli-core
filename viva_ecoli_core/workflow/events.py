@@ -32,7 +32,7 @@ Identity boundary: the engine's schema is domain-free (``v, ts, seq, source,
 component, event, level, trace_id, span_id, parent_span_id, global_time,
 wall_time, baggage, tags, payload``) -- generic fields plus an opaque W3C
 ``baggage`` map (string values on the wire) and opaque span ``attrs``. ``experiment_id``,
-``variant``, ``lineage_seed`` and ``generation`` are v2ecoli's keys, bound INTO
+``variant``, ``lineage_seed`` and ``generation`` are viva_ecoli_core's keys, bound INTO
 baggage here (``emitter.bind(**kv)``) and read back from ``event["baggage"]``
 by consumers; the task entrypoint (``process_bigraph.run_step``) seeds baggage
 from ``PBG_TRACE_BAGGAGE`` with whatever the dispatcher knew.

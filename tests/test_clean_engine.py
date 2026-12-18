@@ -11,7 +11,7 @@ def _is_third_party(mod):
 
 
 def _foreign():
-    # Not foreign: (a) the conftest legacy-pickle shim's v2ecoli.* ALIASES of
+    # Not foreign: (a) the conftest legacy-pickle shim's legacy-name ALIASES of
     # viva_ecoli_core modules; (b) top-level packages that merely live in
     # site-packages -- bigraph-schema's package discovery imports every
     # installed distribution, including the vEcoli fork's own `runscripts`.

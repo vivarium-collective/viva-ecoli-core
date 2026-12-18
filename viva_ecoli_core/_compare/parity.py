@@ -1,5 +1,5 @@
-"""Parity gate for behavior-preserving composite refactors (ported from v2ecoli
-``scripts/parity_check.py``).
+"""Parity gate for behavior-preserving composite refactors (ported from the reference
+engine's ``scripts/parity_check.py``).
 
 Two independent checks, BOTH required (they cover different failure modes):
 
@@ -32,10 +32,9 @@ from pathlib import Path
 import numpy as np
 
 SIMDATA_CACHE_ENV = "VIVA_ECOLI_SIMDATA_CACHE"
-_LEGACY_FALLBACK = Path.home() / "code" / "v2ecoli" / "out" / "cache"
 # colony cell keys excluded from the digest: ``ecoli`` is the process node;
 # ``location``/``velocity``/``angle`` come from the multibody physics step and are NOT
-# run-to-run reproducible even within v2ecoli itself (verified: same engine, same
+# run-to-run reproducible even within viva_ecoli_core itself (verified: same engine, same
 # seed, differing values). Cell mass/length/volume/etc. are deterministic.
 _COLONY_SKIP = ("ecoli", "location", "velocity", "angle")
 _META_KEYS = ("meta", "_meta")
@@ -169,9 +168,9 @@ def build_check(composite_name, cache_dir=None):
 
 def resolve_bundle_dir(cache_dir=None, bundle_path=None) -> Path:
     """Locate the ParCa bundle dir; RuntimeError if absent."""
-    p = Path(bundle_path or cache_dir or os.environ.get(SIMDATA_CACHE_ENV)
-             or _LEGACY_FALLBACK)
-    if not p.is_dir() or not (p / "simData.cPickle").exists():
+    raw = bundle_path or cache_dir or os.environ.get(SIMDATA_CACHE_ENV)
+    p = Path(raw) if raw else None
+    if p is None or not p.is_dir() or not (p / "simData.cPickle").exists():
         raise RuntimeError(
             f"ParCa bundle not found at {p} (need simData.cPickle). Set "
             f"{SIMDATA_CACHE_ENV} or pass cache_dir/bundle_path.")
@@ -241,7 +240,7 @@ def main(argv=None):
     ap.add_argument("--build-check", action="store_true",
                     help="also build under the real emitter (fail on resolve error)")
     ap.add_argument("--legacy-bundle-bypass", action="store_true",
-                    help="skip cache-fingerprint verify (legacy v2ecoli bundle)")
+                    help="skip cache-fingerprint verify (legacy reference bundle)")
     args = ap.parse_args(argv)
     if args.legacy_bundle_bypass:
         os.environ["V2ECOLI_SKIP_CACHE_VERIFY"] = "1"

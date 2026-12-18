@@ -137,7 +137,7 @@ class PopulationAggregator(Step):
     # `{"_default": <val>}` as an opaque scalar (no type → user overrides
     # are discarded, only the default flows through). Use bare type names
     # ("float", "integer") so user overrides actually take effect. See
-    # `_make_instance` in composites/_helpers.py for the v2ecoli init path.
+    # `_make_instance` in composites/_helpers.py for the viva_ecoli_core init path.
     config_schema = {
         "cells_per_agent":         "float",
         "od_to_gdw":               "float",

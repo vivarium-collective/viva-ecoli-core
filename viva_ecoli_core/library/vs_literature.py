@@ -1,7 +1,7 @@
 """Basal ``vs_literature`` report-card logic (reference-building + grading inputs).
 
 The reusable core of the basal-condition ``vs_literature`` reference mode: grade
-the blessed v2ecoli baseline against **curated experimental + theoretical
+the blessed viva_ecoli_core baseline against **curated experimental + theoretical
 reference values** from the ecoli-sources ``validation_data`` bundle — the same
 reference-agnostic grader (PR #134) pointed at literature instead of a pinned run.
 
@@ -619,15 +619,15 @@ def build(model_json: Path = _MODEL_JSON, bundle_path: Path | None = None,
         model, axes.get("physiology.biomass_yield"),
         card.get("physiology", {}).get("biomass_yield"))
     reference = {
-        "title": "Basal-condition physiology — v2ecoli vs experimental literature",
+        "title": "Basal-condition physiology — viva_ecoli_core vs experimental literature",
         "status": "populated",
         "stimulus": {
             "reference_model": "experimental literature (ecoli-sources validation_data)",
-            "measured_model": "v2ecoli baseline",
+            "measured_model": "viva_ecoli_core baseline",
             "ensemble": model["ensemble"],
         },
         "findings": [
-            "vs_literature reference mode: the v2ecoli baseline graded against "
+            "vs_literature reference mode: the viva_ecoli_core baseline graded against "
             "curated experimental + theoretical values, not a pinned run.",
             "Biomass yield is computed by DIRECT mass balance (ΔDW / ∫q_glc·DW dt) "
             "per cell — a true g-DW-made / g-glucose-eaten ratio, robust to the "

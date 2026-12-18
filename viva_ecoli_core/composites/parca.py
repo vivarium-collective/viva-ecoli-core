@@ -5,9 +5,9 @@ first-class ``@composite_generator`` peer of ``baseline`` / ``colony`` /
 Why this wrapper exists
 -----------------------
 The ParCa pipeline is *already* a process-bigraph composite — see
-``v2ecoli/processes/parca/composite.py`` (``build_parca_composite`` /
+``viva_ecoli_core/processes/parca/composite.py`` (``build_parca_composite`` /
 ``build_parca_document``). What it lacked was **registration**: with no
-``@composite_generator`` it was invisible to ``v2ecoli.build_composite``,
+``@composite_generator`` it was invisible to ``viva_ecoli_core.build_composite``,
 the generator registry, and the dashboard's composite catalog, so it
 couldn't sit alongside the simulation architectures for accessibility.
 This module closes that gap.
@@ -21,7 +21,7 @@ listing cheap and side-effect-free. Actually *running* ParCa still goes
 through the executable entry points, which load the ``KnowledgeBaseEcoli``
 ``raw_data`` and fire the pipeline:
 
-    v2ecoli-parca                       # console script (preferred)
+    viva-ecoli-core-parca                       # console script (preferred)
     python scripts/parca_run.py
     build_parca_composite(raw_data, ...)  # programmatic
 
@@ -39,7 +39,7 @@ They are **declarative**: this generator returns a structural document and
 deliberately does not construct a ``KnowledgeBaseEcoli`` (that costs seconds
 and would make registry listing expensive — see "Structural, not auto-run"
 above). The KB is still built and injected by the runners, which already
-accept the same identity via ``v2ecoli-parca --bundle-manifest-path``.
+accept the same identity via ``viva-ecoli-core-parca --bundle-manifest-path``.
 
 What declaring them buys today:
 
@@ -96,7 +96,7 @@ def register_parca_core(core: Any) -> Any:
     description=(
         "ParCa parameter-calculation pipeline — the 9-step fit "
         "(initialize → input_adjustments → … → final_adjustments) that "
-        "produces sim_data. Structural document; run via the v2ecoli-parca "
+        "produces sim_data. Structural document; run via the viva-ecoli-core-parca "
         "CLI / build_parca_composite (which load the KnowledgeBase raw_data)."
     ),
     parameters={
@@ -133,8 +133,8 @@ def register_parca_core(core: Any) -> Any:
             "description": (
                 "Optional overrides manifest layered on top of "
                 "bundle_manifest, matching SourceBundle(overrides=...). "
-                "Applied AFTER v2ecoli's own overrides, never instead of "
-                "them, so naming one cannot silently revert v2ecoli's "
+                "Applied AFTER viva_ecoli_core's own overrides, never instead of "
+                "them, so naming one cannot silently revert viva_ecoli_core's "
                 "diverged flat files. This is how a private payload adds "
                 "keys (e.g. a strain's new-gene inputs) to the baseline."
             ),

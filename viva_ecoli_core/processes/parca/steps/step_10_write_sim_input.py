@@ -6,7 +6,7 @@ Persists the live ``SimulationDataEcoli`` the ParCa step network leaves in the
 via ``viva_ecoli_core.core.save_sim_input``.
 
 Without this step the nine ParCa steps leave a live sim_data in the store and
-persist nothing (persistence lives in the CLI, ``v2ecoli/cli/parca.py``; the
+persist nothing (persistence lives in the CLI, ``viva_ecoli_core/cli/parca.py``; the
 standalone equivalent is ``scripts/build_cache.py``). Adding it makes ParCa a
 genuine in-document step network whose *output* is a content-addressed cache
 bundle -- the piece the pbg-native one-document run (sms-ecoli #166) needs so a

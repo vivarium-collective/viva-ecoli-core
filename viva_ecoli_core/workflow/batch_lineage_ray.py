@@ -9,7 +9,7 @@ memory record for the full trace).
 This module builds the same seeds-x-generations shape a different way: N real ``LineageProcess``
 nodes, each a genuine node in the composite's own state tree, each addressed via process-bigraph's
 real ``ray:`` protocol (the same mechanism the colony composite already proves works across real
-physical AWS nodes — see ``v2ecoli/colony.py``). ``LineageProcess`` itself needs no changes: it
+physical AWS nodes — see ``viva_ecoli_core/colony.py``). ``LineageProcess`` itself needs no changes: it
 already runs a lineage's own generation-to-generation progression using real structural deltas
 (``_add``/``_remove`` at each division) — that part was already pbg-native. What's new here is
 composing many of them, natively, instead of hiding the fan-out inside a Step's own Python loop.
@@ -44,7 +44,7 @@ from viva_ecoli_core.workflow.lineage import DEFAULT_MAX_DURATION_PER_GEN
 
 def register_ray_lineage(core: Any) -> Any:
     """Register ``LineageProcess`` for the ``ray:`` address protocol and register the
-    protocol's own types on ``core``. Mirrors ``v2ecoli/colony.py::make_colony``'s own
+    protocol's own types on ``core``. Mirrors ``viva_ecoli_core/colony.py::make_colony``'s own
     ``transport == 'ray'`` branch -- same registration calls, applied to ``LineageProcess``
     instead of ``EcoliWCM``.
 
@@ -137,7 +137,7 @@ def build_lineage_ray_batch_document(
       point that lineage at a strain-specific ParCa cache instead of the
       batch-wide default -- real, needed for Run1/Run2 (K4/J3), whose real
       strain identity lives in a variant-specific cache, not a shared baseline
-      one (``v2ecoli/workflow/batch_lineage_ray.py``'s own prior comment here:
+      one (``viva_ecoli_core/workflow/batch_lineage_ray.py``'s own prior comment here:
       "A real variant sweep across ray:-distributed lineages is real, separate,
       not-yet-scoped work" -- this is that work, scoped to the per-seed case).
 
@@ -151,7 +151,7 @@ def build_lineage_ray_batch_document(
     Omitted entirely (the default): every lineage starts fresh at generation 0
     against the one shared ``cache_dir`` -- today's exact behavior, unchanged.
 
-    Unlike ``_build_batch_document`` (``v2ecoli/composites/ecoli_baseline.py``), which returns a
+    Unlike ``_build_batch_document`` (``viva_ecoli_core/composites/ecoli_baseline.py``), which returns a
     single-Step document whose ``BatchBaselineRunner`` fans seeds out internally at run time, this
     returns N real state-tree nodes -- the seeds x generations shape is represented in the
     document itself, not hidden inside one Step's own Python loop.
@@ -317,7 +317,7 @@ def build_lineage_ray_composite(
 
     Caller is responsible for ``composite.run(n_generations)`` and for tearing down the pool
     afterward (``process_bigraph.protocols.ray.shutdown_all_runtimes()``) -- this function only
-    builds, it does not run or clean up, mirroring ``v2ecoli/colony.py::make_colony``'s own
+    builds, it does not run or clean up, mirroring ``viva_ecoli_core/colony.py::make_colony``'s own
     build-only contract.
     """
     from process_bigraph import Composite

@@ -9,8 +9,8 @@ Extracted and adapted from Ryan Spangler's vEcoli ``composite`` branch
 The vEcoli branch migrated each process by *hand-rewriting* it to inherit from a
 dual-API bridge base class (vivarium ``Process`` + process-bigraph ``Process``)
 and to declare both the old ``ports_schema()`` and the new typed
-``inputs()``/``outputs()``.  v2ecoli already absorbed that bridge as
-``v2ecoli/library/ecoli_step.py`` (``EcoliStep`` / ``EcoliProcess``).
+``inputs()``/``outputs()``.  viva_ecoli_core already absorbed that bridge as
+``viva_ecoli_core/library/ecoli_step.py`` (``EcoliStep`` / ``EcoliProcess``).
 
 The one genuinely *automatic* piece — the part that lets you take an unmodified
 vivarium-1.0 process and run it on the process-bigraph runtime without rewriting
@@ -22,7 +22,7 @@ dict and infers a bigraph-schema typed-port tree from the ``_default`` values an
 Two entry points:
 
 - ``translate_ports(core, ports)`` — convert a vivarium ``ports_schema()`` dict
-  into a v2ecoli typed-port dict (``{'_type': ..., '_default': ...}`` / nested
+  into a viva_ecoli_core typed-port dict (``{'_type': ..., '_default': ...}`` / nested
   dicts / type strings).
 - ``wrap_vivarium_process(v1_cls)`` — build an ``EcoliProcess`` / ``EcoliStep``
   subclass whose ``inputs()`` / ``outputs()`` are derived automatically from the
@@ -243,12 +243,12 @@ def _attach_pint_units(obj, unit):
 
 
 def _special_type(key):
-    """Return the v2ecoli type string for a well-known port name, or None.
+    """Return the viva_ecoli_core type string for a well-known port name, or None.
 
     vEcoli's bulk and unique-molecule stores carry numpy structured-array
     defaults that should not be inferred field-by-field — they map to the
     registered ``bulk_array`` / ``unique_array[...]`` types instead. Mirrors
-    ``v2ecoli/steps/partition.py::_typed_ports``.
+    ``viva_ecoli_core/steps/partition.py::_typed_ports``.
     """
     if key in ('bulk', 'bulk_total'):
         return 'bulk_array'
@@ -268,7 +268,7 @@ _NON_BULK_PARENTS = ('request', 'allocate')
 
 
 def translate_ports(core, ports, key=None, parent=None, in_partition=False):
-    """Convert a vivarium ``ports_schema`` dict into a v2ecoli typed-port tree.
+    """Convert a vivarium ``ports_schema`` dict into a viva_ecoli_core typed-port tree.
 
     Args:
         core: bigraph-schema core (``build_core()``) used for type inference.
@@ -413,7 +413,7 @@ def wrap_vivarium_process(
 
     Returns:
         A new subclass of ``EcoliProcess`` (or ``EcoliStep``) ready to drop
-        into a composite. Instantiate it like any v2ecoli process:
+        into a composite. Instantiate it like any viva_ecoli_core process:
         ``WrappedCls(parameters, core=core)``.
     """
     base = EcoliStep if as_step else EcoliProcess

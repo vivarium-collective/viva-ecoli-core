@@ -34,7 +34,7 @@ Convention
 ----------
 Two id conventions arrive here. `EnvironmentDriver` writes BARE molecule
 names (`GLC`, `ACET`, `FUM`, ...), matching `boundary.external` keys
-directly. `ReactorCellCoupler` writes compartment-tagged v2ecoli ids
+directly. `ReactorCellCoupler` writes compartment-tagged viva_ecoli_core ids
 (`OXYGEN-MOLECULE[p]`), because the Millard arm's alias table and
 `reactor_millard_env_bridge` are built around that form. An exact match
 wins; otherwise the compartment tag is stripped and retried.
@@ -75,7 +75,7 @@ def _resolve_boundary_keys(external: dict, boundary_ext: dict) -> dict[str, str]
 
     Two conventions meet here. `EnvironmentDriver` writes BARE names (`GLC`),
     matching `boundary.external` directly. `ReactorCellCoupler` writes
-    compartment-tagged v2ecoli ids (`OXYGEN-MOLECULE[p]`) because the Millard
+    compartment-tagged viva_ecoli_core ids (`OXYGEN-MOLECULE[p]`) because the Millard
     arm's alias table and `reactor_millard_env_bridge` are built around that
     form. `boundary.external` is keyed bare, so before this the coupler's writes
     matched NOTHING and were dropped by the fail-closed rule below -- silently,

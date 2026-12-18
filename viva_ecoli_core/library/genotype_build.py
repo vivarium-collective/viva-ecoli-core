@@ -1,7 +1,7 @@
 """Build-integrity science core for a ParCa-level genotype perturbation.
 
-Sibling of ``v2ecoli/library/overflow.py``: this module owns the measurement, the
-report card's grading + rendering stay in ``v2ecoli/library/report_card.py``, and
+Sibling of ``viva_ecoli_core/library/overflow.py``: this module owns the measurement, the
+report card's grading + rendering stay in ``viva_ecoli_core/library/report_card.py``, and
 ``workflow/report_cards/genotype_build_integrity_card.py`` is only the Step.
 
 The question is layer 2 of the genotype-perturbation plan: *does a genotype, once
@@ -46,12 +46,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable
 
-# DnaA boxes are supplied by v2ecoli's flat_overrides/dna_sites.tsv, not by the
+# DnaA boxes are supplied by viva_ecoli_core's flat_overrides/dna_sites.tsv, not by the
 # ecoli-sources base table. A variant bundle GENERATES dna_sites, and a generated key
 # takes precedence over the whole-file override (#466/#468), so these rows are absent
 # from every knockout build regardless of which gene is deleted. Excluding them keeps
 # the inventory measuring the perturbation instead of a constant of the build path.
-# Tracked as v2ecoli#490.
+# Tracked as source-engine#490.
 DNAA_PREFIX = "G0-DNAA"
 
 # Mirrors getter_functions.py's exclusion set for valid_gene_ids.
@@ -380,7 +380,7 @@ def resolve_raw_data(manifest: "str | Path | None"):
     """Build a KnowledgeBaseEcoli from a bundle manifest (None -> the default bundle).
 
     Routed through the ParCa step's own resolver so the card exercises the same path
-    a study run does, rather than a parallel reimplementation of it (v2ecoli#482).
+    a study run does, rather than a parallel reimplementation of it (source-engine#482).
     """
     from viva_ecoli_core.processes.parca.steps.step_01_initialize import _resolve_raw_data
     return _resolve_raw_data({"raw_data": None,
@@ -422,7 +422,7 @@ def _reference(gene_ids: list[str], mode: "str | None", deleted_bp: int,
         "title": f"Genotype build integrity — knockout of {', '.join(gene_ids)}",
         "stimulus": {
             "measured_model": f"viva_ecoli_core ParCa ({mode or 'no fit'})",
-            "reference_model": "v2ecoli wild-type build",
+            "reference_model": "viva_ecoli_core wild-type build",
         },
         "axes": {
             "chromosome_length.ok": {

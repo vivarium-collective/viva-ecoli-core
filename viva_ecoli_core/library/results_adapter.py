@@ -4,7 +4,7 @@ An ``EmitterResults`` handle resolves — via the emitter's own ``query()`` — 
 whatever that emitter natively holds. For ``XArrayEmitter`` that is an
 ``xarray.DataTree`` read back off the written zarr store.
 
-The existing v2ecoli visualizations want something much simpler: ``history``,
+The existing viva_ecoli_core visualizations want something much simpler: ``history``,
 a flat ``list[dict]`` of per-tick rows (``{generation, time, dry_mass, …}``),
 plus a ``metadata`` dict. This module is the seam between the two, so a
 visualization that already works keeps working, now fed from a run's results
@@ -47,7 +47,7 @@ def datatree_to_history(tree: Any) -> list[dict]:
 
     One row per emitted tick, carrying ``generation``, ``time`` and every
     recorded variable as a flat key — the shape
-    ``v2ecoli.visualizations`` already reads.
+    ``viva_ecoli_core.visualizations`` already reads.
     """
     run = _run_group(tree)
 

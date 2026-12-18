@@ -8,7 +8,7 @@ partitioning.  These classes inherit directly from ``process_bigraph.Process``
 (not from the heavier ``EcoliStep``/``EcoliProcess`` adapters) so they import
 cleanly even without the vEcoli parameter-calculator or the vendored Cython
 extensions.  They are therefore the entry-points that bigraph-schema's
-``discover_packages()`` registers under the ``v2ecoli`` distribution.
+``discover_packages()`` registers under the ``viva_ecoli_core`` distribution.
 
 Real DnaA-oriC binding and chromosome partitioning logic lives in
 ``chromosome_replication.py`` (the ``ChromosomeReplication`` Step that wraps the

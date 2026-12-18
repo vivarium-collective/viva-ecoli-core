@@ -22,11 +22,11 @@ ParCa is re-run — each engine uses a prebuilt, cached sim_data", per
 assumption for the general-runner path: it is a pull-or-compute contract per
 engine —
 
-- **Candidate (v2ecoli):** REUSE iff ``verify_cache_version(cache_dir)``
-  (``v2ecoli/library/cache_version.py``, PR #446) passes — hashes
+- **Candidate (viva_ecoli_core):** REUSE iff ``verify_cache_version(cache_dir)``
+  (``viva_ecoli_core/library/cache_version.py``, PR #446) passes — hashes
   ``INPUT_FILES`` + runtime context + build_params, raises ``StaleCacheError``
   on any drift (including a wholly-missing/pre-versioning cache). Else REBUILD
-  via ``v2ecoli-parca --mode full -o <cache_dir> --cache-dir <cache_dir>``.
+  via ``viva-ecoli-core-parca --mode full -o <cache_dir> --cache-dir <cache_dir>``.
 - **Reference (vEcoli):** REUSE iff ``<cache_dir>/simData.cPickle`` exists AND
   a sidecar (``PROVENANCE_FILENAME``) records the vEcoli fork commit that
   built it, AND that commit equals ``git -C <reference_repo> rev-parse HEAD``

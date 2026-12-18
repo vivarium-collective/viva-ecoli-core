@@ -1,4 +1,4 @@
-"""Resolve a vEcoli config and translate/diff it against v2ecoli's schema."""
+"""Resolve a vEcoli config and translate/diff it against viva_ecoli_core's schema."""
 from __future__ import annotations
 
 import json
@@ -26,7 +26,7 @@ def schema_diff(vecoli: dict[str, Any], v2: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# Keys vEcoli sets that v2ecoli's workflow config does not consume. Their
+# Keys vEcoli sets that viva_ecoli_core's workflow config does not consume. Their
 # values are preserved under ``_dropped_vecoli_keys`` for the report so the
 # mapping is explicit rather than silent.
 _VECOLI_ONLY = (
@@ -37,12 +37,12 @@ _VECOLI_ONLY = (
     "suffix_time",
     "sim_data_path",
     # resolve_vecoli_config already returns the fully-merged config, so the
-    # generated v2 config must NOT re-inherit (v2ecoli's loader would look for
+    # generated v2 config must NOT re-inherit (viva_ecoli_core's loader would look for
     # the vEcoli base files relative to the v2 workdir and fail).
     "inherit_from",
 )
 
-# v2ecoli keys with defaults applied when the vEcoli config omits them.
+# viva_ecoli_core keys with defaults applied when the vEcoli config omits them.
 _V2_DEFAULTS = {
     "lineage_seed": 0,
     "single_daughters": True,
@@ -50,11 +50,11 @@ _V2_DEFAULTS = {
 
 
 def translate_vecoli_config(vecoli: dict[str, Any]) -> dict[str, Any]:
-    """Map a resolved vEcoli config to a v2ecoli workflow config.
+    """Map a resolved vEcoli config to a viva_ecoli_core workflow config.
 
     Shared keys pass through unchanged; vEcoli-only keys are removed from
     the config body and recorded under ``_dropped_vecoli_keys``; missing
-    v2ecoli keys get defaults from ``_V2_DEFAULTS``.
+    viva_ecoli_core keys get defaults from ``_V2_DEFAULTS``.
     """
     v2: dict[str, Any] = {
         k: v for k, v in vecoli.items() if k not in _VECOLI_ONLY
@@ -65,7 +65,7 @@ def translate_vecoli_config(vecoli: dict[str, Any]) -> dict[str, Any]:
     for k, default in _V2_DEFAULTS.items():
         v2.setdefault(k, default)
     # vEcoli's `max_duration` is its PER-GENERATION sim cap (each generation
-    # runs until division OR max_duration). v2ecoli's lineage uses a SEPARATE
+    # runs until division OR max_duration). viva_ecoli_core's lineage uses a SEPARATE
     # key, `max_duration_per_gen`, which DEFAULTS to 3600 s and is otherwise
     # never set by this translation. For slow-growth media (acetate, succinate,
     # anaerobic — doubling time > 60 min, i.e. natural cell cycle > 3600 s) the
@@ -80,7 +80,7 @@ def translate_vecoli_config(vecoli: dict[str, Any]) -> dict[str, Any]:
         v2.setdefault("max_duration_per_gen", float(vecoli["max_duration"]))
         # max_duration is RENAMED to max_duration_per_gen, not a v2 key — drop
         # the source so the v2 config doesn't carry a redundant/confusing twin
-        # (v2ecoli reads only max_duration_per_gen).
+        # (viva_ecoli_core reads only max_duration_per_gen).
         v2.pop("max_duration", None)
     return v2
 
@@ -93,7 +93,7 @@ _DEFAULT_PORT_UNITS = {
 
 def _apply_default_port_units(cfg: dict[str, Any]) -> dict[str, Any]:
     """Fill in the port-units bridging a known swapped/added process needs, if the
-    config didn't set it — so a metabolism-redux swap doesn't crash the v2ecoli
+    config didn't set it — so a metabolism-redux swap doesn't crash the viva_ecoli_core
     composite with ``[mol] can't be converted to [mmol/L]`` at the boundary port.
     No-op unless the config swaps/adds a known process."""
     swaps = set((cfg.get("swap_processes") or {}).values()) | set(
@@ -120,8 +120,8 @@ def resolve_vecoli_config_local(config_path: str, fork_dir: str) -> dict[str, An
     """Resolve a vEcoli fork config WITHOUT needing the fork's own venv.
 
     ``resolve_vecoli_config`` shells out to ``<fork>/.venv/bin/python`` to honour
-    the fork's loader. In the v2ecoli image the upstream clone (``V2E_VECOLI_DIR``)
-    is SOURCE-ONLY (no venv), so this resolves the fork's config with v2ecoli's
+    the fork's loader. In the viva_ecoli_core image the upstream clone (``V2E_VECOLI_DIR``)
+    is SOURCE-ONLY (no venv), so this resolves the fork's config with viva_ecoli_core's
     OWN inheritance loader instead (identical merge semantics), keyed off the
     config's directory inside the fork. ``config_path`` may be absolute or
     relative to ``fork_dir`` (e.g. ``configs/default.json``).
@@ -134,7 +134,7 @@ def resolve_vecoli_config_local(config_path: str, fork_dir: str) -> dict[str, An
         return _apply_default_port_units(
             load_config_with_inheritance(abspath, config_dir=config_dir))
     except Exception:
-        # Last-resort fallback: a flat read (no inheritance) so a missing v2ecoli
+        # Last-resort fallback: a flat read (no inheritance) so a missing viva_ecoli_core
         # loader / unexpected schema still yields the config body.
         with open(abspath) as fh:
             return _apply_default_port_units(json.load(fh))

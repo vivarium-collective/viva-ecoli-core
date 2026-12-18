@@ -2,22 +2,22 @@
 Colony composite CLI
 ====================
 
-Build and run the v2ecoli colony composite (N whole-cell E. coli embedded
+Build and run the viva_ecoli_core colony composite (N whole-cell E. coli embedded
 in a pymunk 2D environment via the EcoliWCM bridge) from the command line.
 
 Usage::
 
     # 1 cell, 60 simulated seconds, defaults
-    v2ecoli-colony
+    viva-ecoli-core-colony
 
     # 1 cell, run past natural division (~2460s sim)
-    v2ecoli-colony --n-cells 1 --duration-min 50
+    viva-ecoli-core-colony --n-cells 1 --duration-min 50
 
     # Smaller environment, deterministic seed
-    v2ecoli-colony --n-cells 2 --env-size 20 --seed 42
+    viva-ecoli-core-colony --n-cells 2 --env-size 20 --seed 42
 
     # Quiet (final summary only) + result JSON
-    v2ecoli-colony --duration-s 120 --quiet --out out/run.json
+    viva-ecoli-core-colony --duration-s 120 --quiet --out out/run.json
 
 Prints per-tick wall / RSS / cell-count to stdout and a JSON summary on
 exit. With ``--out``, also writes the summary + per-tick samples to the
@@ -35,8 +35,8 @@ from pathlib import Path
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="v2ecoli-colony",
-        description="Run the v2ecoli colony composite.",
+        prog="viva-ecoli-core-colony",
+        description="Run the viva_ecoli_core colony composite.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         duration_s = 60.0
     n_ticks = max(1, int(duration_s / args.interval))
 
-    print(f"v2ecoli-colony: n_cells={args.n_cells} duration_s={duration_s:.0f} "
+    print(f"viva-ecoli-core-colony: n_cells={args.n_cells} duration_s={duration_s:.0f} "
           f"seed={args.seed} env_size={args.env_size} ticks={n_ticks}",
           file=sys.stderr)
 

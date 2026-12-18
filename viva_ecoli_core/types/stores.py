@@ -1,5 +1,5 @@
 """
-Custom store types for v2ecoli.
+Custom store types for viva_ecoli_core.
 
 These types define how the Composite's core.apply handles updates
 for different E. coli state patterns. Each type has a custom apply
@@ -109,7 +109,7 @@ class DerivedProperties(InPlaceDict):
 
 # Back-compat alias: external code / older study specs may still import or
 # reference the "listener" name. The registry exposes both 'derived_properties'
-# (primary) and 'listener_store' (alias) — see v2ecoli/types/__init__.py.
+# (primary) and 'listener_store' (alias) — see viva_ecoli_core/types/__init__.py.
 ListenerStore = DerivedProperties
 
 

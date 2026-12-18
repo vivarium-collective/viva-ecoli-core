@@ -1,4 +1,4 @@
-"""Topology adapter: run a ``bulk``-speaking v2ecoli process on per-class stores.
+"""Topology adapter: run a ``bulk``-speaking viva_ecoli_core process on per-class stores.
 
 The wrapped process is untouched. On each update the adapter gathers the
 per-(compartment, class) stores into the flat ``bulk`` structured array the

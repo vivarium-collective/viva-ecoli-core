@@ -43,7 +43,7 @@ except and records a per-fit ``"ok"``/``"error"`` status (output port
 ``mechanistic_fit_status``). By default a failed fit aborts the whole
 step (PARCA_REVIEW A3) — a partially-fit pickle is byte-shaped exactly
 like a complete one, so writing it silently is worse than crashing.
-Pass ``allow_partial_fit=True`` in this Step's config (``v2ecoli-parca
+Pass ``allow_partial_fit=True`` in this Step's config (``viva-ecoli-core-parca
 --allow-partial-fit`` on the CLI) to opt into writing the pickle anyway,
 with the status recorded so the gap is visible instead of silent.
 """
@@ -197,7 +197,7 @@ class FinalAdjustmentsStep(Step):
                 "Step 9 (final_adjustments): mechanistic fit(s) failed: "
                 f"{fit_error_detail}. Refusing to write a partially-fit "
                 "parca_state.pkl (PARCA_REVIEW A3). Pass --allow-partial-fit "
-                "to v2ecoli-parca (or allow_partial_fit=True in this Step's "
+                "to viva-ecoli-core-parca (or allow_partial_fit=True in this Step's "
                 "config) to opt into writing it anyway with the per-fit "
                 "status recorded at state['mechanistic_fit_status']."
             )

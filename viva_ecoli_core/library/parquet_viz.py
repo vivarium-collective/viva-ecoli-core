@@ -115,7 +115,7 @@ _VIZ_CLASS_CACHE: dict[str, type] | None = None
 
 
 def _discover_visualization_classes() -> dict[str, type]:
-    """Walk v2ecoli.visualizations and collect Visualization subclasses by name.
+    """Walk viva_ecoli_core.visualizations and collect Visualization subclasses by name.
 
     The vivarium-workbench's ``local:<ClassName>`` address scheme picks the
     workspace package's Visualization classes by short name. Replicate that
@@ -166,7 +166,7 @@ _CORE = None
 
 
 def _get_core():
-    """Lazily build a v2ecoli core for Visualization instantiation.
+    """Lazily build a viva_ecoli_core core for Visualization instantiation.
 
     Step.__init__ requires a real core with ``fill(config_schema, config)``
     so we go through viva_ecoli_core.core.build_core. Cached because build_core is
@@ -180,7 +180,7 @@ def _get_core():
 
 
 def _instantiate_visualization(viz_cls: type, config: dict) -> Any:
-    """Build a Visualization instance with a real v2ecoli core."""
+    """Build a Visualization instance with a real viva_ecoli_core core."""
     return viz_cls(config=config or {}, core=_get_core())
 
 

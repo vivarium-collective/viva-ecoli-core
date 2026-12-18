@@ -1,1 +1,1 @@
-"""Engine-needed comparison helpers (internalized from v2ecoli ``scripts/_compare``)."""
+"""Engine-needed comparison helpers (internalized from the reference engine ``scripts/_compare``)."""

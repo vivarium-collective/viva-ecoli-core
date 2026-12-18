@@ -1,4 +1,4 @@
-"""Minimal protein-validation-data loader for v2ecoli.
+"""Minimal protein-validation-data loader for viva_ecoli_core.
 
 Exposes an object with the same attribute shape that
 ``ecoli/analysis/multiseed/protein_counts_validation.py`` expects:
@@ -16,7 +16,7 @@ mapping from ``sim_data.process.translation.monomer_data`` (cistron_id strips
 the ``_RNA`` suffix to recover the EcoCycID gene ID).  Genes absent from the
 mapping are logged and skipped rather than raising a KeyError (matching
 vEcoli's wisniewski loader and gracefully handling the handful of genes that
-are in the published proteomics tables but not in v2ecoli's ParCa model).
+are in the published proteomics tables but not in viva_ecoli_core's ParCa model).
 
 Usage::
 
@@ -81,7 +81,7 @@ def _build_gene_to_monomer(sim_data) -> dict[str, str]:
     """Build EcoCycID (gene ID) → monomer ID+compartment mapping from sim_data.
 
     vEcoli builds this via KnowledgeBaseEcoli (genes + rnas + compartments).
-    v2ecoli stores the equivalent information in
+    viva_ecoli_core stores the equivalent information in
     ``sim_data.process.translation.monomer_data``:
 
     * ``monomer_data["id"]`` — monomer ID with compartment, e.g.
@@ -280,7 +280,7 @@ class _ReactionFlux:
 
 
 class _ValidationData:
-    """Minimal validation data container for v2ecoli analysis porting."""
+    """Minimal validation data container for viva_ecoli_core analysis porting."""
 
     def __init__(self, sim_data):
         self.protein = _Protein(sim_data)
@@ -318,7 +318,7 @@ def build_validation_data(sim_data) -> _ValidationData:
     ------
     FileNotFoundError
         If the flat TSV files have not been copied into
-        ``v2ecoli/validation/ecoli/flat/``.
+        ``viva_ecoli_core/validation/ecoli/flat/``.
     ValueError
         If zero monomers are resolved (likely a sim_data mismatch).
     """

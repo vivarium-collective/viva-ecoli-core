@@ -3,7 +3,7 @@ ParquetEmitter and XArrayEmitter in viva_ecoli_core.library.
 
 This module imports neither polars nor xarray/zarr — dtype values are
 referenced as Polars dtype strings (``"UInt16"``, ``"UInt32"``, ...) so the
-module is importable in any v2ecoli install regardless of which optional
+module is importable in any viva_ecoli_core install regardless of which optional
 extras are selected.
 
 .. warning::

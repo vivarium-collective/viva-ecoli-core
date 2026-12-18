@@ -90,7 +90,7 @@ def _resolve_fork_config(reference_repo: str, fork_config: str | None):
     description=(
         "Genuine upstream vEcoli, run on its own vivarium-core Engine inside "
         "ONE process-bigraph node (agents/<agent_id>/vivarium_ecoli) — the "
-        "REFERENCE model for the v2ecoli<->vEcoli comparison. Wraps "
+        "REFERENCE model for the viva_ecoli_core<->vEcoli comparison. Wraps "
         "viva_ecoli_core.library.vivarium_ecoli_engine.build_vivarium_ecoli (the same "
         "engine builder scripts/run_comparison_ensemble.py drives for "
         "--composite vecoli --vecoli-source vivarium-process); faithful by "

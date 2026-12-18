@@ -49,7 +49,7 @@ from viva_ecoli_core.library.quantity_helpers import fg_magnitude
 
 # Phase-0 reference growth rate: average across 8 M9-glucose trajectories
 # (see scripts/compare_pdmp_vs_phase0.py loaders), ~0.88/h ≈ 2.44e-4 /s.
-# Doubling time T₂ = ln(2)/μ ≈ 47 min, matching v2ecoli's standard cycle.
+# Doubling time T₂ = ln(2)/μ ≈ 47 min, matching viva_ecoli_core's standard cycle.
 DEFAULT_GROWTH_RATE_PER_S = 2.44e-4
 
 # Canonical 21-amino-acid list (matches sim_data.configs.ecoli-metabolism.aa_names).

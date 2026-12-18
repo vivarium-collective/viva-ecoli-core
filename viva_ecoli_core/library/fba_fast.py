@@ -5,7 +5,7 @@ overhead collapsed into pure-numpy + a single shared col_primals lookup.
 Why this exists
 ---------------
 
-On every tick, ``v2ecoli/processes/metabolism.py:_do_update`` calls a sequence
+On every tick, ``viva_ecoli_core/processes/metabolism.py:_do_update`` calls a sequence
 of ``fba.get…()`` methods. The upstream implementations in
 ``wholecell.utils.modular_fba`` and ``wholecell.utils._netflow.nf_glpk``
 expose per-quantity, per-name lookups — each wraps a list-comp + dict

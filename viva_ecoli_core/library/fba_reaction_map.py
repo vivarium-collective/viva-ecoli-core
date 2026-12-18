@@ -1,10 +1,10 @@
-"""Loader for the Millard 2017 -> v2ecoli FBA reaction map.
+"""Loader for the Millard 2017 -> viva_ecoli_core FBA reaction map.
 
-The YAML at ``v2ecoli/data/millard_v2ecoli_reaction_map.yaml`` maps each
+The YAML at ``viva_ecoli_core/data/millard_viva_ecoli_core_reaction_map.yaml`` maps each
 Millard reaction id (SBML reaction NAME from
-``millard2017_central_metabolism.xml``) onto one or more v2ecoli FBA *base*
+``millard2017_central_metabolism.xml``) onto one or more viva_ecoli_core FBA *base*
 reaction ids, with a stoichiometric ``scale`` factor. Reactions with no clean
-v2ecoli counterpart live under ``millard_only`` and are excluded here.
+viva_ecoli_core counterpart live under ``millard_only`` and are excluded here.
 """
 
 from __future__ import annotations

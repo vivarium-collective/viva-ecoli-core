@@ -1,6 +1,6 @@
 """BiRDTransportHours — seconds->hours time-base adapter for BiRDTransportProcess.
 
-v2ecoli's whole-cell model steps in SECONDS. pbg-bioreactordesign's
+viva_ecoli_core's whole-cell model steps in SECONDS. pbg-bioreactordesign's
 :class:`BiRDTransportProcess` does its explicit-Euler gas-liquid transport math
 in HOURS: ``dC = kLa[1/h] * (C* - C) * interval`` with ``interval`` treated as
 hours (see ``pbg_bioreactordesign/processes.py::BiRDTransportProcess.update``).
@@ -10,7 +10,7 @@ SECONDS — straight into that hours-based math, so the raw process transports
 composite previously masked with a ``DEFAULT_TRANSPORT_INTERVAL = 0.01`` damping
 hack, not a fix).
 
-This thin v2ecoli-side subclass is the proper time-base bridge: it intercepts
+This thin viva_ecoli_core-side subclass is the proper time-base bridge: it intercepts
 ``update`` and converts the incoming per-second interval to hours (``/ 3600``)
 before delegating to the upstream transport update. Every input/output port,
 config field, and the transport physics itself are inherited unchanged — only
@@ -35,7 +35,7 @@ class BiRDTransportHours(BiRDTransportProcess):
     """``BiRDTransportProcess`` with its update interval read in SECONDS.
 
     The only behavioral change vs the upstream process: ``update`` receives a
-    per-second ``interval`` (process-bigraph global-time units in v2ecoli) and
+    per-second ``interval`` (process-bigraph global-time units in viva_ecoli_core) and
     converts it to hours before the upstream hours-based transport math runs.
     All ports and physics are inherited verbatim.
     """
@@ -99,12 +99,12 @@ class BiRDTransportHours(BiRDTransportProcess):
         },
         "assumptions": [
             "Transport uses explicit-Euler integration dC = kLa*(C*-C)*dt over the step.",
-            "The interval arrives in SECONDS (v2ecoli global time) and is converted to HOURS before the upstream hours-based math runs.",
+            "The interval arrives in SECONDS (viva_ecoli_core global time) and is converted to HOURS before the upstream hours-based math runs.",
             "Henry's-law saturation assumes local gas-liquid equilibrium at the operating temperature and pressure.",
         ],
     }
 
     def update(self, state, interval):
-        # interval arrives in SECONDS (v2ecoli global time); the upstream
+        # interval arrives in SECONDS (viva_ecoli_core global time); the upstream
         # transport update expects HOURS.
         return super().update(state, interval / SECONDS_PER_HOUR)

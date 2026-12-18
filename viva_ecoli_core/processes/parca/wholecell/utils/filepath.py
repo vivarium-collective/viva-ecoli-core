@@ -16,7 +16,7 @@ TIMEOUT = 60  # seconds
 # Project root — two levels up from wholecell/utils/filepath.py, i.e.
 # the directory that contains the ``wholecell/`` package.  For the
 # merged viva_ecoli_core.processes.parca layout this resolves to
-# ``v2ecoli/processes/parca/``.
+# ``viva_ecoli_core/processes/parca/``.
 ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.realpath(__file__))))
 OUT_DIR = os.path.join(ROOT_PATH, "out")

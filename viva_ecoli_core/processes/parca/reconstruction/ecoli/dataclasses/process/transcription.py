@@ -87,7 +87,7 @@ def _bundle_relpath(path, bundle):
     """``path`` relative to the bundle root, for a stamp that carries no
     absolute paths (D4a: the record must be copyable into a run's ``design``
     dict verbatim). Falls back to the basename when ``path`` sits outside the
-    bundle root (v2ecoli's own ``flat_overrides/`` do)."""
+    bundle root (viva_ecoli_core's own ``flat_overrides/`` do)."""
     import os
     from pathlib import Path
 
@@ -109,7 +109,7 @@ def _content_sha256(path):
     """Content hash of a resolved source file, or ``None``.
 
     Reuses ``cache_version._hash_file`` — in-repo, already the hasher every
-    other v2ecoli fingerprint uses. ecoli-sources' ``genotype_id`` is a
+    other viva_ecoli_core fingerprint uses. ecoli-sources' ``genotype_id`` is a
     *manifest*-level digest and cannot hash one file; its per-file primitive is
     private to that package.
     """
@@ -148,7 +148,7 @@ def resolve_basal_seq_data(raw_data, sim_data, model_gene_ids):
     **The stamp is the enforcement.** This function is the single place the
     ``rnaseq_source`` selector takes effect, and it writes the provenance record
     in the same breath, so the artifact records *what happened* rather than what
-    was asked for. Both entry points reach it identically: the ``v2ecoli-parca``
+    was asked for. Both entry points reach it identically: the ``viva-ecoli-core-parca``
     CLI and the composite/workbench path converge on ``sim_data.initialize``,
     which sets the fields read here. A selector that failed to take effect is
     therefore not merely warned about — it is visible in
@@ -1314,7 +1314,7 @@ class Transcription(object):
 
         The cistron -> transcription-unit map is under-determined wherever operons
         overlap, so plain NNLS returns an arbitrary vertex that drifts between
-        fitted conditions and builds (vivarium-collective/v2ecoli#969). Passing
+        fitted conditions and builds (source-engine#969). Passing
         transcript lengths as the per-TU ``cost`` makes the fit unique and
         deterministic by biological parsimony — the least total RNA synthesized
         to reproduce the cistron abundances — on every such block. See
@@ -2433,7 +2433,7 @@ class Transcription(object):
         # deterministically in every under-determined operon block (e.g. rplKAJL
         # / rplJL / rpoBC). Plain independent NNLS could otherwise pick different
         # units, leaving a unit with ppGpp-bound expression but zero free
-        # expression (its nutrient response then runs backwards; v2ecoli#969).
+        # expression (its nutrient response then runs backwards; source-engine#969).
         self.exp_ppgpp, _ = self.fit_rna_expression(cistron_exp_ppgpp)
         self.exp_free, _ = self.fit_rna_expression(cistron_exp_free)
         self._normalize_ppgpp_expression()

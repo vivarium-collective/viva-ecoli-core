@@ -294,7 +294,7 @@ class TwoComponentSystem(object):
                     # Correct a compartment-tag mismatch by canonicalizing to the
                     # bulk-data compartment. Upstream vEcoli *raises* here to force
                     # a fix in reconstruction/ecoli/flat/modified_proteins.tsv; in
-                    # v2ecoli that flat file ships in the pinned `ecoli_sources`
+                    # viva_ecoli_core that flat file ships in the pinned `ecoli_sources`
                     # package (not editable from this repo), so we warn and
                     # canonicalize instead — which IS the substantive fix: the
                     # subunit is then found in the bulk pool and its counts are

@@ -1,6 +1,6 @@
 """Aerobic acetate-overflow report card — the science core.
 
-Grades v2ecoli's overflow response — acetate-carbon yield vs growth rate —
+Grades viva_ecoli_core's overflow response — acetate-carbon yield vs growth rate —
 against curated chemostat/batch references, using the reference-agnostic
 ``threshold_linear`` criterion pointed at a swept response.
 
@@ -25,7 +25,7 @@ fixture so the card stays sweep-independent and grades run-free.
 
 This module is import-safe — no CLI, no duckdb, no sweep access. The CLI wrapper
 is ``scripts/render_overflow_card.py``; the Gen-2 Step is
-``v2ecoli/workflow/report_cards/acetate_overflow_card.py``.
+``viva_ecoli_core/workflow/report_cards/acetate_overflow_card.py``.
 """
 from __future__ import annotations
 

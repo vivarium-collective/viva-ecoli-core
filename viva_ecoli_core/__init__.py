@@ -71,7 +71,7 @@ def build_composite(
     if len(matches) > 1:
         # The same architecture may be registered under more than one id (e.g. a
         # clean-id alias added so the dashboard's ".composites.<slug>" resolver
-        # finds it — see v2ecoli/composites/__init__.py). Those entries share the
+        # finds it — see viva_ecoli_core/composites/__init__.py). Those entries share the
         # same generator function, so dedupe by function identity and pick the
         # canonical (shortest) id. Only genuinely-distinct generators are
         # ambiguous.

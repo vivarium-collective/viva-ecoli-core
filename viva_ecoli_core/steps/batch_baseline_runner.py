@@ -2,7 +2,7 @@
 
 A one-shot orchestrator Step for the ``batch_baseline`` composite. On its first
 invocation it hands a vEcoli-shaped config to :func:`viva_ecoli_core.workflow.run.run_workflow`,
-which is v2ecoli's port of vEcoli's Nextflow lineage workflow: ``n_init_sims``
+which is viva_ecoli_core's port of vEcoli's Nextflow lineage workflow: ``n_init_sims``
 seeds × ``generations`` generations, one Ray worker process per seed (with a
 SAFE sequential fallback when Ray is absent), every cell emitting into one
 shared hive-partitioned parquet sweep, then a single post-simulation flush over
@@ -71,10 +71,10 @@ def resolve_out_dir(out_dir: "str | None" = None) -> str:
 
 #: Set to ``1`` in the environment of a process that runs documents it did not write (compose-api's image for this
 #: package): the batch then loads nothing its config names. Default off, so a person running their own batch
-#: (the workbench's local run, ``v2ecoli-batch``) is unchanged. A document cannot set it.
+#: (the workbench's local run, ``viva_ecoli_core-batch``) is unchanged. A document cannot set it.
 UNTRUSTED_DOCUMENTS_ENV = "V2ECOLI_UNTRUSTED_DOCUMENTS"
 
-#: ``cache_dir`` values that mean "the simulation input v2ecoli ships" in an untrusted process (``out/cache`` is
+#: ``cache_dir`` values that mean "the simulation input viva_ecoli_core ships" in an untrusted process (``out/cache`` is
 #: the default a document leaves when it names none, and no such directory exists where a document is run).
 _SHIPPED_CACHE = ("", DEFAULT_CACHE_DIR, "packaged")
 
@@ -123,7 +123,7 @@ def guarded_analyses(analyses: "str | dict | None") -> "tuple[str | dict | None,
 
 DEFAULT_EXPERIMENT_ID = "batch_baseline"
 # Per-GENERATION sim-time cap in seconds — vEcoli's ``max_duration``, which
-# v2ecoli's LineageProcess applies per generation. A division ends a generation
+# viva_ecoli_core's LineageProcess applies per generation. A division ends a generation
 # before it, so it only bounds a non-dividing run. It must clear the model's own
 # minimum cell cycle (see DEFAULT_MAX_DURATION_PER_GEN), which the first
 # generation (~2700 s) does not show: later generations start with less mass and
@@ -285,7 +285,7 @@ def build_workflow_config(
     initial_generation_index: int = 0,
     daughter_state_out_path: str = "",
 ) -> dict:
-    """Translate the composite's parameters into a v2ecoli workflow config.
+    """Translate the composite's parameters into a viva_ecoli_core workflow config.
 
     The composite exposes the knobs under the names a batch user thinks in
     (``n_seeds``, ``n_generations``, ``base_seed``); the workflow consumes
@@ -592,7 +592,7 @@ class BatchBaselineRunner(Step):
         "max_duration": "float",
         "cache_dir": "string",
         # A strain as numbers ({unit id: synthesis probability}), held as the document wrote it so a saved state
-        # keeps it and ``check_perturbations`` sees what was written (v2ecoli/types/perturbation_map.py).
+        # keeps it and ``check_perturbations`` sees what was written (viva_ecoli_core/types/perturbation_map.py).
         "perturbations": "PerturbationMap",
         "out_dir": "string",
         "experiment_id": "string",

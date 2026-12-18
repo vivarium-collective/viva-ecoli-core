@@ -4,7 +4,7 @@ Returns a small HTML snippet with: date (Eastern time), git commit,
 host, user, Python version, and platform. Intended to be injected at
 the top of every generated report for traceability.
 
-Ported from v2ecoli/library/repro_banner.py with the repo link swapped
+Ported from viva_ecoli_core/library/repro_banner.py with the repo link swapped
 to vivarium-collective/viva_ecoli_core.processes.parca.
 """
 

@@ -1,11 +1,11 @@
-"""Multi-generation Parquet run helper for v2ecoli composites.
+"""Multi-generation Parquet run helper for viva_ecoli_core composites.
 
 Sibling to :mod:`viva_ecoli_core.library.sqlite_run`. Same external-emitter driving
 model (own the emitter, run the composite in chunks, push the followed
 agent's state per-chunk), but the persistence target is a hive-partitioned
 parquet directory instead of a sqlite db.
 
-Storage: ~3-5× smaller than the equivalent sqlite run for v2ecoli-shaped
+Storage: ~3-5× smaller than the equivalent sqlite run for viva_ecoli_core-shaped
 sims — Parquet is column-oriented and dictionary-encodes repeated listener
 fields. Trade-off: the dashboard's Simulations-DB tab cannot read parquet
 yet (vivarium-workbench follow-up); for now use this runner when downstream
@@ -218,7 +218,7 @@ def run_multigen_parquet(
     extra_root_paths: list[str] | None = None,
     declared_generator: Any = None,
 ) -> dict:
-    """Run a v2ecoli composite across divisions, externally-driven ParquetEmitter.
+    """Run a viva_ecoli_core composite across divisions, externally-driven ParquetEmitter.
 
     Args mostly mirror :func:`viva_ecoli_core.library.sqlite_run.run_multigen_sqlite`.
     Differences:

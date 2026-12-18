@@ -144,7 +144,7 @@ class Test_fast_nnls(unittest.TestCase):
     # ------------------------------------------------------------------
     # cost: deterministic, least-transcriptional-cost resolution of the
     # under-determined cistron -> transcription-unit map
-    # (vivarium-collective/v2ecoli#969)
+    # (source-engine#969)
     # ------------------------------------------------------------------
 
     def _rpobc_like_block(self):

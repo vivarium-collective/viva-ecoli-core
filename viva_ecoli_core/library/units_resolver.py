@@ -115,7 +115,7 @@ def _instantiate(cls, core):
 
     Tries a normal ``cls(config={}, core=core)`` first; if ``__init__`` is
     config-dependent and raises, falls back to a bare ``cls.__new__(cls)``
-    instance. The ``inputs()``/``outputs()`` schema declarations in v2ecoli
+    instance. The ``inputs()``/``outputs()`` schema declarations in viva_ecoli_core
     processes are pure (they do not read ``self``), so the bare instance still
     yields the declared port types. Returns ``None`` if both paths fail.
     """
@@ -204,7 +204,7 @@ def format_axis_label(base_label: str, unit: Optional[str]) -> str:
 class V2EcoliUnitsResolver:
     """Callable ``path -> unit`` resolver backed by the cached composite index.
 
-    Registered onto the Visualization base class so every v2ecoli viz can label
+    Registered onto the Visualization base class so every viva_ecoli_core viz can label
     axes from the declared schema. Reads the live declarations (no persisted
     snapshot); the underlying index is memoized by ``build_units_index``.
     """
@@ -217,12 +217,12 @@ class V2EcoliUnitsResolver:
 # Resilient figure helpers — prefer the shared base hook, fall back locally
 # ---------------------------------------------------------------------------
 #
-# v2ecoli visualizations label axes via the pluggable finalize_figure hook on
+# viva_ecoli_core visualizations label axes via the pluggable finalize_figure hook on
 # the shared ``viva_superpowers.visualization.Visualization`` base. That hook is
 # present in the shared package now; the local fallback below exists only for a
 # stale or non-editable shared venv that predates it. These wrappers delegate to
 # the base hook when it is present and apply the identical labeling locally
-# otherwise, so v2ecoli rendering never crashes on an old base.
+# otherwise, so viva_ecoli_core rendering never crashes on an old base.
 
 
 def _base_visualization():
@@ -239,7 +239,7 @@ def units_finalize_figure(fig, axis_units=()):
 
     ``axis_units`` is an iterable of ``(ax, which, path)`` with ``which`` in
     ``{'x', 'y'}``. Delegates to ``Visualization.finalize_figure`` when present;
-    otherwise applies the same labeling via the v2ecoli resolver. Returns ``fig``.
+    otherwise applies the same labeling via the viva_ecoli_core resolver. Returns ``fig``.
     """
     base = _base_visualization()
     if base is not None and hasattr(base, "finalize_figure"):

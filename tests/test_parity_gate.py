@@ -1,4 +1,4 @@
-"""Self-referential parity gate: extracted engine must reproduce v2ecoli's frozen numbers."""
+"""Self-referential parity gate: extracted engine must reproduce viva_ecoli_core's frozen numbers."""
 from pathlib import Path
 
 import pytest

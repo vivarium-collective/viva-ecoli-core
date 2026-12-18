@@ -5,12 +5,12 @@ New-style ``accumulate``/``render`` contract (see
 snapshots the cheap per-cell scalars (``location``, ``angle``, ``length``,
 ``radius``, ``mass``) from the colony's ``cells`` store plus the current
 ``global_time`` — never the deep embedded whole-cell state (see
-``v2ecoli/colony.py``'s note on the "colony RAM leak": an emitter that
+``viva_ecoli_core/colony.py``'s note on the "colony RAM leak": an emitter that
 deep-copies the full ``cells`` map every tick costs ~1.6 MB/tick of RSS the
 OS never reclaims; snapshotting five scalars per cell is cheap by
 comparison). At the end of the run, ``render`` assembles the accumulated
 frames into a ``trajectory`` and hands it to
-``v2ecoli.colony_bench.viz.render_device_gif`` (viva-munk's
+``viva_ecoli_core.colony_bench.viz.render_device_gif`` (viva-munk's
 ``simulation_to_gif`` under the hood), then inlines the resulting GIF as a
 base64 ``<img>`` data URI.
 
@@ -25,7 +25,7 @@ only populated if a composite document explicitly wires them, e.g.::
     }
 
 process-bigraph does NOT auto-wire a Step's input ports to same-named
-top-level stores just because the names match (see ``v2ecoli/colony.py``:
+top-level stores just because the names match (see ``viva_ecoli_core/colony.py``:
 every process/step in ``make_colony_document`` — ``ecoli``, ``multibody``,
 ``phenotype_recorder`` — carries an explicit ``inputs: {...}`` map). Without
 that explicit wiring in whatever document instantiates this Step,
@@ -51,7 +51,7 @@ class ColonyGrowthGif(Visualization):
     ------
     cells:       map[node] — the colony's ``cells`` store (agent_id -> body
                  dict with ``location``, ``angle``, ``length``, ``radius``,
-                 ``mass``; see ``v2ecoli/colony.py``'s ``build_microbe``).
+                 ``mass``; see ``viva_ecoli_core/colony.py``'s ``build_microbe``).
     global_time: float — the colony's simulated clock.
 
     Config

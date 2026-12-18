@@ -1,9 +1,9 @@
 """
 E. coli Colony Simulation
 
-Places whole-cell E. coli models (v2ecoli) inside the multi-cell
+Places whole-cell E. coli models (viva_ecoli_core) inside the multi-cell
 pymunk physics framework. Each cell in the colony has:
-- Full v2ecoli whole-cell model (55 biological steps) via EcoliWCM bridge
+- Full viva_ecoli_core whole-cell model (55 biological steps) via EcoliWCM bridge
 - Physical body in 2D pymunk space (capsule shape)
 - Whole-cell dry mass drives the physical body's mass
 - Spatial interactions (collisions, jitter) via pymunk 2D physics
@@ -82,7 +82,7 @@ def make_colony_document(
         env_size: Size of the 2D environment (micrometers).
         physics_interval: Seconds between physics updates.
         ecoli_interval: Seconds between whole-cell model updates.
-        cache_dir: Path to v2ecoli sim_data cache.
+        cache_dir: Path to viva_ecoli_core sim_data cache.
         seed: Random seed.
         jitter_per_second: Brownian impulse std applied by pymunk each substep.
             Defaults to viva-munk's 1e-4. (Was hard-coded to 0.5 — ~5000x that —

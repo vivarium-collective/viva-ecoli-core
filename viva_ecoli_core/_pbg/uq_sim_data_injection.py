@@ -10,11 +10,11 @@ the original uqEcoli analysis targets.
 
 This module is the bridge from a UQ-sampled scalar to the in-memory ``sim_data``
 used by a run.  pbg-uq drives the sampling (``CallableAdapter`` + ``ForwardUQ``);
-this adapter turns each sampled row into a runnable v2ecoli composite.
+this adapter turns each sampled row into a runnable viva_ecoli_core composite.
 
 Post-ParCa vs. rebuild — the decision, per parameter
 ----------------------------------------------------
-The v2ecoli online composite consumes the **``configs`` dict** (per-process
+The viva_ecoli_core online composite consumes the **``configs`` dict** (per-process
 config projected from ``sim_data`` at bundle-build time by
 ``LoadSimData.get_config_by_name``) plus a cached ``initial_state`` — it never
 holds the raw ``sim_data`` object at run time.  So a deep param is reachable by
@@ -275,7 +275,7 @@ def build_deep_param_evaluator(
 
     ``evaluate(X) -> Y`` maps an ``(n, d)`` sample matrix (columns ordered as
     ``params``) to an ``(n, len(observables))`` observable matrix, running one
-    v2ecoli composite per row at the fixed ``seed`` (so within a design the only
+    viva_ecoli_core composite per row at the fixed ``seed`` (so within a design the only
     variance is parametric; vary ``seed`` across PCRV designs for stability).
 
     Observables are ``listeners.mass.<name>`` leaves read back from a per-sample

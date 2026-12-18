@@ -3,18 +3,18 @@ Resolver for the ecoli-sources data bundle.
 
 A *bundle* maps each ``canonical_key`` (an addressable data role in ParCa) to a
 source file. The default reference bundle ships with ``ecoli-sources``
-(``ecoli_sources.BUNDLE_PATH``). v2ecoli layers a small override manifest on
+(``ecoli_sources.BUNDLE_PATH``). viva_ecoli_core layers a small override manifest on
 top so its locally-diverged flat files (equilibrium / metabolism biology) win
 over the upstream defaults without copying the whole 135-key manifest.
 
-Overrides form a **chain**: v2ecoli's own defaults first, then any manifests the
+Overrides form a **chain**: viva_ecoli_core's own defaults first, then any manifests the
 caller supplies, each applied over the last. That is what lets a private payload
 (e.g. a strain's new-gene flat inputs, keyed ``new_gene_data__<strain>__*``)
 ADD keys to the public baseline without displacing either the baseline or
-v2ecoli's own divergences.
+viva_ecoli_core's own divergences.
 
 Ported and adapted from CovertLab/vEcoli's ``wholecell/io/sources.py``
-(PR #426); the override-merge is a v2ecoli addition.
+(PR #426); the override-merge is a viva_ecoli_core addition.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ import pandas as pd
 
 PathLike = Union[str, os.PathLike]
 
-# Default location of the v2ecoli override spec (sibling of this module).
+# Default location of the viva_ecoli_core override spec (sibling of this module).
 _DEFAULT_OVERRIDES = Path(__file__).resolve().parent / "parca_overrides.tsv"
 
 
@@ -59,7 +59,7 @@ class SourceBundle:
         validate: bool = True,
     ):
         """``overrides`` is one manifest path or a list of them, applied in
-        order ON TOP of v2ecoli's own defaults — never instead of them."""
+        order ON TOP of viva_ecoli_core's own defaults — never instead of them."""
         if base_manifest is None:
             from ecoli_sources import BUNDLE_PATH
             base_manifest = BUNDLE_PATH
@@ -74,7 +74,7 @@ class SourceBundle:
         # A variant bundle (ecoli-sources ``compose_variant_bundle``) ships a
         # ``genotype.json`` sidecar next to its manifest whose ``overridden_keys``
         # lists the keys the variant GENERATED (e.g. a knockout's recomputed
-        # ``dna_sites``). The v2ecoli override exists to win over the shared
+        # ``dna_sites``). The viva_ecoli_core override exists to win over the shared
         # UPSTREAM base, NOT over a variant's own divergences: a whole-file
         # override that re-states thousands of otherwise-unchanged rows would
         # silently clobber a variant's corrected key back to pre-perturbation
@@ -90,12 +90,12 @@ class SourceBundle:
         self.variant_generated_keys = variant_keys
         #: Keys a CALLER contributed through the override chain, populated below.
         #:
-        #: Deliberately EXCLUDES v2ecoli's own ``_DEFAULT_OVERRIDES`` link, which
+        #: Deliberately EXCLUDES viva_ecoli_core's own ``_DEFAULT_OVERRIDES`` link, which
         #: is applied to every build: those four keys are this repo's standing
         #: divergence from upstream ecoli-sources, not something a caller
         #: supplied for this run. Conflating them would make a consumer's
         #: "did someone deliberately supply this?" check answer yes on a stock
-        #: build the moment v2ecoli moved a watched key into its own overrides —
+        #: build the moment viva_ecoli_core moved a watched key into its own overrides —
         #: a guard that fires on every build teaches people to ignore it.
         #:
         #: The sidecar covers only what a *generator* wrote next to the base
@@ -107,12 +107,12 @@ class SourceBundle:
         #: :attr:`externally_supplied_keys`.
         self.override_supplied_keys: set[str] = set()
 
-        # Overrides are a CHAIN, applied in order, and v2ecoli's own defaults
+        # Overrides are a CHAIN, applied in order, and viva_ecoli_core's own defaults
         # are always the first link.
         #
         # This used to be a single file where a caller-supplied ``overrides``
         # REPLACED ``_DEFAULT_OVERRIDES``. That is a silent-wrong-answer bug the
-        # moment anyone passes one: v2ecoli's four locally-diverged flat files
+        # moment anyone passes one: viva_ecoli_core's four locally-diverged flat files
         # (dna_sites, equilibrium_reactions, equilibrium_reaction_rates,
         # metabolic_reactions_added) would revert to their upstream ecoli-sources
         # versions with no warning, validation still passing, and the ParCa
@@ -145,7 +145,7 @@ class SourceBundle:
                             stacklevel=2,
                         )
                     else:
-                        # The SUPPRESSED file is v2ecoli's OWN default override —
+                        # The SUPPRESSED file is viva_ecoli_core's OWN default override —
                         # one of its locally-diverged flat files (dna_sites,
                         # equilibrium_reactions, ...). The variant generator does
                         # not carry that divergence, so any content UNIQUE to it is
@@ -154,7 +154,7 @@ class SourceBundle:
                         # specifically so the loss is visible rather than silent.
                         warnings.warn(
                             f"parca override for {key!r} suppressed: variant bundle "
-                            f"{base_manifest.name} generated this key, so v2ecoli's "
+                            f"{base_manifest.name} generated this key, so viva_ecoli_core's "
                             f"DEFAULT override ({path.name}) is dropped — any content "
                             f"UNIQUE to that locally-diverged file (e.g. the DnaA-box "
                             f"catalog for 'dna_sites') is ABSENT from this build, not "
@@ -283,7 +283,7 @@ def enumerate_for_dashboard() -> list[dict]:
 
     Classification mirrors ``reports/ecoli_sources_report.py:section_inputs``:
     a key is an *override* when its resolved path is under ``flat_overrides/``
-    (v2ecoli's locally-diverged flat files), otherwise it is *inherited* from
+    (viva_ecoli_core's locally-diverged flat files), otherwise it is *inherited* from
     the upstream ecoli-sources bundle.
     """
     bundle = SourceBundle()

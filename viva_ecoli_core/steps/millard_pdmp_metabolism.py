@@ -1,11 +1,11 @@
 """MillardPDMPMetabolism — Millard 2017 ODE + LQR + bulk delta emission.
 
-Composite-side seam for the v2ecoli-pdmp Phase 1 milestone: replaces
-v2ecoli's tFBA Metabolism process with a single Process that
+Composite-side seam for the viva_ecoli_core-pdmp Phase 1 milestone: replaces
+viva_ecoli_core's tFBA Metabolism process with a single Process that
 (a) advances the Millard 2017 kinetic ODE one WCM tick via basico/COPASI,
 (b) accepts an LQR control signal on its `lqr_control` input port,
-(c) translates the resulting mM concentrations into v2ecoli bulk-count
-deltas using the millard_v2ecoli_species_map, and
+(c) translates the resulting mM concentrations into viva_ecoli_core bulk-count
+deltas using the millard_viva_ecoli_core_species_map, and
 (d) emits those deltas to the structured bulk store the WCM's downstream
 processes (Equilibrium, TfBinding, transcription, etc.) actually read.
 
@@ -38,18 +38,18 @@ from viva_ecoli_core.library.quantity_helpers import fg_magnitude
 from viva_ecoli_core.types.stores import InPlaceDict
 
 
-DEFAULT_MAPPING = "viva_ecoli_core/data/millard_v2ecoli_species_map.yaml"
+DEFAULT_MAPPING = "viva_ecoli_core/data/millard_viva_ecoli_core_species_map.yaml"
 DEFAULT_CELL_VOLUME_L = 1.0e-15   # fallback when listeners.mass is unset
 DEFAULT_CELL_DENSITY_G_PER_L = 1100.0
 AVOGADRO = 6.02214076e23
 FG_PER_G = 1.0e-15
 
 # --- Medium-exchange (boundary) accounting ---------------------------------
-# Maps a Millard boundary REACTION -> (bare v2ecoli env name, stoichiometric
+# Maps a Millard boundary REACTION -> (bare viva_ecoli_core env name, stoichiometric
 # coefficient of the exchanged species in that reaction, sign). Used to emit
 # ``environment.exchange`` — the per-cell, per-tick molecule-count exchanged
 # with the medium — matching the WCM convention in
-# ``v2ecoli/processes/metabolism.py`` (BARE names, NEGATIVE = uptake / removed
+# ``viva_ecoli_core/processes/metabolism.py`` (BARE names, NEGATIVE = uptake / removed
 # from medium, POSITIVE = secretion / added to medium).
 #
 # Why flux-based (NOT concentration-delta): in the Millard SBML, O2 is a
@@ -110,7 +110,7 @@ MEDIUM_EXCHANGE_REACTIONS: dict[str, tuple[str, float, float]] = {
 # (44 g/mol — the carbon physically leaving the organic pool, the respiratory-
 # quotient convention), NOT bicarbonate: the extra O/H of HCO3 come from the
 # fixed H2O buffer, not the dynamic cell pools. H2O efflux is the 2 H2O per
-# CYTBO turnover. Maps a BARE v2ecoli env name -> {reaction: stoich_coeff of
+# CYTBO turnover. Maps a BARE viva_ecoli_core env name -> {reaction: stoich_coeff of
 # the byproduct in that reaction} (positive coeff = produced/secreted).
 BYPRODUCT_EFFLUX_REACTIONS: dict[str, dict[str, float]] = {
     "CARBON-DIOXIDE": {
@@ -124,9 +124,9 @@ BYPRODUCT_EFFLUX_REACTIONS: dict[str, dict[str, float]] = {
 # --- Reactor->Millard O2 feedback (#225 item #4) ---------------------------
 # The reactor's dissolved O2 (and external glucose) reach this Process through
 # the ``external_concentrations`` input, but the bioreactor coupler / environment
-# mirror write them under v2ecoli molecule names (bare or [p]/[c]-suffixed),
+# mirror write them under viva_ecoli_core molecule names (bare or [p]/[c]-suffixed),
 # whereas COPASI species are keyed by their SBML id. This alias table maps the
-# v2ecoli names onto the Millard SBML ids so the overwritten boundary value
+# viva_ecoli_core names onto the Millard SBML ids so the overwritten boundary value
 # actually drives the rate law. Raw SBML ids (e.g. "O2") still pass straight
 # through via ``self.sbml_to_name``; this only rescues the aliased names.
 #
@@ -173,7 +173,7 @@ def _set_initial_concentrations(changes, dm) -> None:
         model.updateInitialValues(references)
 
 
-def _load_millard_to_v2ecoli(mapping_file: str) -> dict[str, str]:
+def _load_millard_to_viva_ecoli_core(mapping_file: str) -> dict[str, str]:
     path = Path(mapping_file)
     if not path.is_absolute():
         path = Path.cwd() / path
@@ -184,7 +184,7 @@ def _load_millard_to_v2ecoli(mapping_file: str) -> dict[str, str]:
             if entry.get("role") != "shared":
                 continue
             mid = entry.get("millard_id") or entry.get("millard")
-            vid = entry.get("v2ecoli_id") or entry.get("viva_ecoli_core")
+            vid = entry.get("viva_ecoli_core_id") or entry.get("viva_ecoli_core")
             if mid and vid:
                 m2v[mid] = vid
     return m2v
@@ -206,14 +206,14 @@ class MillardPDMPMetabolism(Process):
         "cell_volume_L": {"_default": DEFAULT_CELL_VOLUME_L},
         # When True, ignore the static cell_volume_L config and compute V
         # dynamically from listeners.mass.cell_mass / cell_density on every
-        # tick. This is the biology-accurate path — v2ecoli's cell volume
+        # tick. This is the biology-accurate path — viva_ecoli_core's cell volume
         # grows during the cycle, and a static V causes Millard counts to
         # drift from the bulk's growing reference frame.
         "use_live_volume": {"_default": True},
         "cell_density_g_per_L": {"_default": DEFAULT_CELL_DENSITY_G_PER_L},
         "min_count": {"_default": 0.0},
         # When True (default), bulk deltas are computed from the CHANGE in
-        # Millard mM since last tick × V — preserves v2ecoli's initial bulk
+        # Millard mM since last tick × V — preserves viva_ecoli_core's initial bulk
         # state and adds only the kinetic perturbation. When False, deltas
         # drive bulk to the absolute Millard SS target (legacy behavior
         # that collapsed initial amino-acid pools at t=0).
@@ -257,7 +257,7 @@ class MillardPDMPMetabolism(Process):
         self.min_count = float(self.parameters.get("min_count", 0.0))
         self.delta_mode = bool(self.parameters.get("delta_mode", True))
         self._prev_mM: dict[str, float] | None = None
-        self._m2v = _load_millard_to_v2ecoli(self.mapping_file)
+        self._m2v = _load_millard_to_viva_ecoli_core(self.mapping_file)
         # mM × 1e-3 × V_L × Avogadro = count. When use_live_volume=True
         # this is recomputed each tick from listeners.mass; the static
         # value is the fallback when listener data isn't available yet.
@@ -304,7 +304,7 @@ class MillardPDMPMetabolism(Process):
             "control_applied": InPlaceDict(),
             "bulk": "bulk_array",
             # Per-tick signed molecule-count exchange with the medium, keyed by
-            # BARE v2ecoli name (WCM convention: NEGATIVE = uptake, POSITIVE =
+            # BARE viva_ecoli_core name (WCM convention: NEGATIVE = uptake, POSITIVE =
             # secretion). map[float] accumulates per-tick deltas in the store,
             # exactly like the WCM metabolism's environment.exchange write, so
             # the mass-conservation deriver's per-tick diff is valid.
@@ -391,7 +391,7 @@ class MillardPDMPMetabolism(Process):
             # crash the WCM update on it (overwrite only clean, mapped boundaries).
             changes = []
             for raw_id, conc_mM in external.items():
-                # Accept raw SBML ids directly; otherwise map a v2ecoli molecule
+                # Accept raw SBML ids directly; otherwise map a viva_ecoli_core molecule
                 # name (e.g. the coupler's "OXYGEN-MOLECULE[p]") to its SBML id.
                 sbml_id = (raw_id if raw_id in self.sbml_to_name
                            else EXTERNAL_NAME_TO_SBML.get(raw_id))
@@ -537,7 +537,7 @@ class MillardPDMPMetabolism(Process):
                     np.float64, copy=False)
                 if self.delta_mode:
                     # Apply the per-tick ΔmM × V × N_A as a bulk delta.
-                    # Preserves v2ecoli's initial bulk state (so other
+                    # Preserves viva_ecoli_core's initial bulk state (so other
                     # processes aren't starved at t=0) and only adds
                     # Millard's kinetic perturbation. On the first tick
                     # prev_mM is None ⇒ delta = 0 (no jump).
@@ -564,7 +564,7 @@ class MillardPDMPMetabolism(Process):
                 # without this floor they drain to zero and crash the
                 # ATP-dependent Equilibrium reactions. The floor only ever tops
                 # a pool back UP when a consumer drew it below the sustained
-                # concentration; a pool already above it (e.g. v2ecoli's larger
+                # concentration; a pool already above it (e.g. viva_ecoli_core's larger
                 # initial inventory) is left untouched — no t=0 collapse, no
                 # pinning-down — exactly mirroring how the FBA arm holds ATP
                 # steady. See HOMEOSTATIC_COFACTOR_MILLARD_IDS.

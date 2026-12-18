@@ -21,7 +21,7 @@ def _unit(symbol, conv):
 
     The vEcoli pypi package ships a top-level ``wholecell.utils.units``
     that registers the same unum symbols (``count``, ``nucleotide``,
-    ``amino_acid``).  When that package is installed alongside v2ecoli,
+    ``amino_acid``).  When that package is installed alongside viva_ecoli_core,
     importing our merged copy a second time (e.g. via the legacy-pickle
     aliaser) would hit ``unum.NameConflictError`` because unum's unit
     table is process-global.  Re-use the already-registered unit in

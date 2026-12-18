@@ -6,7 +6,7 @@ storage: :func:`history_files` hands back paths DuckDB can read either way, and
 :func:`configure_duckdb_s3` gives a connection the credentials to do it.
 
 These were introduced in the analysis runner (#418) for the standalone
-``v2ecoli-analyze <sweep>`` path. They live here because the report-card vector
+``viva_ecoli_core-analyze <sweep>`` path. They live here because the report-card vector
 extraction (:mod:`viva_ecoli_core.library.card_vectors`) needs them too, and
 ``library`` does not import from ``workflow``. ``workflow.analysis_runner``
 re-exports them, so its existing callers are unaffected.

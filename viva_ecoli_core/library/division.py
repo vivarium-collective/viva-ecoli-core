@@ -1,5 +1,5 @@
 """
-Cell division state splitting functions for v2ecoli.
+Cell division state splitting functions for viva_ecoli_core.
 
 Ports the division logic from vEcoli/ecoli/library/schema.py.
 These are pure numpy functions that partition a mother cell's state
@@ -310,7 +310,7 @@ CORE_DIVISIBLE_KEYS = ('bulk', 'unique', 'environment', 'boundary')
 #: Two groups, both deliberate:
 #:  * per-tick runtime bookkeeping -- re-derived every tick, so carrying a raw
 #:    snapshot of one can only ever drop its updater (see the
-#:    ``_FRESH_ENVIRONMENT_SUBSTORES`` note in ``v2ecoli/workflow/lineage.py``);
+#:    ``_FRESH_ENVIRONMENT_SUBSTORES`` note in ``viva_ecoli_core/workflow/lineage.py``);
 #:  * stores ``baseline()`` rebuilds identically for each daughter -- carrying
 #:    ``allocator_rng`` would pin a daughter to its MOTHER's RNG stream instead
 #:    of its own seeded one, and the two feature-config stores are pure config.

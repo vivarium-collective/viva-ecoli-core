@@ -1,7 +1,7 @@
 # Parity gate
 
 The parity gate checks that this engine reproduces the frozen golden trajectories
-captured from v2ecoli. In Phase 1 it is a local / pre-merge gate, not a GitHub
+captured from the reference engine. In Phase 1 it is a local / pre-merge gate, not a GitHub
 blocking check: the ParCa sim_data bundle is not available on a stock runner.
 GitHub CI runs the fast suite (`pytest tests`); bundle-dependent tests skip with a
 reason when `VIVA_ECOLI_SIMDATA_CACHE` is unset. Phase 2 will make the bundle
@@ -19,7 +19,7 @@ ParCa bundle). Run the full suite the same way with `pytest tests`.
 
 ## Golden provenance
 
-The goldens in `tests/goldens` were captured from v2ecoli commit `de5147b` at
+The goldens in `tests/goldens` were captured from the reference engine at commit `de5147b` at
 scipy 1.16.3 and numpy 2.4.6. Baseline ran 60 s, colony ran 20 s, chunk size 10.
 The goldens are bit-sensitive to the numpy version (numpy 2.5 changes the
 stochastic trajectory), which is why `pyproject.toml` caps numpy below 2.5 and
@@ -34,6 +34,6 @@ message what changed and why. Never refresh a golden just to make the gate pass.
 
 ## No co-install rule
 
-`v2ecoli` and `viva_ecoli_core` must never be installed in the same interpreter.
+The reference engine and `viva_ecoli_core` must never be installed in the same interpreter.
 Use a separate virtualenv for each. Sharing one interpreter makes the comparison
 meaningless and can shadow modules.

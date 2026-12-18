@@ -1196,7 +1196,7 @@ def expressionFromConditionAndFoldChange(transcription, condPerturbations, tfFCs
     # condition. Plain NNLS could otherwise carry an operon's cistrons on one
     # unit in basal and another in with_aa / no_oxygen; the per-condition / ppGpp
     # fit would then see a unit expressed in some conditions and silent in
-    # others, and clamp its free-RNAP expression to zero (v2ecoli#969).
+    # others, and clamp its free-RNAP expression to zero (source-engine#969).
     expression, _ = transcription.fit_rna_expression(cistron_expression)
     expression = normalize(expression)
 

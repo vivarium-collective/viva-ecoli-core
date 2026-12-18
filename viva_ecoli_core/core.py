@@ -1,8 +1,8 @@
-"""Shared infrastructure for v2ecoli composites.
+"""Shared infrastructure for viva_ecoli_core composites.
 
 Provides the bigraph-schema ``core`` (with ECOLI_TYPES registered) and the
 cache-loading/saving helpers used by every architecture's
-``@composite_generator`` function in ``v2ecoli/composites/``.
+``@composite_generator`` function in ``viva_ecoli_core/composites/``.
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def register_ecoli_core(core):
     # Compose pulled-in external repos' cores. Each repo self-registers its OWN
     # processes via its build_core(core) (the cross-repo core convention), so we
     # no longer reach DOWN and register their classes here. Guarded per-repo — a
-    # missing/older dep must never break build_core for the rest of v2ecoli.
+    # missing/older dep must never break build_core for the rest of viva_ecoli_core.
     #   - viva_ketchup: KetchupEstimator / KetchupDynamicEstimator
     #     (local:KetchupEstimator resolution in the ketchup composites)
     #   - viva_bioreactordesign: BiRDTransportProcess
@@ -153,9 +153,9 @@ def register_ecoli_core(core):
                 _bc(core)
         except Exception:
             pass
-    # BiRDTransportHours: v2ecoli's OWN seconds->hours adapter the coupled
+    # BiRDTransportHours: viva_ecoli_core's OWN seconds->hours adapter the coupled
     # composite wires (not part of the bioreactordesign repo), so it stays
-    # registered here. See v2ecoli/steps/bird_transport_hours.py.
+    # registered here. See viva_ecoli_core/steps/bird_transport_hours.py.
     try:
         from viva_ecoli_core.steps.bird_transport_hours import BiRDTransportHours
         core.register_link("BiRDTransportHours", BiRDTransportHours)
@@ -173,7 +173,7 @@ def register_ecoli_core(core):
         pass
     except Exception:  # noqa: BLE001 — never let card registration break build_core
         pass
-    # v2ecoli's own WCM process/step classes as first-class Registry entries.
+    # viva_ecoli_core's own WCM process/step classes as first-class Registry entries.
     # The composites instantiate these DIRECTLY (the partitioned WCM
     # architecture), so without this they never enter core.link_registry —
     # used everywhere yet invisible in the dashboard Registry.
@@ -239,7 +239,7 @@ def build_core():
     lives here, on the CORE BUILDER ITSELF, because ``run_pbg.py`` only runs
     ``apply_core_extensions`` on its ``--composite-id`` branch -- the ``/compose/v1`` raw-document
     branch has no ``composite_id`` at all, so a raw ``.pbg`` document with a ``ray:LineageProcess``
-    address would otherwise fail to resolve under ``PBG_CORE_BUILDER=v2ecoli.core:build_core``.
+    address would otherwise fail to resolve under ``PBG_CORE_BUILDER=viva_ecoli_core.core:build_core``.
 
     Deliberately calls ONLY ``register_ray_lineage`` (a pure registry write: ``register_types`` +
     ``register_process_class``, no Ray connection) -- NOT ``prewarm_lineage_pool``. Confirmed
@@ -263,9 +263,9 @@ def build_core():
     return core
 
 
-# Importing v2ecoli.core also registers the pulled-in viva-ketchup composite
+# Importing viva_ecoli_core.core also registers the pulled-in viva-ketchup composite
 # *generators* (the @composite_generator decorators fire on import), so the
-# dashboard's run subprocess — which does `from v2ecoli.core import build_core`
+# dashboard's run subprocess — which does `from viva_ecoli_core.core import build_core`
 # then looks up the generator in the registry — can resolve ketchup_baseline /
 # ketchup_dynamic. Guarded so it's a no-op when viva-ketchup isn't installed.
 try:
@@ -743,9 +743,9 @@ def _write_sim_input_bundle_into(loader, bundle_dir, *, seed=None,
 
     # Also dump the RAW SimulationData as vEcoli's classic simData.cPickle so the
     # vEcoli composite (ecoli.library.sim_data.LoadSimData, via sim_data_path)
-    # can consume the SAME ParCa output as the v2ecoli composite — identical
-    # sim_data isolates the MODEL difference in the v2ecoli↔vEcoli comparison.
-    # v2ecoli's own composite uses the `configs` dict above and ignores this file.
+    # can consume the SAME ParCa output as the viva_ecoli_core composite — identical
+    # sim_data isolates the MODEL difference in the viva_ecoli_core↔vEcoli comparison.
+    # viva_ecoli_core's own composite uses the `configs` dict above and ignores this file.
     import pickle as _pickle
     simdata_path = os.path.join(bundle_dir, 'simData.cPickle')
     with open(simdata_path, 'wb') as f:

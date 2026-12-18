@@ -1,4 +1,4 @@
-"""v2ecoli process modules.
+"""viva_ecoli_core process modules.
 
 Lightweight discovery-safe exports — these imports do NOT pull in the vEcoli
 ParCa stack or any Cython extensions, so ``bigraph_schema.discover_packages``

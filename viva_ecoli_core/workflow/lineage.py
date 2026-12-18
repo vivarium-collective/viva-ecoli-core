@@ -5,7 +5,7 @@ generation-by-generation, carrying a single daughter forward (vEcoli's
 ``single_daughters=true`` default). Variant overrides are applied at build
 time. Each generation emits partitioned parquet (default), a hive-partitioned
 zarr store via an external XArrayEmitter (``emitter == "xarray"`` — the
-validated v2ecoli/library/xarray_run.py pattern) with its own metadata, or
+validated viva_ecoli_core/library/xarray_run.py pattern) with its own metadata, or
 BOTH (``emitter == "both"``), which is what a batch run wants: the parquet
 sweep is what the DuckDB analyses read, the zarr store is what the workspace's
 xarray emitter and the dashboard's per-run charts read. The meta-composite
@@ -356,13 +356,13 @@ class LineageProcess(Process):
         "division_poll_interval": {"_type": "float", "_default": 10.0},
         "time_step": {"_type": "float", "_default": 1.0},
         "media": {"_type": "string", "_default": "minimal"},
-        # Gate 1b / v2ecoli#693: seeds sharing a cache_dir share a FOUNDER cell,
+        # Gate 1b / source-engine#693: seeds sharing a cache_dir share a FOUNDER cell,
         # because _load_cache_bundle_cached is memoised on cache_dir alone and
         # returns the initial state by reference. So an M-seed sweep off one
         # cache varies the trajectory but not the starting cell -- measured at
         # 251/16321 species differing between two seeds, against 754 changing in
         # a single timestep of one seed. Opt in to re-drawing a founder per
-        # lineage_seed (v2ecoli#712).
+        # lineage_seed (source-engine#712).
         "independent_founders": {"_type": "boolean", "_default": False},
         "founder_sim_data": {"_type": "string", "_default": ""},
         # "parquet" (default), "xarray", or "both". xarray drives an external
@@ -669,7 +669,7 @@ class LineageProcess(Process):
     def _open_xarray_emitter(self, emit_cell):
         """Open an XArrayEmitter for the current generation, filtering the view
         against ``emit_cell`` (populated state) and discovering vector coords.
-        Mirrors the validated v2ecoli/library/xarray_run.py pattern."""
+        Mirrors the validated viva_ecoli_core/library/xarray_run.py pattern."""
         import os
         import shutil
         from viva_ecoli_core.library.xarray_run import (
@@ -869,7 +869,7 @@ class LineageProcess(Process):
         its ``success/`` sentinel while the summary still records
         ``divided: true`` with a full duration -- and a missing sentinel drops
         the whole generation from any analysis that filters on ``success_sql``,
-        not just its last few hundred ticks (v2ecoli#687).
+        not just its last few hundred ticks (source-engine#687).
         """
         from viva_ecoli_core.composites._helpers import (
             finalize_emitter_for_agent,
@@ -1063,7 +1063,7 @@ class LineageProcess(Process):
         booked 1,072 s against 2,529 emits (gen 0) and 1,926 s against 1,675
         (gen 1): a non-zero but wrong daughter ``global_time`` stamp was
         honoured. This fires on every generation of the single-window
-        ``LineageStep`` path until v2ecoli#773 ends the generation at the
+        ``LineageStep`` path until source-engine#773 ends the generation at the
         division, under which duration == emits by construction. It only
         reports; the booked value is left alone (precedence is #771's / #773's)."""
         if emits is None or emits <= 0:
@@ -1078,7 +1078,7 @@ class LineageProcess(Process):
                     f"LineageProcess: gen {self._generation} booked duration {duration:.1f}s "
                     f"but the emitter saw {emits} emits x {time_step}s = {expected:.1f}s "
                     f"(tolerance {tolerance:.1f}s): the generation clock is wrong "
-                    f"(v2ecoli#771 precedence / #773 window semantics).",
+                    f"(source-engine#771 precedence / #773 window semantics).",
                     site="generation_end.duration_vs_emits",
                     check="duration_vs_emits", duration=duration, emits=int(emits),
                     time_step=time_step, expected=expected, tolerance=tolerance,
@@ -1261,7 +1261,7 @@ class LineageProcess(Process):
         if agents_before and agents_after != agents_before:
             divided = True
         # MarkDPeriod sets a divide flag without changing the agents map; honor it
-        # too (mirrors the three-signal detection in v2ecoli/bridge.py).
+        # too (mirrors the three-signal detection in viva_ecoli_core/bridge.py).
         # The inner composite always names its single cell "0" (see baseline()
         # + _emit_xarray), whereas self._agent_id accumulates phylogeny suffixes
         # ("0" -> "00" -> ...) across generations. Look the survivor up by the

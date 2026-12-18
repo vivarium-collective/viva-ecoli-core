@@ -42,7 +42,7 @@ report cards grade against.
 Provenance — two distinct commits, never one ambiguous ``sim_commit``:
 
 * ``run_commit`` — the code that produced the *sweep*, read from the sweep's
-  ``run_identity.json`` sidecar (v2ecoli#472/#473,
+  ``run_identity.json`` sidecar (source-engine#472/#473,
   ``viva_ecoli_core.library.run_provenance.write_run_identity``). Null for a sweep
   that predates that sidecar or genuinely never recorded one — honestly null
   rather than backfilled with something that looks authoritative.
@@ -117,7 +117,7 @@ def _read_run_identity_s3(sweep_dir: str) -> dict | None:
 def _run_commit(sweep_dir: str) -> str | None:
     """The commit that produced the sweep, if the run recorded one.
 
-    Reads the canonical ``run_identity.json`` sidecar (v2ecoli#472/#473) —
+    Reads the canonical ``run_identity.json`` sidecar (source-engine#472/#473) —
     local or ``s3://``, an S3 sweep gets one automatically once it's produced
     by a runner on this side of #472, since the Ray/Batch teardown syncs the
     whole output dir (docker/ray-batch-entrypoint.sh). Falls back to the

@@ -9,7 +9,7 @@ the default :class:`Metabolism` is left completely unchanged.
 
 Two things differ from the default process, and nothing else:
 
-1. The FBA object is built from v2ecoli's **vendored** FBA stack
+1. The FBA object is built from viva_ecoli_core's **vendored** FBA stack
    (``viva_ecoli_core.processes.parca.wholecell.utils.modular_fba``), which is where the
    ``highs-linear`` backend is registered. (The default ``Metabolism`` imports
    the externally-installed ``wholecell`` distribution, which only ships GLPK /

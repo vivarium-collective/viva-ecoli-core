@@ -7,7 +7,7 @@ from bigraph_schema.methods.serialize import serialize
 
 from wholecell.utils.unit_struct_array import UnitStructArray
 # UnitStructArray comes from upstream wholecell as an Unum-tagged structured
-# array. v2ecoli internals don't introspect the unit field — it is
+# array. viva_ecoli_core internals don't introspect the unit field — it is
 # round-tripped opaquely — so we use ``typing.Any`` as the annotation rather
 # than carrying an Unum import here.
 from typing import Any

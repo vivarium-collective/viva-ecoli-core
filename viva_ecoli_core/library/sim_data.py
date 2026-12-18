@@ -238,7 +238,7 @@ class LoadSimData:
         self.degrade_misc = False
 
         # load sim_data — either from a pickle path or a pre-hydrated object.
-        # Skipping the pickle round-trip is the v2ecoli ParCa fast path: the
+        # Skipping the pickle round-trip is the viva_ecoli_core ParCa fast path: the
         # composite produces a live ``SimulationDataEcoli`` we can hand in
         # directly, which saves a ~300 MB dump + reload.
         if sim_data is not None:
@@ -1363,7 +1363,7 @@ class LoadSimData:
                         __import__('dill').dumps(self.sim_data.process.equilibrium._rates_jacobian)
                     ).decode('ascii'),
                     # Names for the negative-steady-state guard's message, so a
-                    # failure says WHICH molecule went negative (v2ecoli#784).
+                    # failure says WHICH molecule went negative (source-engine#784).
                     "molecule_names": list(self.sim_data.process.equilibrium.molecule_names),
                 },
             },
@@ -1492,7 +1492,7 @@ class LoadSimData:
             # Mass.getBiomassAsConcentrations (rp_ratio-aware RECOMPUTE, not a
             # precomputed doubling-time table). An earlier table variant dropped
             # the rp_ratio argument — which scales glycogen / murein / wall
-            # submass fractions — leaving v2ecoli targeting ~15% more of those
+            # submass fractions — leaving viva_ecoli_core targeting ~15% more of those
             # submasses (FBA then grew the small-molecule submass ~13% faster
             # than vEcoli over a cell cycle). The factory recomputes with
             # rp_ratio, so that regression cannot recur.
@@ -1678,7 +1678,7 @@ class LoadSimData:
             # Mass.getBiomassAsConcentrations (rp_ratio-aware RECOMPUTE, not a
             # precomputed doubling-time table). An earlier table variant dropped
             # the rp_ratio argument — which scales glycogen / murein / wall
-            # submass fractions — leaving v2ecoli targeting ~15% more of those
+            # submass fractions — leaving viva_ecoli_core targeting ~15% more of those
             # submasses (FBA then grew the small-molecule submass ~13% faster
             # than vEcoli over a cell cycle). The factory recomputes with
             # rp_ratio, so that regression cannot recur.

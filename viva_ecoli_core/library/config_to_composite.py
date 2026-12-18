@@ -103,7 +103,7 @@ def register_declared_processes(core, config: dict, *, fork_dir: str = "") -> li
     # ``Composite(doc, core=core)`` call that actually realizes the
     # addresses happens outside this library's control, so the global must
     # still be primed when it runs. Same idiom as the tight-bracket use in
-    # v2ecoli/composites/_helpers.py::_make_instance and ecoli_baseline.py.
+    # viva_ecoli_core/composites/_helpers.py::_make_instance and ecoli_baseline.py.
     set_current_core(core)
     registered: list[str] = []
     for name in _declared_process_names(config):

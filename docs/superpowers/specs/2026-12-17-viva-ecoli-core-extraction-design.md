@@ -3,7 +3,7 @@
 **Status:** draft for approval · **Date:** 2026-12-17 · **Author:** Eran Agmon (with Claude)
 
 > This document specs **Phase 1 only** — carving the pure simulator out of
-> `v2ecoli` into a new `viva-ecoli-core` repo and standing up a permanent
+> `source-engine` into a new `viva-ecoli-core` repo and standing up a permanent
 > parity gate. Phases 2 and 3 are captured as **charters** (intent + guardrails,
 > not yet a buildable spec); each gets its own design doc when we reach it.
 
@@ -11,7 +11,7 @@
 
 ## 1. Intent and the why
 
-`v2ecoli` today is a single repo that is *both* a simulator and a research
+`source-engine` today is a single repo that is *both* a simulator and a research
 workspace — processes, ParCa, composites, plus investigations, studies,
 dashboards, comparison harnesses, reports. Other E. coli workspaces
 (`sms-ecoli`, `3d-ecoli`, `ecolicommunity`, `viva-ecoli-studies`) depend on it
@@ -50,11 +50,11 @@ that makes the pipeline rebuild (Phase 2) and the biology-first redesign
   `viva_ecoli_core`, exposing `build_composite(...)` / `build_core(...)` and the
   ParCa CLI.
 - `build_composite("ecoli_baseline")` (and colony/population) runs from the new
-  repo and is **numerically identical** to today's `v2ecoli` on a frozen
+  repo and is **numerically identical** to today's `source-engine` on a frozen
   reference.
 - A parity test runs in CI as a **permanent gate** and fails on any
   unintended numeric drift.
-- `viva-ecoli-studies` consumes `viva-ecoli-core` as its engine; `v2ecoli`'s
+- `viva-ecoli-studies` consumes `viva-ecoli-core` as its engine; `source-engine`'s
   research content has a documented fold-in path (execution deferred — see §7).
 
 ---
@@ -79,10 +79,10 @@ that makes the pipeline rebuild (Phase 2) and the biology-first redesign
   see Approach B, §4.2).
 
 **Anti-goals (would make this a failure even if it "works")**
-- A new repo that silently diverges numerically from `v2ecoli` — the gate exists
+- A new repo that silently diverges numerically from `source-engine` — the gate exists
   precisely to prevent this.
 - A "partial" engine where a downstream workspace still has to reach back into
-  `v2ecoli` for some processes — the cut must be clean.
+  `source-engine` for some processes — the cut must be clean.
 - Dragging research/workspace content (investigations, dashboards, comparison
   harnesses) into the engine repo.
 - Recreating the drift problem by shipping yet another un-versioned sim_data
@@ -105,7 +105,7 @@ that makes the pipeline rebuild (Phase 2) and the biology-first redesign
 - **Scale.** The core is large: ~135 process modules, 46 steps, 21 composites,
   76 library modules, 12 type modules, 114 ParCa modules. The extraction is
   mechanically broad; the gate is what keeps it honest.
-- **Existing cross-repo `build_core` convention.** `v2ecoli.core` composes other
+- **Existing cross-repo `build_core` convention.** `source-engine.core` composes other
   repos' `build_core(core)`; the new package must preserve this seam so
   downstream workspaces keep extending the core.
 
@@ -128,7 +128,7 @@ away the only external validation we have.
   fiddly on a repo this size; husk cleanup separate.
 - **B — fresh repo, copy-forward** (one import commit, no history): fastest to a
   real repo; loses per-file blame. **← CHOSEN.**
-- **C — seam-first, split last** (draw the package boundary inside `v2ecoli`,
+- **C — seam-first, split last** (draw the package boundary inside `source-engine`,
   prove the gate, then split): safest, but delays the repo existing.
 
 **Chosen: B.** The user wants the private repo to physically exist sooner and
@@ -138,15 +138,15 @@ bringing the parity gate up *immediately* after the copy, before any cleanup.
 ### 4.3 Repo topology (decided)
 - **`viva-ecoli-core`** (new, private → public later): the single engine
   dependency every `viva-*` E. coli workspace points at.
-- **`viva-ecoli-studies`** (exists): repoint its `[engine]` extra from `v2ecoli`
+- **`viva-ecoli-studies`** (exists): repoint its `[engine]` extra from `source-engine`
   → `viva-ecoli-core`.
-- **`v2ecoli`**: **retire** — its research content (investigations, comparison,
+- **`source-engine`**: **retire** — its research content (investigations, comparison,
   validation, perturbations, millard/distilled composites, inference, dashboards)
   folds into `viva-ecoli-studies`. End state: two repos (engine + studies)
   instead of three. *The fold-in itself is scoped but its execution is deferred —
   see §7.*
 
-Alternative (keeping `v2ecoli` as a husk workspace) was rejected: more repos,
+Alternative (keeping `source-engine` as a husk workspace) was rejected: more repos,
 more drift, exactly what we're trying to end.
 
 ---
@@ -155,19 +155,19 @@ more drift, exactly what we're trying to end.
 
 ### 5.1 The cut — what moves into `viva-ecoli-core`
 **In (engine):**
-- `v2ecoli/processes/` (incl. `processes/parca/` — the full 9-step ParCa
+- `source-engine/processes/` (incl. `processes/parca/` — the full 9-step ParCa
   pipeline)
-- `v2ecoli/steps/`
-- `v2ecoli/composites/` — the **simulator** composites: `ecoli_baseline` +
+- `source-engine/steps/`
+- `source-engine/composites/` — the **simulator** composites: `ecoli_baseline` +
   `_helpers`, colony (`ecoli_colony`, `ecoli_population`), `parca`/`parca_prep`,
   `store_groups`, `vecoli`, and their direct helpers
-- `v2ecoli/library/` — schema, `sim_data` loader, `ecoli_step`, cache/version,
+- `source-engine/library/` — schema, `sim_data` loader, `ecoli_step`, cache/version,
   initial conditions, media, class/molecule stores, etc.
-- `v2ecoli/types/`
-- `v2ecoli/core.py`, `v2ecoli/__init__.py` (the `build_composite`/`build_core`/
-  registry surface), `v2ecoli/cache.py`, `v2ecoli/cell_shape.py`,
-  `v2ecoli/bridge.py`, `v2ecoli/colony.py`
-- `pbg_v2ecoli/` (the pbg core/evaluators) — travels with the engine
+- `source-engine/types/`
+- `source-engine/core.py`, `source-engine/__init__.py` (the `build_composite`/`build_core`/
+  registry surface), `source-engine/cache.py`, `source-engine/cell_shape.py`,
+  `source-engine/bridge.py`, `source-engine/colony.py`
+- `pbg_source-engine/` (the pbg core/evaluators) — travels with the engine
 - Console scripts: `…-parca`, `…-colony` (renamed under the new package)
 - The ParCa input override files **for now** (the pipeline's redesign is Phase 2,
   out of scope here). **The large ParCa blob is NOT shipped in the wheel** —
@@ -183,19 +183,19 @@ more drift, exactly what we're trying to end.
 
 **Out (folds into `viva-ecoli-studies`, not Phase-1 engine):**
 - `investigations/`, `workspace/`, studies, `reports/`, `out/`
-- `v2ecoli/comparison/`, `v2ecoli/validation/`, `v2ecoli/visualizations/`,
-  `v2ecoli/dashboard_sources.py`, `v2ecoli/workbench_viewers.py`
-- `v2ecoli/perturbations/`, `v2ecoli/inference/`
+- `source-engine/comparison/`, `source-engine/validation/`, `source-engine/visualizations/`,
+  `source-engine/dashboard_sources.py`, `source-engine/workbench_viewers.py`
+- `source-engine/perturbations/`, `source-engine/inference/`
 - Research composites: `ecoli_millard*`, `ecoli_distilled*`, `_distilled_state`,
   `ecoli_structural`, millard/reactor/pdmp variants
-- `v2ecoli/structural/` (structural lives with `3d-ecoli`/studies, not the engine)
+- `source-engine/structural/` (structural lives with `3d-ecoli`/studies, not the engine)
 
 **Cross-cut imports — the rule (decided, because it guards an anti-goal).**
 The directory cut is not clean at the import level: some IN files import OUT
 content today (all via guarded `try/except` hooks):
 - `core.py` → `scripts._compare.report_cards` (report-card Step registration)
 - `ecoli_baseline.py` → `scripts.run_comparison_ensemble` (the opt-in
-  `match_simdata` path) and `v2ecoli.perturbations` (opt-in perturbation
+  `match_simdata` path) and `source-engine.perturbations` (opt-in perturbation
   overlays)
 - `vecoli.py` → `scripts._compare.config_adapter`
 
@@ -221,8 +221,8 @@ import graph decides (engine-imported → core; research-only → folds out);
 document each call.
 
 ### 5.2 Rename
-Package import path `v2ecoli` → `viva_ecoli_core`. Provide a thin back-compat
-shim **only** where a downstream workspace still imports `v2ecoli` during the
+Package import path `source-engine` → `viva_ecoli_core`. Provide a thin back-compat
+shim **only** where a downstream workspace still imports `source-engine` during the
 transition; the shim is temporary and tracked for removal. CLI entry points
 re-prefixed (`viva-ecoli-core-parca`, etc.) with the old names aliased during
 transition.
@@ -239,17 +239,17 @@ different questions. Phase 1 uses the first as its blocking gate.**
   committed golden. It is bit-deterministic, runs in seconds, needs only
   `build_composite` — **no vEcoli, no stochastic ensemble sweep**. This is
   exactly what a lift-and-shift must guarantee: *the new repo is numerically
-  identical to today's `v2ecoli`.* It runs as a **blocking CI check** in
+  identical to today's `source-engine`.* It runs as a **blocking CI check** in
   `viva-ecoli-core`.
 
 - **Model-validity (NOT the Phase-1 gate): vEcoli-equivalence card.**
   `scripts/pin_vecoli_equivalence_reference.py` + `grade_vecoli_equivalence.py`
-  + `v2ecoli/comparison/{vecoli_adapter,vecoli_parca}.py` grade a v2-vs-**real
+  + `source-engine/comparison/{vecoli_adapter,vecoli_parca}.py` grade a v2-vs-**real
   Covert vEcoli** ensemble. This validates *model fidelity to vEcoli*, which a
   pure extraction does not change, and it is heavy (requires a full vEcoli
   ensemble sweep, local or `s3://`). It therefore **folds OUT with studies**
   (`viva-ecoli-studies`), where it stays runnable but non-blocking. This removes
-  the apparent §5.1 conflict: `v2ecoli/comparison/` is research content and
+  the apparent §5.1 conflict: `source-engine/comparison/` is research content and
   folds out; the Phase-1 gate does not touch it.
 
 - **Re-baselining is explicit:** changing the committed golden signature requires
@@ -257,11 +257,11 @@ different questions. Phase 1 uses the first as its blocking gate.**
 
 - **Golden provisioning:** the committed golden is the small **trajectory
   signature**, not a large artifact. The ParCa bundle needed to *build* the
-  composite is obtained in CI the **same way `v2ecoli` CI obtains it today**
+  composite is obtained in CI the **same way `source-engine` CI obtains it today**
   (from `ecoli-sources`/workspace/cache — reuse, don't invent); if no such CI
   provisioning exists yet, regenerating ParCa in CI (minutes) is the fallback.
   The gate environment must honor the `scipy>=1.14,<1.17` pin (authoritative in
-  `v2ecoli/pyproject.toml`; ParCa pickles are scipy-version-fragile) and record
+  `source-engine/pyproject.toml`; ParCa pickles are scipy-version-fragile) and record
   the exact scipy version in the golden metadata.
 
 Builder decides (§8): bit-identical vs per-observable tolerance in the signature
@@ -274,7 +274,7 @@ comparison, and the exact (seed, condition, n_steps) of the golden — but the
   `ecoli-sources` pinned, emitters, bigraph-schema/process-bigraph, numpy/cython
   build) and the engine extras (`dev`, `ray`, `perf`, `structural` if kept, etc.).
   Research-only extras (`report`) fold out.
-- Workspace CI mirrors `v2ecoli`'s but drops study/investigation jobs; adds the
+- Workspace CI mirrors `source-engine`'s but drops study/investigation jobs; adds the
   parity gate as a required check.
 
 ---
@@ -307,25 +307,25 @@ design doc.*
 
 ## 7. What's deferred (scoped, not executed in Phase 1)
 
-- **Folding `v2ecoli` research content into `viva-ecoli-studies`** and archiving
-  `v2ecoli`. Phase 1 *defines* the cut and repoints the engine extra; the actual
-  migration of investigations/comparison/etc. and the archival of `v2ecoli` is a
+- **Folding `source-engine` research content into `viva-ecoli-studies`** and archiving
+  `source-engine`. Phase 1 *defines* the cut and repoints the engine extra; the actual
+  migration of investigations/comparison/etc. and the archival of `source-engine` is a
   follow-on so Phase 1 stays a clean lift-and-shift of the engine. (Until it
-  lands, `v2ecoli` remains readable but frozen as the source of truth for the
+  lands, `source-engine` remains readable but frozen as the source of truth for the
   parity reference.)
 - **Making `viva-ecoli-core` public.**
 
-**Co-installation is forbidden (correctness, not just hygiene).** `v2ecoli` and
+**Co-installation is forbidden (correctness, not just hygiene).** `source-engine` and
 `viva_ecoli_core` must never be importable in the same interpreter: both run the
 same composite-generator/process decorators into process-bigraph's **global**
 registries and both declare `[project.scripts]`, so co-installation causes an
 "ambiguous architecture name" collision. Therefore the parity reference is a
 **captured frozen artifact** (the committed golden signature + a reference ParCa
-bundle), generated once from `v2ecoli` in a *separate* environment — CI for
-`viva-ecoli-core` never imports `v2ecoli`. When `viva-ecoli-studies` repoints, it
-drops `v2ecoli` from its deps entirely (no transitional co-install). Any
-back-compat `v2ecoli` shim (§5.2) therefore lives *in a consumer that does not
-also install the real `v2ecoli`*.
+bundle), generated once from `source-engine` in a *separate* environment — CI for
+`viva-ecoli-core` never imports `source-engine`. When `viva-ecoli-studies` repoints, it
+drops `source-engine` from its deps entirely (no transitional co-install). Any
+back-compat `source-engine` shim (§5.2) therefore lives *in a consumer that does not
+also install the real `source-engine`*.
 
 ---
 
@@ -340,7 +340,7 @@ also install the real `v2ecoli`*.
   rule are fixed; the thresholds are the builder's, reusing the existing
   comparison harness's metrics.
 - Mechanics of Approach B: how the single import commit is assembled, shim
-  placement for transitional `v2ecoli` imports, and CLI-alias wiring.
-- CI job layout in the new repo (which `v2ecoli` jobs carry over, which drop).
+  placement for transitional `source-engine` imports, and CLI-alias wiring.
+- CI job layout in the new repo (which `source-engine` jobs carry over, which drop).
 - The transitional back-compat shim's lifetime and removal tracking.
 ```

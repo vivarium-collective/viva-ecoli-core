@@ -1,5 +1,5 @@
 """
-Base step class for v2ecoli.
+Base step class for viva_ecoli_core.
 
 Subclasses define inputs()/outputs() directly using bigraph-schema types.
 """
@@ -44,7 +44,7 @@ def _strict_env() -> bool:
 
 
 class V2Step(Step):
-    """Step base class for v2ecoli.
+    """Step base class for viva_ecoli_core.
 
     Subclasses override inputs()/outputs() with explicit bigraph-schema
     types.  Wraps update() in error handling so missing data doesn't

@@ -61,7 +61,7 @@ _DNAA_BOX_STRUCT = f'unique_array[coordinates:integer|domain_index:integer|DnaA_
 # Biological named types
 # ---------------------------------------------------------------------------
 # The public *_ARRAY constants used by every process's inputs()/outputs() are
-# biological NAMES; each name is registered (v2ecoli/types) to the structural
+# biological NAMES; each name is registered (viva_ecoli_core/types) to the structural
 # expression above, so a port advertises e.g. 'rna' instead of the raw
 # unique_array[17 fields]. Same resolved schema -> behaviour-preserving.
 BIOLOGICAL_UNIQUE_TYPES = {

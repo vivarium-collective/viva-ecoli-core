@@ -1,6 +1,6 @@
 """Resolve, classify, translate, and inject add/swap processes.
 
-Wheel-shipped package resolver. This module lives INSIDE the ``v2ecoli`` package
+Wheel-shipped package resolver. This module lives INSIDE the ``viva_ecoli_core`` package
 (imported absolutely as ``viva_ecoli_core.library.inject``) so ``ecoli_baseline`` no
 longer resolves it via a bare ``from scripts._compare.inject import ...`` after a
 ``sys.path.insert`` — a bare import that picked up whichever repo's ``scripts/``
@@ -14,7 +14,7 @@ populated downstream, e.g. by a downstream workspace). The resolver fails LOUD b
 a declared required key raises — rather than falling back to an empty/default
 config (the root of the one-tick "empty config" collapse this design fixes).
 
-Runs in the v2ecoli sim subprocess (where vivarium-core + any fork repo are
+Runs in the viva_ecoli_core sim subprocess (where vivarium-core + any fork repo are
 importable). The ``__main__`` below obtains the resolved specs as JSON for the
 report + early fail-fast.
 
@@ -116,7 +116,7 @@ def _should_inject_as_step(cls) -> bool:
     An explicit ``_force_step`` attribute always wins. Detection is
     signature-based (``update_condition``) so it does NOT depend on ``vivarium``
     being importable: a deriver is ``update_condition``-gated regardless of its
-    base class, and — critically — a v2ecoli-NATIVE deriver (e.g. the native
+    base class, and — critically — a viva_ecoli_core-NATIVE deriver (e.g. the native
     ``ecoli-metabolism-redux``) is a pbg-native ``EcoliProcess``, NOT a
     ``vivarium.Step`` subclass, so the old ``issubclass(cls, vivarium.Step)``
     test returned False for it and injected it as an interval process. That is
@@ -276,7 +276,7 @@ def build_fork_config(fork_repo: str, sim_data_path: str, name: str) -> dict:
 
     The faithful, complete config source for a converted/swapped vEcoli process:
     vEcoli's ``ecoli.library.sim_data.LoadSimData(sim_data_path).get_config_by_name``
-    supplies every parameter the real process needs (where v2ecoli's reimplemented
+    supplies every parameter the real process needs (where viva_ecoli_core's reimplemented
     getter can drift). Raises if the fork has no config-getter for ``name``.
 
     ⚠ The import MUST happen under :func:`_fork_module_shadow`. Without it the
@@ -316,7 +316,7 @@ def build_fork_config(fork_repo: str, sim_data_path: str, name: str) -> dict:
 
 
 def build_native_redux_config(sim_data_path: str) -> dict:
-    """Build the ``ecoli-metabolism-redux`` config from the v2ecoli-NATIVE bundle,
+    """Build the ``ecoli-metabolism-redux`` config from the viva_ecoli_core-NATIVE bundle,
     with NO dependency on the vEcoli-private fork — the fork-free twin of
     ``build_fork_config(fork_repo, fork_sim_data, "ecoli-metabolism-redux")``.
 
@@ -326,10 +326,10 @@ def build_native_redux_config(sim_data_path: str) -> dict:
     native ``MetabolismReduxClassic`` surface (bare floats + a
     ``homeostatic_concentrations`` dict + an ``initial_exchange_molecules`` list).
     A vEcoli-free config carries no ``fork_sim_data`` and must never touch the
-    fork, so this reads v2ecoli's OWN ``LoadSimData.get_metabolism_redux_config``
+    fork, so this reads viva_ecoli_core's OWN ``LoadSimData.get_metabolism_redux_config``
     from the native bundle instead.
 
-    ⚠ v2ecoli's native getter SERIALISES the three callables the adapter needs
+    ⚠ viva_ecoli_core's native getter SERIALISES the three callables the adapter needs
     (``exchange_data_from_media`` / ``concentration_updates`` /
     ``get_biomass_as_concentrations``) into ``{"_function","_data"}`` dicts, so it
     re-injects the LIVE native objects here — the same objects the fork exposes,
@@ -344,13 +344,13 @@ def build_native_redux_config(sim_data_path: str) -> dict:
     cfg = dict(loader.get_metabolism_redux_config())
     # Replace the serialised (_function/_data) callables with the LIVE native
     # objects adapt_metabolism_redux_config resolves against. These are the same
-    # methods the fork's redux config carries, taken off v2ecoli's own sim_data.
+    # methods the fork's redux config carries, taken off viva_ecoli_core's own sim_data.
     cfg["exchange_data_from_media"] = sd.external_state.exchange_data_from_media
     cfg["concentration_updates"] = sd.process.metabolism.concentration_updates
     cfg["get_biomass_as_concentrations"] = sd.mass.getBiomassAsConcentrations
     # Kinetic constraints (kcat capacity bounds): re-inject the LIVE native
     # get_kinetic_constraints callable + its reaction/enzyme/substrate id lists
-    # off v2ecoli's OWN sim_data (fork-free), so adapt_metabolism_redux_config can
+    # off viva_ecoli_core's OWN sim_data (fork-free), so adapt_metabolism_redux_config can
     # BRIDGE them instead of deferring kinetics off. Without kcat bounds the native
     # LP over-produces general flux, skewing the enzyme/TRP trajectory that feeds
     # the downstream metabolite readout (the KPI ran ~2-3x high on the
@@ -368,7 +368,7 @@ def _asnumber(value, unit=None):
 
     A vEcoli ``Unum`` exposes ``.asNumber([unit])`` (magnitude in its own units
     when called bare, or converted to ``unit``). A ``pint`` Quantity exposes
-    ``.magnitude`` (and ``.to(unit)``). v2ecoli's native ``get_metabolism_redux_config``
+    ``.magnitude`` (and ``.to(unit)``). viva_ecoli_core's native ``get_metabolism_redux_config``
     returns a MIX — most quantities stay Unum (the vendored ``wholecell.utils.units``),
     but a few top-level constants (``avogadro``, ``cell_density``) are pint via
     ``unum_to_pint`` — so the fork-free path must de-unit both. A plain float
@@ -480,7 +480,7 @@ def adapt_metabolism_redux_config(config_dict: dict) -> dict:
     # the native port's bare-float surface (supersedes the former off-switch
     # deferral). The port's kinetics block passes bare concentrations
     # (counts_to_molar * counts, in mmol/L = CONC_UNITS) and forms
-    # (timestep_s * result); v2ecoli's callable expects Unum concentrations and
+    # (timestep_s * result); viva_ecoli_core's callable expects Unum concentrations and
     # returns Unum (KINETIC_CONSTRAINT_CONC_UNITS/s = umol/L/s). So attach mmol/L
     # on input and strip mmol/L/s on output — reproducing the fork's
     # metabolism_redux_classic unit handling exactly (gated by an exact-match test).
@@ -902,7 +902,7 @@ def _deserialize_config_values(obj, fork_repo: str):
 # Native-injection registry (Arm 3 seam).
 #
 # Replaces the former hardcoded native-class map (name -> (module, qualname)).
-# v2ecoli DEFINES the registry and ships it EMPTY: the native process classes
+# viva_ecoli_core DEFINES the registry and ships it EMPTY: the native process classes
 # live DOWNSTREAM (a downstream workspace), which populates this registry at import time via
 # :func:`register_native_injection`. Keeping the classes out of the wheel is the
 # whole point — the wheel-shipped resolver never imports the downstream process
@@ -944,7 +944,7 @@ def register_native_injection(name, module_path, class_name, *, topology=None,
     """Register a native process port for a vEcoli add/swap process ``name``.
 
     Populated DOWNSTREAM (a downstream workspace) so the native process classes stay out of
-    the v2ecoli wheel. ``module_path``/``class_name`` are imported LAZILY (only
+    the viva_ecoli_core wheel. ``module_path``/``class_name`` are imported LAZILY (only
     when a config actually injects ``name``, via absolute import in
     :func:`_import_class`), so registering a process whose module is absent in
     this environment costs nothing until it is used — and then fails loud rather
@@ -1094,7 +1094,7 @@ def resolve_injections(fork_repo: str, config: dict) -> list[dict[str, Any]]:
             raise InjectionError(
                 f"{name!r} is a partitioned process (calculate_request/"
                 "evolve_state); not supported in v1. Extension point: wrap as "
-                "PartitionedProcess (v2ecoli/steps/partition.py).")
+                "PartitionedProcess (viva_ecoli_core/steps/partition.py).")
 
         pcfg = process_configs.get(name, "default")
         if pcfg == "sim_data":
@@ -1126,7 +1126,7 @@ def resolve_injections(fork_repo: str, config: dict) -> list[dict[str, Any]]:
         # via the registry's config_builder (e.g. a composition of
         # build_native_redux_config + adapt_metabolism_redux_config for
         # metabolism-redux), reading config["cache_dir"]/simData.cPickle. The
-        # builder is v2ecoli-clean (imports only v2ecoli/viva_ecoli_core._pbg); it may stash
+        # builder is viva_ecoli_core-clean (imports only viva_ecoli_core._pbg); it may stash
         # a store seed under _exchange_data_seed, which is popped here and carried
         # as a shape_seed so the process constructor never sees a non-schema key.
         if (config_dict is None and native_entry is not None
@@ -1144,7 +1144,7 @@ def resolve_injections(fork_repo: str, config: dict) -> list[dict[str, Any]]:
                     _pending_shape_seeds.update(store_seed)
             config_dict = built
 
-        # FAIL LOUD (#375 §3d, v2ecoli#667): a SWAP TARGET
+        # FAIL LOUD (#375 §3d, source-engine#667): a SWAP TARGET
         # that reaches here with no config on the NATIVE (fork-free) path would run
         # on config_schema defaults. For a swapped metabolism (ecoli-metabolism ->
         # ecoli-metabolism-redux) those defaults are an empty stoichiometry and zero
@@ -1170,7 +1170,7 @@ def resolve_injections(fork_repo: str, config: dict) -> list[dict[str, Any]]:
                 f"one tick and reports success. Fix: provide process_configs[{name!r}] "
                 f"explicitly, or register a native config_builder for {name!r} via "
                 f"register_native_injection and build the config from this run's "
-                f"cache_dir bundle (v2ecoli#667).")
+                f"cache_dir bundle (source-engine#667).")
 
         # NATIVE-FIRST: deserialize vEcoli-serialized process_config values —
         # !ParameterSerializer[path] -> param_store Quantity, !units[...] ->
@@ -1555,7 +1555,7 @@ def _materialize_declared_state(cell_state: dict, cls, config: dict | None,
 def _augment_bulk_species(cell_state: dict, names: list[str]) -> None:
     """Append molecule ``names`` absent from the candidate bulk store, in place.
 
-    v2ecoli's runtime ``bulk`` store is a structured array ``(id, count, *submass)``
+    viva_ecoli_core's runtime ``bulk`` store is a structured array ``(id, count, *submass)``
     that carries mass inline. A fork can add species to its own sim_data at
     runtime (e.g. via a sim_data flag) that the candidate's ParCa cache never
     applies, so those ids are missing and index lookups against ``bulk['id']``
@@ -1585,7 +1585,7 @@ def apply_injected_processes(cell_state: dict, flow_order: list, core,
     from viva_ecoli_core.library.vivarium_bridge import wrap_vivarium_process
     from viva_ecoli_core.composites._helpers import make_edge
 
-    # Append injected-subsystem bulk species absent from v2ecoli's ParCa bulk
+    # Append injected-subsystem bulk species absent from viva_ecoli_core's ParCa bulk
     # store (config-declared via extra_bulk_species) BEFORE materializing
     # processes, so bulk-index lookups resolve at the first update.
     add_species: list[str] = []

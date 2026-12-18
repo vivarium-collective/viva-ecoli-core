@@ -5,7 +5,7 @@ in memory (nothing is pickled and read back in between) and writes the
 simulation-input bundle: initial_state.json, sim_data_cache.dill,
 metadata.json, cache_version.json, and simData.cPickle -- the raw
 SimulationData, for the vEcoli reference composite and for tools that need
-the full sim_data (e.g. the v2ecoli Explorer's builders). No ParCa re-run.
+the full sim_data (e.g. the viva_ecoli_core Explorer's builders). No ParCa re-run.
 
 Use this whenever:
   - You pulled a branch that changed sim_data.py, the pint boundary,
@@ -13,10 +13,10 @@ Use this whenever:
   - Tests or reports abort with StaleCacheError.
   - You removed out/cache/ and want to recreate it.
 
-Usage (the `v2ecoli-cache` command, from an installed package or a checkout):
-    v2ecoli-cache                                 # default: out/cache, under the current directory
-    v2ecoli-cache --cache out/my                  # custom destination
-    v2ecoli-cache --fixture path/to/parca_state.pkl.gz
+Usage (the `viva_ecoli_core-cache` command, from an installed package or a checkout):
+    viva_ecoli_core-cache                                 # default: out/cache, under the current directory
+    viva_ecoli_core-cache --cache out/my                  # custom destination
+    viva_ecoli_core-cache --fixture path/to/parca_state.pkl.gz
 
 `python scripts/build_cache.py` runs the same from a checkout's root, so its relative paths resolve there.
 
@@ -39,7 +39,7 @@ from viva_ecoli_core.processes.parca.data_loader import (
 )
 
 
-# None: the ParCa state v2ecoli ships (models/parca/parca_state.pkl.gz), found from a source checkout or an installed
+# None: the ParCa state viva_ecoli_core ships (models/parca/parca_state.pkl.gz), found from a source checkout or an installed
 # package alike (data_loader, through cache_version.candidate_repo_roots).
 DEFAULT_FIXTURE = None
 DEFAULT_CACHE_DIR = "out/cache"
@@ -48,7 +48,7 @@ DEFAULT_CACHE_DIR = "out/cache"
 def _normalize_strain(value: str | None) -> str | None:
     """Map wild-type sentinels to ``None`` for build_params consistency.
 
-    ``v2ecoli-parca --new-genes off`` means "no heterologous insertion", i.e.
+    ``viva-ecoli-core-parca --new-genes off`` means "no heterologous insertion", i.e.
     the wild-type build, which :data:`cache_version.DEFAULT_BUILD_PARAMS`
     represents as ``None`` (and which the in-process ``core.save_sim_input``
     path records as ``None`` when no strain is passed). Stamping the literal
@@ -192,7 +192,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fixture", default=DEFAULT_FIXTURE,
-                        help="ParCa fixture pickle (default: the state v2ecoli ships, "
+                        help="ParCa fixture pickle (default: the state viva_ecoli_core ships, "
                              "models/parca/parca_state.pkl.gz)")
     parser.add_argument("--cache", default=DEFAULT_CACHE_DIR, dest="cache_dir",
                         help=f"output bundle dir (default: {DEFAULT_CACHE_DIR})")
@@ -206,11 +206,11 @@ def main() -> None:
                              "for (e.g. a new-gene strain name). Recorded into the bundle's "
                              "cache_version.json build_params so verify_cache_version "
                              "can reject a wrong-strain cache (P1-6). 'off'/empty = "
-                             "wild-type. MUST match the value passed to v2ecoli-parca.")
+                             "wild-type. MUST match the value passed to viva-ecoli-core-parca.")
     parser.add_argument("--bundle-overrides", default=None,
                         help="bundle-overrides manifest path this cache was built for. "
                              "Recorded into build_params alongside --new-genes; same "
-                             "wrong-strain-guard purpose. MUST match v2ecoli-parca.")
+                             "wrong-strain-guard purpose. MUST match viva-ecoli-core-parca.")
     parser.add_argument("--if-stale", action="store_true",
                         help="skip the rebuild when this process already sees a "
                              "valid cache at --cache (verify_cache_version passes). "

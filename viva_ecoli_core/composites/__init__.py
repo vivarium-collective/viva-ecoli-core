@@ -1,4 +1,4 @@
-"""Composite generators for v2ecoli architectures.
+"""Composite generators for viva_ecoli_core architectures.
 
 Importing this package forces the per-architecture modules to load, which
 fires their ``@composite_generator`` decorators and registers the generators

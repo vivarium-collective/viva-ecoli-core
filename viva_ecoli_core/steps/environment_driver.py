@@ -91,7 +91,7 @@ class EnvironmentDriver(Step):
         },
         "assumptions": [
             "In reactor_bird_coupled the mode is 'external_store', so this step writes nothing — the coupler is the environment source of truth.",
-            "Synthetic-mode values are stored in mM (v2ecoli convention); a local tick counter stands in for a global_time port.",
+            "Synthetic-mode values are stored in mM (viva_ecoli_core convention); a local tick counter stands in for a global_time port.",
         ],
     }
 
@@ -155,7 +155,7 @@ class EnvironmentDriver(Step):
             for mol_id, spec in self.synthetic_spec.items():
                 val = self._evaluate_trajectory(spec, t_min)
                 if val is not None:
-                    # Stored in mM (v2ecoli convention); spec values supplied in g/L
+                    # Stored in mM (viva_ecoli_core convention); spec values supplied in g/L
                     # are converted via molar-mass — TODO once metabolism's external
                     # exchange path is wired in.
                     updates[mol_id] = val * units.mM

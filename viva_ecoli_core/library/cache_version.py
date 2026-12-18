@@ -78,7 +78,7 @@ DEFAULT_BUILD_PARAMS: dict = {
     # the raw_data was built from; ``perturbations`` fingerprints an in-memory
     # sim_data perturbation baked into the cache before it was written (e.g. a
     # new-gene expression / translation-efficiency override — see
-    # v2ecoli/perturbations/new_gene_cache.py). Two strains that differed only
+    # viva_ecoli_core/perturbations/new_gene_cache.py). Two strains that differed only
     # in these previously produced byte-identical ``cache_version.json`` and a
     # wrong-strain cache verified clean, so they are folded into ``inputs_hash``
     # here and compared requested-vs-stored in ``verify_cache_version``. ``None``
@@ -92,7 +92,7 @@ DEFAULT_BUILD_PARAMS: dict = {
 #: Config names whose absence from a built bundle is fatal (PARCA_REVIEW A6).
 #: The online sim divides by zero on ``listeners.mass.cell_mass`` /
 #: crashes in Equilibrium when either is missing (see the comment at
-#: ``v2ecoli/core.py``'s ``_write_sim_input_bundle``), so a bundle missing
+#: ``viva_ecoli_core/core.py``'s ``_write_sim_input_bundle``), so a bundle missing
 #: them must never be stamped valid by ``verify_cache_version``. This is a
 #: deliberately small subset of ``viva_ecoli_core.core._CACHE_CONFIG_NAMES`` — the
 #: other config-getters can legitimately fail against legacy vEcoli sim_data
@@ -121,7 +121,7 @@ def _module_version(name: str) -> str:
 def probe_context() -> dict:
     """Snapshot the runtime-environment versions that can silently change a fit.
 
-    Mirrors the pattern in ``v2ecoli/comparison/vecoli_parca.py``'s
+    Mirrors the pattern in ``viva_ecoli_core/comparison/vecoli_parca.py``'s
     ``VEcoliParcaBuild._ref`` (see its module docstring at ``:12-19`` for the
     failure this guards against — a cache built under one scipy silently
     mis-unpickling under another). Called fresh on every
@@ -180,7 +180,7 @@ INPUT_FILES: tuple[str, ...] = (
     # new one, which is the failure this module exists to prevent.
     # Only the three files this change touches are added; the wider gap
     # (the remaining unlisted composites, and the fact that
-    # ``v2ecoli/steps/`` is not represented here at all) is tracked in
+    # ``viva_ecoli_core/steps/`` is not represented here at all) is tracked in
     # #650 and is deliberately NOT closed piecemeal from here.
     # The two steps THIS CHANGE EDITS. They are here because this diff
     # touches them, not because a structural rule now covers steps --
@@ -196,7 +196,7 @@ INPUT_FILES: tuple[str, ...] = (
     # shift busted no cache — a cache built against the old architecture
     # verified clean against the new one, the silent failure this module
     # exists to prevent. With these, every @composite_generator module under
-    # v2ecoli/composites/ is fingerprinted (enforced by
+    # viva_ecoli_core/composites/ is fingerprinted (enforced by
     # tests/test_cache_version_inputs.py::
     # test_every_composite_generator_module_is_an_input_file). Keep this in
     # sync per AGENTS.md's "Adding a new composite architecture" step 3.
@@ -410,7 +410,7 @@ def _resolve_derived_from(sources: Iterable[dict] | None,
 
 def _chain_entry_identity(entry: dict) -> tuple[str | None, object]:
     """``(commit, dirty)`` for one chain entry, read from its embedded
-    ``chassis-provenance`` sidecar (``code.v2ecoli``). Defensive: any shape
+    ``chassis-provenance`` sidecar (``code.viva_ecoli_core``). Defensive: any shape
     that doesn't carry the block yields ``(None, None)``."""
     prov = entry.get("provenance") or {}
     code = prov.get("code") or {}
@@ -591,19 +591,19 @@ def _default_repo_root() -> str:
     then resolves under that throwaway dir, hashes as MISSING, and the fingerprint
     collapses to a constant that never changes when the source changes — so the
     whole staleness check silently no-ops. Anchor to the package instead:
-    this file is ``<repo>/v2ecoli/library/cache_version.py``.
+    this file is ``<repo>/viva_ecoli_core/library/cache_version.py``.
 
     Still used as the second/fallback candidate in :func:`candidate_repo_roots`,
-    and directly by any external caller that just wants "the v2ecoli source
+    and directly by any external caller that just wants "the viva_ecoli_core source
     root" without the installed-dependency two-root split.
     """
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def _package_root() -> str:
-    """The v2ecoli package directory (``<repo>/v2ecoli``, or ``site-packages/v2ecoli``
+    """The viva_ecoli_core package directory (``<repo>/viva_ecoli_core``, or ``site-packages/viva_ecoli_core``
     once installed), where the package carries its data: the ParCa state at
-    ``models/parca/parca_state.pkl.gz``, so an installed v2ecoli needs no checkout
+    ``models/parca/parca_state.pkl.gz``, so an installed viva_ecoli_core needs no checkout
     or workspace beside it. In a checkout that path is a symlink to the repo's own
     ``models/parca/`` file, which the repo root already resolves."""
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -619,9 +619,9 @@ _root_lookup_error: "str | None" = None
 def candidate_repo_roots() -> list[str]:
     """Ordered, de-duplicated roots to search for an INPUT_FILES-style entry.
 
-    When v2ecoli is consumed as an INSTALLED dependency (e.g. a downstream
+    When viva_ecoli_core is consumed as an INSTALLED dependency (e.g. a downstream
     workspace depending on it via git), its SOURCE files live under the package
-    (``site-packages/v2ecoli/...``, anchored by :func:`_default_repo_root`)
+    (``site-packages/viva_ecoli_core/...``, anchored by :func:`_default_repo_root`)
     but its DATA files (``models/parca/parca_state.pkl.gz``) live in the
     consuming WORKSPACE — so no single root resolves both.
 
@@ -632,10 +632,10 @@ def candidate_repo_roots() -> list[str]:
     guarantee :func:`_default_repo_root`'s docstring describes), then the
     package/source root. Import is guarded: an environment with no
     ``viva_workspace`` installed, or no ``workspace.yaml`` in any ancestor
-    (e.g. a bare `pip install v2ecoli` with no workspace at all), simply
+    (e.g. a bare `pip install viva-ecoli-core` with no workspace at all), simply
     falls back to the package root alone.
 
-    For a standalone v2ecoli checkout (this repo) both roots resolve to the
+    For a standalone viva_ecoli_core checkout (this repo) both roots resolve to the
     same directory, so this collapses to a single-entry list — identical to
     the old single-root behavior.
     """
@@ -657,13 +657,13 @@ def candidate_repo_roots() -> list[str]:
         from viva_workspace import find_workspace_root
         roots.append(str(find_workspace_root()))
     except Exception as e:  # noqa: BLE001 — the fallback is legitimate
-        # Keep falling back to the package root (a bare `pip install v2ecoli`
+        # Keep falling back to the package root (a bare `pip install viva-ecoli-core`
         # with no workspace is valid), but RETAIN the reason so an INPUT_FILES
         # miss can quote it (#686 A2) rather than blaming a renamed file.
         _root_lookup_error = f"{type(e).__name__}: {e}"
     roots.append(_default_repo_root())
-    # Last, the package itself: an installed v2ecoli carries the ParCa state at
-    # v2ecoli/models/parca/ (package data), where no repo root above it has one.
+    # Last, the package itself: an installed viva_ecoli_core carries the ParCa state at
+    # viva_ecoli_core/models/parca/ (package data), where no repo root above it has one.
     roots.append(_package_root())
     seen: set[str] = set()
     ordered: list[str] = []

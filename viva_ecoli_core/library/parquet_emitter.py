@@ -3,11 +3,11 @@
 The emitter implementation was extracted to a focused library
 (https://github.com/vivarium-collective/pbg-emitters) so it can ship
 heavy optional deps (duckdb / polars / pyarrow / fsspec) per-emitter
-and iterate independently. v2ecoli imports from here go through this
+and iterate independently. viva_ecoli_core imports from here go through this
 shim so existing call sites (and external users of
 ``viva_ecoli_core.library.parquet_emitter``) keep working.
 
-v2ecoli-specific layers stay in this package:
+viva_ecoli_core-specific layers stay in this package:
   * ``viva_ecoli_core.library.emitter_presets.parquet_vecoli`` — preset config
     with vEcoli's USE_UINT16 / USE_UINT32 dtype overrides.
   * ``viva_ecoli_core.library.parquet_run.run_multigen_parquet`` — lineage walk.
@@ -25,7 +25,7 @@ Notes on the shim surface:
 # Re-export the public API from pbg-emitters. If the [parquet] extra
 # (and therefore duckdb / polars / fsspec / ...) isn't installed,
 # ``from viva_emitters import ParquetEmitter`` raises ImportError; we
-# wrap that in a friendlier message that points at the v2ecoli extra.
+# wrap that in a friendlier message that points at the viva_ecoli_core extra.
 try:
     from viva_emitters import (  # noqa: F401
         ParquetEmitter,
@@ -56,7 +56,7 @@ try:
 except ImportError as e:
     raise ImportError(
         f"viva_ecoli_core.library.parquet_emitter requires the [parquet] extra. "
-        f"Install with: pip install 'v2ecoli[parquet]'. (missing: {e.name})"
+        f"Install with: pip install 'viva-ecoli-core[parquet]'. (missing: {e.name})"
     ) from e
 
 # Re-export ThreadPoolExecutor at module scope so existing tests that

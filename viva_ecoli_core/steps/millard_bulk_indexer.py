@@ -9,7 +9,7 @@ pools and the run crashes at t~130s.
 Implementation note: an earlier design routed Millard → FBABridge →
 `central_metabolite_counts` (dict store) → this step. FBABridge fired
 correctly and the dict came back to it on direct-invoke, but the
-composite scheduler silently dropped its `v2ecoli_bulk` updates
+composite scheduler silently dropped its `viva_ecoli_core_bulk` updates
 (InPlaceDict-as-output + plain-dict-store-target seems to mismatch
 somewhere in process-bigraph apply dispatch). To avoid that path
 entirely, this Step now reads `central_metabolites` (mM, populated
@@ -28,12 +28,12 @@ from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 from viva_ecoli_core.library.schema import bulk_name_to_idx, counts
 
 
-DEFAULT_MAPPING = "viva_ecoli_core/data/millard_v2ecoli_species_map.yaml"
+DEFAULT_MAPPING = "viva_ecoli_core/data/millard_viva_ecoli_core_species_map.yaml"
 DEFAULT_CELL_VOLUME_L = 1.0e-15
 AVOGADRO = 6.02214076e23
 
 
-def _load_millard_to_v2ecoli(mapping_file: str) -> dict[str, str]:
+def _load_millard_to_viva_ecoli_core(mapping_file: str) -> dict[str, str]:
     path = Path(mapping_file)
     if not path.is_absolute():
         path = Path.cwd() / path
@@ -44,7 +44,7 @@ def _load_millard_to_v2ecoli(mapping_file: str) -> dict[str, str]:
             if entry.get("role") != "shared":
                 continue
             mid = entry.get("millard_id") or entry.get("millard")
-            vid = entry.get("v2ecoli_id") or entry.get("viva_ecoli_core")
+            vid = entry.get("viva_ecoli_core_id") or entry.get("viva_ecoli_core")
             if mid and vid:
                 m2v[mid] = vid
     return m2v
@@ -80,7 +80,7 @@ class MillardBulkIndexer(Step):
         self.min_count = float(self.parameters.get("min_count", 0.0))
         self.stochastic_round = bool(self.parameters.get("stochastic_round", False))
         self._rng = np.random.RandomState(self.parameters.get("seed", 0))
-        self._m2v = _load_millard_to_v2ecoli(self.mapping_file)
+        self._m2v = _load_millard_to_viva_ecoli_core(self.mapping_file)
         # Lazy index-resolution: bulk IDs available on first update.
         self._mids: list[str] | None = None
         self._bulk_idx: np.ndarray | None = None
@@ -104,9 +104,9 @@ class MillardBulkIndexer(Step):
         if not cm:
             return {}
 
-        # Lazy resolution: filter to (millard_id → v2ecoli_id) pairs that
+        # Lazy resolution: filter to (millard_id → viva_ecoli_core_id) pairs that
         # actually exist in this run's bulk store. Skip pairs whose
-        # v2ecoli_id is unknown (different ParCa fixtures expose different
+        # viva_ecoli_core_id is unknown (different ParCa fixtures expose different
         # bulk IDs).
         if self._mids is None:
             bulk_ids = states["bulk"]["id"]

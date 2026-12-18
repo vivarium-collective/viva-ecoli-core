@@ -13,7 +13,7 @@ Performance — Phase 4 standalone benchmark (5000 s of Millard):
 This Process uses the LOOSE tolerance setting by default to actually beat
 basico. L_inf vs basico at loose tol stays ~1e-7 across all 64 state
 species (the slack is well below the count-rounding step in the bulk
-indexer, so it does not propagate to v2ecoli's discrete-count world).
+indexer, so it does not propagate to viva_ecoli_core's discrete-count world).
 
 LQR control: omitted for now. The JAX rhs source bakes parameter values at
 build time; modulating PTS_4.kF / PFK.Vmax / PYK.Vmax would require
@@ -37,12 +37,12 @@ from viva_ecoli_core.library.schema import bulk_name_to_idx, counts
 from viva_ecoli_core.types.stores import InPlaceDict
 
 
-DEFAULT_MAPPING = "viva_ecoli_core/data/millard_v2ecoli_species_map.yaml"
+DEFAULT_MAPPING = "viva_ecoli_core/data/millard_viva_ecoli_core_species_map.yaml"
 DEFAULT_CELL_VOLUME_L = 1.0e-15
 AVOGADRO = 6.02214076e23
 
 
-def _load_millard_to_v2ecoli(mapping_file: str) -> dict[str, str]:
+def _load_millard_to_viva_ecoli_core(mapping_file: str) -> dict[str, str]:
     path = Path(mapping_file)
     if not path.is_absolute():
         path = Path.cwd() / path
@@ -53,7 +53,7 @@ def _load_millard_to_v2ecoli(mapping_file: str) -> dict[str, str]:
             if entry.get("role") != "shared":
                 continue
             mid = entry.get("millard_id") or entry.get("millard")
-            vid = entry.get("v2ecoli_id") or entry.get("viva_ecoli_core")
+            vid = entry.get("viva_ecoli_core_id") or entry.get("viva_ecoli_core")
             if mid and vid:
                 m2v[mid] = vid
     return m2v
@@ -146,7 +146,7 @@ class MillardPDMPMetabolismJAX(Process):
 
         # Bulk-indexing setup
         self.mapping_file = self.parameters.get("mapping_file", DEFAULT_MAPPING)
-        self._m2v = _load_millard_to_v2ecoli(self.mapping_file)
+        self._m2v = _load_millard_to_viva_ecoli_core(self.mapping_file)
         self._conc_to_count = 1e-3 * self.cell_volume_L * AVOGADRO
         self._mids: list[str] | None = None
         self._bulk_idx: np.ndarray | None = None

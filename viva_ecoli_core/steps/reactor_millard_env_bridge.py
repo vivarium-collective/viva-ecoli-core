@@ -4,7 +4,7 @@ Closes the reactor->Millard dissolved-O2 feedback loop (#225 item #4).
 
 The bioreactor coupler (:class:`ReactorCellCoupler`) writes the reactor's
 dissolved O2/CO2 into the TOP-LEVEL ``environment.external_concentrations`` store
-(mM, keyed by v2ecoli molecule names like ``OXYGEN-MOLECULE[p]``). The WCM arm
+(mM, keyed by viva_ecoli_core molecule names like ``OXYGEN-MOLECULE[p]``). The WCM arm
 consumes that via :class:`EnvironmentMirror` -> each agent's
 ``boundary.external``. But the Millard kinetic cell's metabolism Process
 (:class:`MillardPDMPMetabolism`) reads its own per-agent
@@ -19,7 +19,7 @@ species listed in ``_NOT_REACTOR_DRIVEN_SPECIES`` below, which are deliberately
 withheld. Today that is glucose: the coupler publishes the reactor's medium
 glucose for the WCM arm, and letting it through here would overwrite this
 model's own calibrated ``GLCx``. See the block comment on that constant. The Millard step then
-aliases those v2ecoli names to its SBML ids (see
+aliases those viva_ecoli_core names to its SBML ids (see
 ``millard_pdmp_metabolism.EXTERNAL_NAME_TO_SBML``) and overwrites the matching
 boundary species' value before integrating, so the CYTBO rate law (linear in
 [O2]) throttles as the reactor's dissolved O2 falls.
@@ -59,7 +59,7 @@ from viva_ecoli_core.types.stores import InPlaceDict
 # deliberate decision to make on its own, not a side effect of wiring the WCM
 # arm's glucose path.
 # Keyed on the RESOLVED SBML species, not on the spelling. `EXTERNAL_NAME_TO_SBML`
-# maps `GLC`, `GLC[p]` AND `GLC[c]` all onto `GLCx`, so a set of v2ecoli names
+# maps `GLC`, `GLC[p]` AND `GLC[c]` all onto `GLCx`, so a set of viva_ecoli_core names
 # would go silently inert the moment a producer spelled it differently --
 # including the plausible next step of the coupler emitting bare ids to match
 # the boundary convention. Resolving first makes the guard independent of that.
@@ -96,7 +96,7 @@ class ReactorMillardEnvBridge(Step):
 
         # Keep only boundaries the Millard model recognises (so the per-agent
         # external_concentrations store stays small and SBML-resolvable), keyed
-        # by the v2ecoli name the Millard step already aliases. Values are
+        # by the viva_ecoli_core name the Millard step already aliases. Values are
         # absolute mM (overwrite); the Millard reader clamps negatives.
         passthrough: dict[str, float] = {}
         for name, conc in external.items():

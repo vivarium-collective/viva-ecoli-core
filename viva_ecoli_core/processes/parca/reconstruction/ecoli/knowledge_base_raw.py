@@ -295,7 +295,7 @@ class KnowledgeBaseEcoli(object):
     # COORDINATE CONVENTION: left_end_pos / right_end_pos are 1-based and
     # INCLUSIVE, matching the EcoCyc-derived flat files. A feature spanning
     # [L, R] occupies genome_sequence[L - 1 : R] (see
-    # v2ecoli/processes/parca/reconstruction/ecoli/dataclasses/
+    # viva_ecoli_core/processes/parca/reconstruction/ecoli/dataclasses/
     # getter_functions.py:194, which slices exactly that way) and has length
     # R - L + 1. Every slice and comparison throughout this class assumes
     # this; getting it wrong is silent, because feature LENGTHS stay correct
@@ -689,7 +689,7 @@ class KnowledgeBaseEcoli(object):
 
         The KB loads these; it does not GATE on them. Which tier a build
         actually fits against is decided once, on ``sim_data``
-        (``sim_data.rnaseq_source``), so both entry points — the ``v2ecoli-parca``
+        (``sim_data.rnaseq_source``), so both entry points — the ``viva-ecoli-core-parca``
         CLI, which injects a KB, and the composite path, which builds one — reach
         the same decision through the same field. Loading here unconditionally is
         what makes that possible: nothing downstream has to ask the KB to have

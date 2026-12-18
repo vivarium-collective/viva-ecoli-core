@@ -127,7 +127,7 @@ def literature_strip(sim_values, sim_mean, measured, *, measured_unc=None,
     if sim_mean is not None:
         ax.scatter([0], [sim_mean * scale], s=95, marker="D", color=GREEN,
                    edgecolor="white", linewidth=0.8, zorder=5,
-                   label="sim (v2ecoli) — cell-to-cell")
+                   label="sim (viva_ecoli_core) — cell-to-cell")
 
     # measured (black): ONE strip at x=1, a dot per study (jittered so equal values
     # separate), ± uncertainty; a faint bar marks the graded min–max band. NOT a
@@ -530,7 +530,7 @@ def overflow_curve(model_x, model_y, *, ref_x=None, ref_y=None, ref_err=None,
     # model curve (blue)
     if model_x:
         ax.plot(model_x, model_y, "-o", color="#1f6feb", ms=4.5, lw=1.4,
-                label="v2ecoli (model)", zorder=6)
+                label="viva_ecoli_core (model)", zorder=6)
     ax.axhline(0, color="#d0d4d9", lw=0.6, zorder=0)
     ax.set_xlabel(xlabel, fontsize=9)
     ax.set_ylabel(ylabel, fontsize=9)

@@ -1,6 +1,6 @@
 """Turn the comparison investigation into a composite the engine can trigger.
 
-`workspace/investigations/v2ecoli-vecoli-fidelity/` already declares the
+`workspace/investigations/viva-ecoli-core-vecoli-fidelity/` already declares the
 right data model — members, per-condition configs, and the ParCa dependency
 edge each study carries. This is a re-expression of that into a
 process-bigraph document whose member regions carry the ``_study`` metadata
@@ -12,7 +12,7 @@ records:
 
 - **Two ParCa roots, not one.** The investigation declares a single ``parca``
   member, but its context names two caches — ``v2_cache`` and ``ve_cache`` —
-  because v2ecoli and vEcoli need separate fits and v2 cannot load the
+  because viva_ecoli_core and vEcoli need separate fits and v2 cannot load the
   upstream one. Each declared ``from: parca`` edge is therefore expanded onto
   *both* roots.
 - **The vEcoli pin.** The context's ``commit`` is empty and the checkout is
@@ -30,7 +30,7 @@ from typing import Any
 
 import yaml
 
-INVESTIGATION = 'v2ecoli-vecoli-fidelity'
+INVESTIGATION = 'viva-ecoli-core-vecoli-fidelity'
 
 #: The declared ParCa member each condition depends on.
 PARCA_MEMBER = 'parca'
@@ -240,9 +240,9 @@ def parca_fit_inputs() -> dict:
 
 #: The entrypoint the vEcoli address resolves to. It is a **top-level**
 #: module name, not ``viva_ecoli_core.comparison.vecoli_adapter``: the git: worker
-#: imports it inside vEcoli's own venv, where the ``v2ecoli`` package (and
+#: imports it inside vEcoli's own venv, where the ``viva_ecoli_core`` package (and
 #: everything its ``__init__`` pulls in) does not exist. Put
-#: ``v2ecoli/comparison/`` on PYTHONPATH, not the repo root.
+#: ``viva_ecoli_core/comparison/`` on PYTHONPATH, not the repo root.
 VECOLI_ENTRY = 'vecoli_adapter:make_process'
 
 #: The *compute* entrypoint for vEcoli's ParCa root. It runs the fit inside
@@ -317,7 +317,7 @@ def investigation_document(
     # -- the two ParCa roots, each pull-OR-compute --------------------
     # A root is not merely "pulled if present": it carries a *compute recipe*
     # too, so a miss recomputes rather than failing. The two recipes differ in
-    # kind, which is the point — v2ecoli fits in this workspace, vEcoli fits
+    # kind, which is the point — viva_ecoli_core fits in this workspace, vEcoli fits
     # inside its own fetched venv.
     for root, cache_key in PARCA_ROOTS.items():
         cache = context.get(cache_key) or ''

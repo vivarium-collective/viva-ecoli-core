@@ -2,20 +2,20 @@
 ParCa Pipeline as Process-Bigraph Steps
 ========================================
 
-Runs the full v2ecoli ParCa pipeline — 9 Steps wired to a nested bigraph store
+Runs the full viva_ecoli_core ParCa pipeline — 9 Steps wired to a nested bigraph store
 mirroring ``SimulationDataEcoli``'s structure — and pickles the final
 store state.
 
 Usage::
 
     # Fast run (reduced TF conditions via debug=True, ~30 min)
-    v2ecoli-parca --mode fast
+    viva-ecoli-core-parca --mode fast
 
     # Full production run (several hours)
-    v2ecoli-parca --mode full
+    viva-ecoli-core-parca --mode full
 
     # Custom output directory and Km-fitting cache
-    v2ecoli-parca --mode fast -o out/sim_data --cache-dir out/cache
+    viva-ecoli-core-parca --mode fast -o out/sim_data --cache-dir out/cache
 """
 
 import argparse
@@ -44,7 +44,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     flag is parsed and then dropped on the floor.
     """
     parser = argparse.ArgumentParser(
-        prog="v2ecoli-parca",
+        prog="viva-ecoli-core-parca",
         description="ParCa Pipeline as Process-Bigraph Steps",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
@@ -69,13 +69,13 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--bundle-manifest-path", type=str, default=None,
         help="Path to an ecoli-sources bundle manifest (default: the installed "
-             "ecoli-sources reference bundle + v2ecoli overrides).")
+             "ecoli-sources reference bundle + viva_ecoli_core overrides).")
     parser.add_argument(
         "--bundle-overrides", type=str, action="append", default=None,
         metavar="MANIFEST",
         help="Additional overrides manifest layered on the bundle; repeatable, "
-             "applied in the order given. Always applied AFTER v2ecoli's own "
-             "overrides, so naming one cannot revert v2ecoli's diverged flat "
+             "applied in the order given. Always applied AFTER viva_ecoli_core's own "
+             "overrides, so naming one cannot revert viva_ecoli_core's diverged flat "
              "files. This is how a private payload contributes extra canonical "
              "keys (e.g. a strain's new-gene inputs).")
     parser.add_argument(
@@ -129,7 +129,7 @@ def main():
     cache_dir = args.cache_dir or os.path.join(outdir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
 
-    print(f"\n{'=' * 60}\n  v2ecoli ParCa — {args.mode} mode (cpus={args.cpus})\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  viva_ecoli_core ParCa — {args.mode} mode (cpus={args.cpus})\n{'=' * 60}")
 
     resume_state = None
     if args.resume_from_step > 1:

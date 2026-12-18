@@ -66,7 +66,7 @@ def _independent_founder_state(sim_data_path: str, seed: int,
     Opt-in alternative to loading the SHARED cached initial_state: draws a new
     founder from ``sim_data_path`` seeded by ``seed`` via the SAME generator the
     cache build uses (``LoadSimData(sim_data_path, seed).generate_initial_state()``
-    — see ``v2ecoli/core.py``'s ``_write_sim_input_bundle``), then round-trips
+    — see ``viva_ecoli_core/core.py``'s ``_write_sim_input_bundle``), then round-trips
     through ``save_initial_state``/``load_initial_state`` so the result is
     byte-format-identical to a cached founder. Gives each seed of a multiseed
     ensemble an INDEPENDENT founder, so the spread reflects real cell-to-cell
@@ -96,7 +96,7 @@ def _derive_process_seed(master_seed: int, process_name: str) -> int:
     master_seed as the initial state, keyed by process name, gives each process
     its own 32-bit positive seed that varies across master_seeds (ensemble
     diversity) but is stable per (master_seed, process_name) pair (reproducibility).
-    Mirrors the pattern already used in v2ecoli/steps/division.py.
+    Mirrors the pattern already used in viva_ecoli_core/steps/division.py.
     """
     return binascii.crc32(process_name.encode("utf-8"), master_seed) & 0x7FFFFFFF
 
@@ -117,7 +117,7 @@ def _is_plain_numeric_leaf(v: Any) -> bool:
     gotcha #5b): a leaf with no declared output_metadata coord starts with
     ``spec.coord is None`` and goes through the *dynamic* promote-or-drop
     write path on its first ``update()``. If that first write is itself a
-    length-0/1 array (common in v2ecoli — many listener leaves start
+    length-0/1 array (common in viva_ecoli_core — many listener leaves start
     empty/singleton until a biological event first populates them),
     ``_promote_port`` allocates a tiny slot AND mutates ``spec.coord`` to a
     real (non-``None``) array; every SUBSEQUENT write then takes the
@@ -348,7 +348,7 @@ class SingleCellXArrayEmitter(Emitter):
         emitter's view machinery).
 
     The trailing partial buffer is flushed by ``close_emitter()`` (called by
-    ``v2ecoli.build_composite``'s run-wrap): the emitter only auto-flushes a FULL
+    ``viva_ecoli_core.build_composite``'s run-wrap): the emitter only auto-flushes a FULL
     buffer mid-run, and ``flush(final=False)`` asserts a full buffer, so a partial
     tail can only be written via ``close()``/``flush(final=True)``.
     """
@@ -1238,9 +1238,9 @@ def validate_seed_exchange_species(injected_processes: dict | None) -> list:
 
 
 def assert_injection_sourcing(injected_processes: dict | None) -> None:
-    """Enforce v2ecoli's native-only injection policy.
+    """Enforce viva_ecoli_core's native-only injection policy.
 
-    v2ecoli builds injected processes fork-free off its OWN bundle simData.
+    viva_ecoli_core builds injected processes fork-free off its OWN bundle simData.
     Fork-sourcing has been removed, so a non-empty ``injected_processes.fork_repo``
     is now a hard error — inject native pbg processes (with ``fork_repo`` empty)
     instead.
@@ -1251,7 +1251,7 @@ def assert_injection_sourcing(injected_processes: dict | None) -> None:
     if fork_repo:
         raise ValueError(
             f"injected_processes.fork_repo={fork_repo!r} is set, but fork-sourcing "
-            f"has been removed — v2ecoli is native-only. Use native pbg processes "
+            f"has been removed — viva_ecoli_core is native-only. Use native pbg processes "
             f"(fork_repo empty) for injected add/swap.")
 
 
@@ -1271,7 +1271,7 @@ WCM_PARAMETERS = {
             "default": {},
             "description": "A strain as numbers: {transcription unit id: synthesis probability in [0, 1]}, "
                            "such as {'TU00259[c]': 1.1e-3}. Batch runs only (n_seeds>1, n_generations>1 or stop_at_division): the "
-                           "batch builds its simulation input from the ParCa state v2ecoli ships with these "
+                           "batch builds its simulation input from the ParCa state viva_ecoli_core ships with these "
                            "fixed, so cache_dir must be 'packaged' (a process running documents it did not write "
                            "also takes the default, which it reads as 'packaged'). A cache directory built "
                            "beforehand already holds its strain.",
@@ -1467,7 +1467,7 @@ WCM_PARAMETERS = {
             "description": "Native process-injection spec "
                            "{add_processes, swap_processes, process_configs, "
                            "topology, time_step}; empty = none. fork_repo must be "
-                           "empty — fork-sourcing is removed, v2ecoli is native-only. "
+                           "empty — fork-sourcing is removed, viva_ecoli_core is native-only. "
                            "Also honoured: seed_bulk_species (a list of "
                            "{id, molar_mass_g_per_mol} SPEC DICTS, ids "
                            "compartment-TAGGED) and seed_exchange_species (a LIST "
@@ -1773,8 +1773,8 @@ def baseline(
 ) -> dict:
     """Build the process-bigraph state document for the baseline architecture.
 
-    Migrated from ``v2ecoli/generate.py:build_document`` +
-    ``v2ecoli/composite.py:_build_from_cache``.  Returns a plain dict
+    Migrated from ``viva_ecoli_core/generate.py:build_document`` +
+    ``viva_ecoli_core/composite.py:_build_from_cache``.  Returns a plain dict
     suitable for ``Composite(doc, core=core)``; does NOT wrap in Composite.
 
     The biological feature set is assembled from the boolean toggles
@@ -1986,7 +1986,7 @@ def baseline(
 
     # Deep-copy initial_state: a reused bundle (e.g. one load_cache_bundle()
     # shared across many baseline() calls, as in parameter sweeps / UQ ensembles)
-    # otherwise hands every composite the SAME initial_state arrays. v2ecoli's
+    # otherwise hands every composite the SAME initial_state arrays. viva_ecoli_core's
     # in-place bulk arrays then mutate that shared state during run(), so each
     # subsequent build resumes from the previous run's advanced state (mass
     # accumulates across samples, eventually triggering a spurious mid-run
@@ -2434,7 +2434,7 @@ def baseline(
         # (Gate 0). A caller-supplied cache_dir on the spec wins
         # (deliberate override, e.g. a per-seed cache); else seed baseline's.
         # Copy, don't mutate — the same spec is reused across per-seed builds.
-        # (v2ecoli#667: right for the deployment; that PR closed for the wrong
+        # (source-engine#667: right for the deployment; that PR closed for the wrong
         # reason — its no-op was only against the in-repo resolver, while the
         # image's resolver consumes this key.)
         injected_processes = {

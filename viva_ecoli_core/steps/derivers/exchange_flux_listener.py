@@ -11,7 +11,7 @@ WHY. The compact comparison view (and the XArray emitter view generally) only
 carries ``listeners.*`` leaves, so a metabolic exchange flux — which lives in
 ``environment.exchange`` — never reaches the emitted store otherwise. This
 listener bridges that gap by re-homing named fluxes onto listener leaves. It
-also sidesteps v2ecoli#547 (dict-valued listener leaves drop on the injection
+also sidesteps source-engine#547 (dict-valued listener leaves drop on the injection
 path): it READS the exchange dict (which populates) and WRITES plain scalars.
 
 DELIBERATELY GENERIC. It knows nothing about any particular pathway: the caller
@@ -83,7 +83,7 @@ def _strip_compartment(mid: str) -> str:
 def resolve_exchange_key(exchange: dict, key: str):
     """Compartment-tolerant lookup: exchange stores may key by full metabolite id
     (``AC[p]``, the fork convention) or compartment-stripped (``AC``,
-    v2ecoli's convention), and a genuine-vEcoli store can carry BOTH forms for the
+    viva_ecoli_core's convention), and a genuine-vEcoli store can carry BOTH forms for the
     same molecule — a zero-valued compartment-tagged placeholder alongside the
     real flux on the stripped key (e.g. ``{"GLC[p]": 0, "GLC": -1.28e7}``). So an
     exact-first match would return the 0 placeholder and miss the real value.

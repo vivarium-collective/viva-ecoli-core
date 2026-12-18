@@ -33,7 +33,7 @@ def fast_nnls(A, b, cost=None):
                     returns an arbitrary vertex that drifts between fitted
                     conditions, between the free / ppGpp-bound solves, and across
                     numpy/scipy/BLAS builds, which can leave an RNAP operon with
-                    no free-RNAP expression (vivarium-collective/v2ecoli#969).
+                    no free-RNAP expression (source-engine#969).
                     Passing transcript lengths as ``cost`` resolves the ambiguity
                     by biological parsimony — the fewest nucleotides of RNA
                     synthesized to achieve the required cistron abundances — which

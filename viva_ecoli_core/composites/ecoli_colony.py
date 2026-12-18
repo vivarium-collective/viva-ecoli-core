@@ -5,7 +5,7 @@ Exposes ``viva_ecoli_core.colony.make_colony_document`` as a process-bigraph
 in workspace catalogs / dashboards.
 
 Each cell embeds the full whole-cell model via the ``EcoliWCM`` bridge; a
-``PymunkProcess`` drives 2D physics. See ``v2ecoli/colony.py`` for the
+``PymunkProcess`` drives 2D physics. See ``viva_ecoli_core/colony.py`` for the
 document body — this module is a thin registration shim.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from viva_ecoli_core.colony import make_colony_document
 
 def _register_colony_core(core=None):
     """Return a core with everything the colony composite needs registered:
-    viva_munk base + pymunk types (notably ``pymunk_agent``), v2ecoli
+    viva_munk base + pymunk types (notably ``pymunk_agent``), viva_ecoli_core
     ``ECOLI_TYPES``, and the ``EcoliWCM`` link. Declared as a ``core_extension``
     so tooling can INSTANTIATE the colony on a proper core — notably the loom
     Explorer, which instantiates it to drill into / preview a cell's inner model.
@@ -243,7 +243,7 @@ def colony(
     """Build the colony composite document.
 
     The colony requires both the ``viva_munk`` package (``PymunkProcess``,
-    ``build_microbe``) and v2ecoli's ``EcoliWCM`` bridge. If ``core`` is not
+    ``build_microbe``) and viva_ecoli_core's ``EcoliWCM`` bridge. If ``core`` is not
     supplied, one is bootstrapped with both registries; otherwise the caller
     is responsible for having ``ECOLI_TYPES`` registered and ``EcoliWCM``
     linked.

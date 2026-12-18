@@ -1,5 +1,5 @@
 """
-Output metadata walker for v2ecoli composites.
+Output metadata walker for viva_ecoli_core composites.
 
 Makes runs self-describing: each listener process registers a named
 LabeledArray type in its ``initialize()`` carrying the element IDs for its
@@ -170,14 +170,14 @@ def _extract_labels_recursive(schema: Any, core: Any) -> Any:
 
 
 # ---------------------------------------------------------------------------
-# _remap_to_store — simplified inverse_topology for v2ecoli wiring
+# _remap_to_store — simplified inverse_topology for viva_ecoli_core wiring
 # ---------------------------------------------------------------------------
 
 
 def _remap_to_store(extracted: dict, wiring: dict) -> dict:
     """Map port-relative extracted metadata to store-relative paths.
 
-    In v2ecoli, the ``outputs`` wiring for a step edge maps port names to
+    In viva_ecoli_core, the ``outputs`` wiring for a step edge maps port names to
     store path lists (e.g. ``{'listeners': ['listeners']}``), as built by
     ``make_edge()`` / ``list_paths()`` in ``viva_ecoli_core.composites._helpers``.
 

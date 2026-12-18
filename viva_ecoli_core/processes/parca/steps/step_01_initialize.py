@@ -66,9 +66,9 @@ def _resolve_raw_data(config: dict):
     """Return a usable ``KnowledgeBaseEcoli`` for the injected ``config``.
 
     The registered ``parca`` composite is a *structural* document: it carries
-    ``raw_data=None`` (see ``v2ecoli/composites/parca.py``), which the composite
+    ``raw_data=None`` (see ``viva_ecoli_core/composites/parca.py``), which the composite
     runtime materialises to an empty ``dict``. It was only ever runnable via the
-    ``v2ecoli-parca`` CLI, which builds a real ``KnowledgeBaseEcoli`` and injects
+    ``viva-ecoli-core-parca`` CLI, which builds a real ``KnowledgeBaseEcoli`` and injects
     it. Driving the document through the workbench's generic runner instead fired
     this step with a plain ``dict`` → ``AttributeError: 'dict' object has no
     attribute 'operons_on'`` (vivarium-workbench #752).
@@ -92,8 +92,8 @@ def _resolve_raw_data(config: dict):
     manifest = config.get("bundle_manifest", "") or None
     # ``bundle_overrides`` was declared alongside ``bundle_manifest`` but never
     # read, so a study could name a private overlay and be silently ignored.
-    # It is applied ON TOP of v2ecoli's own overrides, not instead of them
-    # (SourceBundle chains them) — so naming one cannot revert v2ecoli's
+    # It is applied ON TOP of viva_ecoli_core's own overrides, not instead of them
+    # (SourceBundle chains them) — so naming one cannot revert viva_ecoli_core's
     # diverged flat files.
     # Split on ';' -- symmetric with the CLI, which records its repeatable
     # --bundle-overrides as a ';'-joined string. Without this the whole joined

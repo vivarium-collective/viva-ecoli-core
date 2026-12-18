@@ -1,8 +1,8 @@
 {
   "meta": {
     "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
-    "cache_bundle": "v2ecoli/out/cache (legacy bundle; <VIVA_ECOLI_SIMDATA_CACHE>)",
-    "captured_by": "v2ecoli scripts/parity_check.py, unmodified, at source commit",
+    "cache_bundle": "reference-engine legacy bundle ( <VIVA_ECOLI_SIMDATA_CACHE>)",
+    "captured_by": "reference-engine scripts/parity_check.py, unmodified, at source commit",
     "chunk": 10,
     "composite": "ecoli_baseline",
     "numpy": "2.4.6",
@@ -11,7 +11,7 @@
     "seed": "composite default (null emitter, no hooks)",
     "source_commit": "de5147b84136469d9923e050535eabe5867aca10",
     "source_note": "origin/main de5147b84136 = the commit viva_ecoli_core was imported from (git archive; NOT the stale canonical checkout d6c218a)",
-    "source_repo": "v2ecoli"
+    "source_repo": "reference-engine"
   },
   "signature": {
     "bulk_sum": 30211532966.0,

@@ -22,7 +22,7 @@ def _find_verdict(card_dir: Path, card_name: "str | None" = None) -> "Path | Non
 
     Gen-1 render CLIs write ``<card_dir>/report_card_verdict.json``; the Gen-2 flush
     writes ``<study>/viz/report_card/<card>.verdict.json``
-    (``v2ecoli/workflow/report_cards/__init__.py::write_card``). Reading only the
+    (``viva_ecoli_core/workflow/report_cards/__init__.py::write_card``). Reading only the
     Gen-1 name made a flush-produced verdict unreachable from a `report_card_axis`
     study test — the join between a report card and the acceptance spine — so a
     Gen-2 study could not gate on its own card.

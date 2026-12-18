@@ -1,5 +1,5 @@
 """Build the 3 Cython extensions vendored under
-v2ecoli/processes/parca/wholecell/utils/.
+viva_ecoli_core/processes/parca/wholecell/utils/.
 
 Package metadata lives in pyproject.toml; this file exists only because
 setuptools doesn't yet support declaring Cython ext_modules in the

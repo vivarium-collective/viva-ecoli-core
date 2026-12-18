@@ -18,7 +18,7 @@ reads the outer surface area. It writes the SAME store paths vEcoli's
 arm (native ``ecoli-shape``) and this candidate step against the identical
 topology the config's transport/permeability/concentrations_deriver wiring reads
 (``["..","periplasm","global","volume"]`` etc). None of these are otherwise
-populated in the single-cell candidate, since nothing else in v2ecoli writes them.
+populated in the single-cell candidate, since nothing else in viva_ecoli_core writes them.
 Enable by name (``features=['cell_geometry']`` or an injected subsystem's
 ``requires_features: ['cell_geometry']``).
 
@@ -41,14 +41,14 @@ from viva_ecoli_core.library.quantity_helpers import as_quantity
 from viva_ecoli_core.types.quantity import ureg as units
 # The injected antibiotic_transport_odeint / permeability / gillespie /
 # concentrations_deriver are vEcoli processes that do their unit arithmetic in
-# VIVARIUM's pint registry (e.g. ``units.mol / (volume * N_A)``). v2ecoli sets
+# VIVARIUM's pint registry (e.g. ``units.mol / (volume * N_A)``). viva_ecoli_core sets
 # its OWN ``bigraph_schema.units`` registry as pint's application registry, so a
-# volume written as a v2ecoli ``quantity[float,L]`` deserialises back into the
-# v2ecoli registry and pint refuses to operate across the two ("Cannot operate
+# volume written as a viva_ecoli_core ``quantity[float,L]`` deserialises back into the
+# viva_ecoli_core registry and pint refuses to operate across the two ("Cannot operate
 # with Quantity of different registries"). This step therefore WRITES its outputs
 # as vivarium-registry Quantities into ``any``-typed stores (pbg keeps the raw
 # object, exactly as the harness's vivarium-unit shape-seeds do), so the vEcoli
-# consumers receive quantities in their own registry. Inputs (the v2ecoli mass
+# consumers receive quantities in their own registry. Inputs (the viva_ecoli_core mass
 # listener) are read via ``as_quantity`` and reduced to a plain magnitude first,
 # so the input registry never matters.
 from vivarium.library.units import units as viv_units
@@ -175,7 +175,7 @@ class CellGeometry(Step):
     def outputs(self):
         # ``quantity[...]`` leaves so pbg can APPLY the per-tick update — but the
         # VALUES written are vivarium-registry Quantities (see the module-level
-        # import comment). v2ecoli's ``Quantity.realize`` returns an incoming
+        # import comment). viva_ecoli_core's ``Quantity.realize`` returns an incoming
         # ``pint.Quantity`` UNCHANGED (it only rebuilds via the app registry for
         # bare dict/scalar encodings), so the vivarium object survives intact and
         # the vEcoli consumers read it in their own registry.

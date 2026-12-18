@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "viva-ecoli-core"
 version = "0.1.0"
-description = "Pure E. coli whole-cell simulator engine on process-bigraph (extracted from v2ecoli)"
+description = "Pure E. coli whole-cell simulator engine on process-bigraph"
 readme = "README.md"
 requires-python = "==3.12.12"
 dependencies = [
@@ -14,14 +14,14 @@ dependencies = [
     "process-bigraph>=1.11.0",
     "viva-superpowers>=0.28.0",
     # Shared source of truth for workspace-layout logic (WorkspacePaths,
-    # find_workspace_root, study_dir, package_slug). Replaces v2ecoli's own
+    # find_workspace_root, study_dir, package_slug). Replaces viva_ecoli_core's own
     # divergent study-dir resolvers + root-walkers. Git source pinned below.
     "viva-workspace",
     "viva-copasi",
     # Renamed to viva-* upstream, and the PACKAGE metadata rename has now landed,
     # so the dependency name matches the new metadata (uv rejects a name that
     # mismatches package metadata). Git sources in [tool.uv.sources] below.
-    # v2ecoli.core.register_ecoli_core composes these repos' build_core(core)
+    # viva_ecoli_core.core.register_ecoli_core composes these repos' build_core(core)
     # rather than hardcoding their register_link calls (upstream de-hardcode).
     "viva-bioreactordesign",
     "viva-ketchup",
@@ -48,7 +48,7 @@ dependencies = [
     # objects embedded in the shipped ParCa blob (``models/parca/parca_state.pkl.gz``);
     # pickled interpolators are not portable across that boundary. Cap at <1.18
     # until the blob migrates off pickle (bigraph-schema ``.pbg``; see
-    # ``v2ecoli/processes/parca/data_loader.py`` + ``models/parca/README.md``).
+    # ``viva_ecoli_core/processes/parca/data_loader.py`` + ``models/parca/README.md``).
     # Floor: 1.14 predates BOTH breaking changes this repo already carries
     # compat shims for — the array-API ``PPoly``/``CubicSpline`` refactor at
     # 1.15 (``_scipy_compat.py``) and the vendored
@@ -66,7 +66,7 @@ dependencies = [
     # numerically identical, so pin below 1.17 until a SciPy release fixes it.
     "scipy>=1.14,<1.17",
     "pymunk",
-    # ParCa (v2ecoli/processes/parca/) runtime dependencies
+    # ParCa (viva_ecoli_core/processes/parca/) runtime dependencies
     "cvxpy",
     "biopython",
     "sympy",
@@ -76,20 +76,20 @@ dependencies = [
     "ecoli-sources",
     "unum",
     "requests",
-    # Emitters are now BASE/default deps (no longer optional extras): v2ecoli
+    # Emitters are now BASE/default deps (no longer optional extras): viva_ecoli_core
     # always imports & registers BOTH the Parquet and XArray emitters so they
     # appear in the vivarium-workbench emitters list. Parquet remains the
     # default (workspace.yaml runtime.default_emitter = parquet); XArray is
     # merely available. [parquet] pulls in duckdb/polars/pyarrow/fsspec/tqdm;
     # [xarray] pulls in xarray/zarr/zarrs. The implementations live in
-    # viva-emitters (the renamed pbg-emitters); v2ecoli.library.{parquet,xarray}_emitter
+    # viva-emitters (the renamed pbg-emitters); viva_ecoli_core.library.{parquet,xarray}_emitter
     # are shims. viva-emitters ships on PyPI (0.2.3+), so a plain PEP 508 dep — no
     # git source, no `pbg-emitters` name-check trap (the renamed repo builds as
     # viva-emitters). [parquet] pulls duckdb/polars/pyarrow/fsspec/tqdm; [xarray]
     # pulls xarray/zarr/zarrs.
     # >=0.4.0 for the lineage-scoped XArrayEmitter.advance_generation() the
     # multigen drivers below now use (viva-emitters PR #38). Until 0.4.0 is
-    # released this pin does not resolve — this v2ecoli change is blocked on
+    # released this pin does not resolve — this viva_ecoli_core change is blocked on
     # that release.
     "viva-emitters[parquet,xarray]>=0.4.0",
     # S3 backend for fsspec (a viva-emitters[parquet] dep). Both ParquetEmitter
@@ -163,7 +163,7 @@ viva-workspace = { git = "https://github.com/vivarium-collective/viva-workspace.
 # repo's shim/ subdir (re-exports viva_superpowers). Kept for safety during the rename.
 pbg-superpowers = { git = "https://github.com/vivarium-collective/viva-superpowers.git", branch = "main", subdirectory = "shim" }
 viva-copasi = { git = "https://github.com/vivarium-collective/viva-copasi.git", branch = "main" }
-# SHA-pinned (not branch): this is the commit v2ecoli/structural/ (migrated from the
+# SHA-pinned (not branch): this is the commit viva_ecoli_core/structural/ (migrated from the
 # 3d-ecoli workspace) was built against — it provides the compartment/envelope/
 # multi-chromosome Chromosome(...) packing API. A branch pin would drift and re-break it.
 pbg-parsimony = { git = "https://github.com/vivarium-collective/pbg-parsimony.git", rev = "a1a99014c0a8bae0962a493828b03eb09ac117f5" }
