@@ -76,7 +76,12 @@ def _select_variant_params(variants_config: dict, variant_index: int):
         raise ValueError(
             f"expected exactly one variant in config, got {sorted(variants_config)}")
     (name, cfg), = variants_config.items()
-    from runscripts.create_variants import parse_variants  # fork-bound
+    try:
+        from runscripts.create_variants import parse_variants  # fork-bound: the vEcoli fork's own package
+    except ImportError as exc:  # not part of this engine; only a config 'variants' block needs it
+        raise RuntimeError(
+            "config 'variants' need the vEcoli fork's runscripts.create_variants "
+            "on sys.path (V2E_VECOLI_DIR); it is not part of viva_ecoli_core") from exc
     param_dicts = parse_variants(cfg)
     idx = variant_index - 1
     if idx >= len(param_dicts):

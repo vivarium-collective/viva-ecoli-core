@@ -161,10 +161,16 @@ def register_ecoli_core(core):
         core.register_link("BiRDTransportHours", BiRDTransportHours)
     except Exception:
         pass
-    # Report-card Steps (resolved by name in the comparison harness).
+    # Report-card Steps (resolved by name in the comparison harness). No
+    # build_composite path needs them (only the research comparison tooling does),
+    # so registration is guarded-absent: it happens only if a downstream package
+    # provides ``viva_ecoli_core._compare.report_cards``; otherwise a no-op.
     try:
-        from scripts._compare.report_cards import REPORT_CARD_STEPS
-        core.register_links(REPORT_CARD_STEPS)
+        import importlib as _il2
+        _rc = _il2.import_module("viva_ecoli_core._compare.report_cards")
+        core.register_links(_rc.REPORT_CARD_STEPS)
+    except ImportError:
+        pass
     except Exception:  # noqa: BLE001 — never let card registration break build_core
         pass
     # v2ecoli's own WCM process/step classes as first-class Registry entries.
@@ -252,6 +258,8 @@ def build_core():
 
     core = register_ecoli_core(allocate_core())
     register_ray_lineage(core)
+    from viva_ecoli_core.hooks import install_default_hooks
+    install_default_hooks(core)  # opt-in research seams; no-op unless registered
     return core
 
 

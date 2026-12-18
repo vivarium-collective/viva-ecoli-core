@@ -146,8 +146,6 @@ def probe_context() -> dict:
 # The sim_data / unit-bridge modules are hashed because they shape how that
 # content is projected into configs (the unum→pint migration boundary).
 INPUT_FILES: tuple[str, ...] = (
-    # Biological content.
-    "models/parca/parca_state.pkl.gz",
     # LoadSimData: turns sim_data into process configs.
     "viva_ecoli_core/library/sim_data.py",
     # Unum↔pint migration boundary — regressions here are the whole reason
@@ -173,16 +171,7 @@ INPUT_FILES: tuple[str, ...] = (
     # architecture" step 3.
     "viva_ecoli_core/composites/ecoli_baseline.py",
     "viva_ecoli_core/composites/ecoli_population.py",
-    "viva_ecoli_core/composites/ecoli_time_varying_env.py",
     "viva_ecoli_core/composites/ecoli_colony.py",
-    "viva_ecoli_core/composites/ecoli_single_cell.py",
-    "viva_ecoli_core/composites/ecoli_lineage.py",
-    "viva_ecoli_core/composites/ecoli_millard.py",
-    "viva_ecoli_core/composites/ecoli_distilled.py",
-    # Structural (3D) packing composite — behind the optional `structural` extra.
-    # Registered so a change to its document shape busts the cache when the extra
-    # is installed (discovered); harmless as an extra fingerprint input otherwise.
-    "viva_ecoli_core/composites/ecoli_structural.py",
     # This PR adds two leaves to the reactor-coupled document
     # (``reactor.kla_co2``, ``reactor.ammonium_medium_mM``), and the
     # composite was not listed here — so the change that shifts the
@@ -193,7 +182,6 @@ INPUT_FILES: tuple[str, ...] = (
     # (the remaining unlisted composites, and the fact that
     # ``v2ecoli/steps/`` is not represented here at all) is tracked in
     # #650 and is deliberately NOT closed piecemeal from here.
-    "viva_ecoli_core/composites/reactor_bird_coupled.py",
     # The two steps THIS CHANGE EDITS. They are here because this diff
     # touches them, not because a structural rule now covers steps --
     # environment_driver.py is instantiated by the same lines of
@@ -212,14 +200,9 @@ INPUT_FILES: tuple[str, ...] = (
     # tests/test_cache_version_inputs.py::
     # test_every_composite_generator_module_is_an_input_file). Keep this in
     # sync per AGENTS.md's "Adding a new composite architecture" step 3.
-    "viva_ecoli_core/composites/lineage_ray_batch.py",
-    "viva_ecoli_core/composites/millard_fba_bridge_harness.py",
-    "viva_ecoli_core/composites/millard_pdmp_baseline.py",
     "viva_ecoli_core/composites/parca.py",
     "viva_ecoli_core/composites/parca_prep.py",
-    "viva_ecoli_core/composites/reactor_bird_coupled_millard.py",
     "viva_ecoli_core/composites/vecoli.py",
-    "viva_ecoli_core/composites/workflow_nf.py",
     # ParCa Step 2 (input_adjustments). Added because #657 changes the number
     # it bakes into sim_data: `adjust_rna_deg_rates` no longer compounds a
     # shared TU's adjustment factors (two TUs went 4× where the table asks 2×),
@@ -231,7 +214,6 @@ INPUT_FILES: tuple[str, ...] = (
     # A change here shifts document shape for every composite that imports
     # it, exactly like a change to the composite file itself.
     "viva_ecoli_core/composites/_helpers.py",
-    "viva_ecoli_core/composites/_millard_helpers.py",
 )
 
 

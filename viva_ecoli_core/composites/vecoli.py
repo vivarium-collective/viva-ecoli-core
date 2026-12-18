@@ -64,12 +64,12 @@ def _resolve_fork_config(reference_repo: str, fork_config: str | None):
 
     Mirrors the ``--from-vecoli-config`` vecoli-side resolution in
     ``scripts/run_comparison_ensemble.py`` (``ve_swap_processes``/``ve_flow``),
-    read-only reuse of ``scripts/_compare/config_adapter.py`` — not duplicated
+    reuse of ``viva_ecoli_core._compare.config_adapter`` — not duplicated
     logic. Returns ``(None, None)`` when no ``fork_config`` is given.
     """
     if not fork_config:
         return None, None
-    from scripts._compare.config_adapter import resolve_vecoli_config_local
+    from viva_ecoli_core._compare.config_adapter import resolve_vecoli_config_local
     fork_dir = reference_repo or os.environ.get("V2E_VECOLI_DIR", "")
     resolved = resolve_vecoli_config_local(fork_config, fork_dir)
     swap_processes = resolved.get("swap_processes") or None
@@ -124,7 +124,7 @@ def _resolve_fork_config(reference_repo: str, fork_config: str | None):
                 "Optional vEcoli config JSON (path relative to reference_repo, "
                 "or absolute) driving a process swap (e.g. FBA metabolism -> "
                 "MetabolismRedux), resolved via "
-                "scripts._compare.config_adapter.resolve_vecoli_config_local. "
+                "viva_ecoli_core._compare.config_adapter.resolve_vecoli_config_local. "
                 "Empty (default) = no swap."
             ),
         },

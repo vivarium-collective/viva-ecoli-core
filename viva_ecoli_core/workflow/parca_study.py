@@ -219,69 +219,32 @@ def resolve_or_build_parca(engine: str, cache_dir: str, *,
 
 
 def _build_candidate(cache_dir: str) -> None:
-    """REAL rebuild: ``v2ecoli-parca --mode full -o <cache_dir> --cache-dir
-    <cache_dir>`` (module ``viva_ecoli_core.cli.parca``), via
-    ``scripts._compare.orchestrator.run_v2_parca`` (the same wrapper
-    ``scripts/compare_harness.py``'s sibling tooling uses). Full mode takes on
-    the order of minutes (see project memory
-    ``reference_v2ecoli_full_parca_runtime``); gated behind
-    ``resolve_or_build_parca(..., build=True)``, never invoked by the
-    hermetic test suite."""
-    from scripts._compare import orchestrator
-    orchestrator.run_v2_parca(out_dir=Path(cache_dir), cache_dir=Path(cache_dir),
-                              mode="full")
+    """REAL rebuild: ``python -m viva_ecoli_core.cli.parca --mode full -o
+    <cache_dir> --cache-dir <cache_dir>``. Full mode takes on the order of
+    minutes; gated behind ``resolve_or_build_parca(..., build=True)``, never
+    invoked by the hermetic test suite. (Phase 1 ships no ParCa blob; native
+    provisioning is Phase 2.)"""
+    import subprocess
+    import sys
+    subprocess.run(
+        [sys.executable, "-m", "viva_ecoli_core.cli.parca", "--mode", "full",
+         "-o", str(cache_dir), "--cache-dir", str(cache_dir)],
+        check=True)
 
 
 def _build_reference(cache_dir: str, reference_repo: str) -> None:
-    """REAL rebuild: vEcoli-native ParCa (``runscripts/parca.py`` inside
-    ``reference_repo``), via ``scripts._compare.orchestrator.run_vecoli_parca``
-    + ``scripts._compare.reference.ReferenceEngine`` — the exact
-    command/env-isolation convention ``scripts/compare_harness.py`` already
-    uses for the reference engine's other stages (sim), extended here to
-    ParCa (which no existing caller in this repo runs — every prior comparison
-    tool assumed the reference cache pre-exists; this function is what removes
-    that assumption). Tens of minutes+; gated behind
-    ``resolve_or_build_parca(..., build=True)``, never invoked by the hermetic
-    test suite.
+    """Reference (vEcoli-native ParCa) rebuild: NOT available in the engine.
 
-    Config is resolved via the fork's own ``configs/default.json`` (read
-    through ``scripts._compare.config_adapter.resolve_vecoli_config``, the
-    same fork-native loader ``compare_harness.py`` uses) with ``outdir``
-    pointed at ``cache_dir``. After a successful build, normalizes the
-    produced ``kb/simData.cPickle`` to ``<cache_dir>/simData.cPickle`` — the
-    flat path ``viva_ecoli_core.composites.vecoli._resolve_sim_data_path`` expects —
-    and writes the ``PROVENANCE_FILENAME`` sidecar recording the fork commit
-    that built it, so the NEXT resolve sees a matching provenance record.
+    The rebuild was driven by the research comparison orchestrator
+    (``scripts/_compare``), which is not part of this package. The CHECK half
+    (``resolve_or_build_parca(..., build=False)``) is unaffected; a
+    ``build=True`` request for the reference engine fails loud rather than
+    importing missing research tooling. Build the reference simData with the
+    vEcoli fork's own ``runscripts/parca.py``, write
+    ``<cache_dir>/simData.cPickle`` and the ``PROVENANCE_FILENAME`` sidecar
+    (see ``write_producing_commit``), then re-resolve.
     """
-    import shutil
-
-    from scripts._compare import orchestrator
-    from scripts._compare.config_adapter import resolve_vecoli_config
-    from scripts._compare.reference import ReferenceEngine
-
-    # ABSOLUTE cache_dir: run_vecoli_parca runs the fork's runscripts/parca.py
-    # with cwd=reference_repo, so a relative config_path / outdir would resolve
-    # against the fork dir (e.g. <vEcoli>/out/...), not this workspace — parca.py
-    # then fails with FileNotFoundError on the config. Resolve up front so every
-    # path handed to the subprocess is absolute.
-    cache_dir = os.path.abspath(cache_dir)
-    os.makedirs(cache_dir, exist_ok=True)
-    reference = ReferenceEngine(repo=reference_repo, kind="vecoli")
-    default_config = os.path.join(reference_repo, "configs", "default.json")
-    vecoli_cfg = resolve_vecoli_config(default_config, vecoli_repo=reference_repo)
-    vecoli_cfg["outdir"] = cache_dir
-    config_path = os.path.join(cache_dir, "_parca_build_config.json")
-    with open(config_path, "w") as f:
-        json.dump(vecoli_cfg, f)
-
-    orchestrator.run_vecoli_parca(reference=reference, config_path=config_path,
-                                  out_dir=Path(cache_dir))
-
-    produced = Path(cache_dir) / "kb" / SIMDATA_FILENAME
-    target = Path(cache_dir) / SIMDATA_FILENAME
-    if produced.exists():
-        shutil.copy2(produced, target)
-
-    commit = _current_vecoli_commit(reference_repo)
-    if commit:
-        write_producing_commit(cache_dir, commit)
+    raise NotImplementedError(
+        "reference (vEcoli) ParCa rebuild is research tooling outside the engine; "
+        f"build {SIMDATA_FILENAME} with the fork's runscripts/parca.py into "
+        f"{cache_dir!r} and record it with write_producing_commit().")

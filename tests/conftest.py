@@ -39,3 +39,34 @@ class _AliasFinder(importlib.abc.MetaPathFinder):
 
 if importlib.util.find_spec(_OLD) is None:  # only when v2ecoli is genuinely absent
     sys.meta_path.insert(0, _AliasFinder())
+
+
+# --- legacy reference bundle (Phase-1 seam) --------------------------------
+import os  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+SIMDATA_CACHE_ENV = "VIVA_ECOLI_SIMDATA_CACHE"
+# Fallback only for the maintainer's machine; anywhere else the fixture skips.
+_LEGACY_FALLBACK = Path.home() / "code" / "v2ecoli" / "out" / "cache"
+
+
+@pytest.fixture(scope="session")
+def legacy_cache_dir():
+    """Pre-built sim_data bundle (pickled by v2ecoli) or skip with a clear reason."""
+    p = Path(os.environ.get(SIMDATA_CACHE_ENV) or _LEGACY_FALLBACK)
+    if not (p / "simData.cPickle").exists():
+        pytest.skip(f"no sim_data bundle: set {SIMDATA_CACHE_ENV} to a bundle dir "
+                    f"containing simData.cPickle (looked at {p})")
+    return p
+
+
+@pytest.fixture
+def legacy_bundle_verify_bypass(monkeypatch):
+    """Phase-1 seam, scoped to ONE test: legacy bundle; native regeneration is Phase 2.
+
+    The legacy bundle's stored fingerprint predates the INPUT_FILES prune (and was
+    computed over v2ecoli paths), so verify_cache_version cannot pass on it.
+    """
+    monkeypatch.setenv("V2ECOLI_SKIP_CACHE_VERIFY", "1")

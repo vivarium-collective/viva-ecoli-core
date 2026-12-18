@@ -22,39 +22,41 @@ import numpy as np
 
 
 def _apply_match_simdata(cell_state: dict, *, match_simdata: str, seed: int,
-                         condition: str = "basal") -> dict:
+                         condition: str = "basal", core: Any = None) -> dict:
     """Overlay matched-initial-state bulk counts onto ``cell_state`` IN PLACE.
 
-    Declarative counterpart of ``scripts/run_comparison_ensemble.py``'s
-    ``--match-vecoli-simdata``/``--match-initial-state`` flags: reuses the
-    SAME mechanism (not a reimplementation) —
-    ``_vecoli_reference_state`` builds the genuine upstream vEcoli engine
-    from ``match_simdata`` (a reference ``simData.cPickle`` path) and reads
-    its pre-run bulk molecule counts; ``_apply_bulk_overlay`` overwrites the
-    matching v2 bulk counts in place, molecule-id by molecule-id, for
-    whatever is present in both engines. Net effect: this composite's t=0
-    bulk state becomes the reference's, so a candidate/reference pair driven
-    from the same ``simData.cPickle`` starts identical (removes the
-    stochastic low-copy sampling divergence — e.g. SpoT — that otherwise
-    dominates single-seed comparisons; see run_comparison_ensemble.py's
-    "Matched-initial-state seeding" section for the full rationale).
-
-    ``condition`` defaults to "basal" (matching ``build_vivarium_ecoli``'s
-    own default) — Task 1 only wires the single-param (``match_simdata``)
-    path; per-config condition threading is Task 4's job (materializing the
-    comparison investigation's paired studies).
-
-    Imports the ``scripts`` package lazily so the default (``match_simdata``
-    unset) path never pays for it.
+    Opt-in research seam: the overlay implementation (building a reference
+    vEcoli engine from ``match_simdata`` and overwriting matching bulk counts)
+    is NOT part of the engine. It is supplied via
+    ``viva_ecoli_core.hooks.register_match_simdata_hook(core, fn)``; with no hook
+    registered a requested ``match_simdata`` raises rather than being silently
+    ignored. The default path (``match_simdata`` unset) never reaches here.
     """
-    from types import SimpleNamespace
-    from scripts.run_comparison_ensemble import (
-        _vecoli_reference_state, _apply_bulk_overlay)
-    ref_bulk, _ref_unique = _vecoli_reference_state(
-        os.path.abspath(match_simdata), condition, seed,
-        os.environ.get("V2E_VECOLI_DIR"))
-    fake_composite = SimpleNamespace(state={"agents": {"0": cell_state}})
-    return _apply_bulk_overlay(fake_composite, ref_bulk)
+    from viva_ecoli_core.hooks import get_match_simdata_hook
+    hook = get_match_simdata_hook(core)
+    if hook is None:
+        raise RuntimeError(
+            "match_simdata was set but no match-simdata hook is registered; "
+            "call viva_ecoli_core.hooks.register_match_simdata_hook(core, fn) "
+            "(the matched-initial-state overlay is research tooling outside the engine).")
+    return hook(cell_state, match_simdata=os.path.abspath(match_simdata),
+                seed=seed, condition=condition)
+
+
+def _resolve_knockouts(core: Any, bundle: Any, knockouts: list) -> dict:
+    """Translation-level knockout overrides via the opt-in perturbation hook.
+
+    Seam: ``viva_ecoli_core.hooks.register_perturbation_hook(core, fn)`` with
+    ``fn(bundle, knockouts) -> config_overrides``. Only reached when ``knockouts``
+    is non-empty; unregistered -> a clear error (never a silent no-op knockout).
+    """
+    from viva_ecoli_core.hooks import get_perturbation_hook
+    hook = get_perturbation_hook(core)
+    if hook is None:
+        raise RuntimeError(
+            "knockouts were requested but no perturbation hook is registered; "
+            "call viva_ecoli_core.hooks.register_perturbation_hook(core, fn).")
+    return hook(bundle, list(knockouts))
 
 
 def _independent_founder_state(sim_data_path: str, seed: int,
@@ -1079,7 +1081,6 @@ def _build_batch_document(
     single-invocation-runs-every-generation behavior, unchanged.
     """
     from viva_ecoli_core.core import load_cache_bundle
-    from viva_ecoli_core.perturbations import translation_efficiency_override
     from viva_ecoli_core.steps.batch_baseline_runner import (
         BatchBaselineRunner, DEFAULT_EMITTER)
     from viva_ecoli_core.composites._helpers import _make_instance, make_edge
@@ -1101,8 +1102,8 @@ def _build_batch_document(
     base_config_overrides: dict = {}
     if knockouts:
         bundle = load_cache_bundle(cache_dir)
-        base_config_overrides = translation_efficiency_override(
-            bundle, list(knockouts))
+        base_config_overrides = _resolve_knockouts(
+            core, bundle, list(knockouts))
     if config_overrides:
         base_config_overrides = {**base_config_overrides, **config_overrides}
 
@@ -1980,8 +1981,7 @@ def baseline(
     # being deliberate). An unknown/non-coding gene raises here, at build time,
     # not silently mid-run. Empty knockouts = plain baseline (no cache touch).
     if knockouts:
-        from viva_ecoli_core.perturbations import translation_efficiency_override
-        ko = translation_efficiency_override(bundle, list(knockouts))
+        ko = _resolve_knockouts(core, bundle, list(knockouts))
         config_overrides = {**ko, **(config_overrides or {})}
 
     # Deep-copy initial_state: a reused bundle (e.g. one load_cache_bundle()
@@ -2123,7 +2123,7 @@ def baseline(
     # reference-engine build; defaults to "basal" for back-compat.
     if match_simdata:
         _apply_match_simdata(cell_state, match_simdata=match_simdata, seed=seed,
-                              condition=match_condition)
+                              condition=match_condition, core=core)
 
     # Media perturbation (from the existing cache — no ParCa re-fit). The cache's
     # initial environment is 'minimal'; the media_update step swaps in a different
