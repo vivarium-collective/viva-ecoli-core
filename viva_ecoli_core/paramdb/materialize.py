@@ -37,6 +37,16 @@ def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
         kwargs["fixed_media"] = bp["fixed_media"]
     loader = LoadSimData(**kwargs)
 
+    # ``initial_state.json``: generated here, before the config getters run, so
+    # it mirrors the live build-cache path (``core._write_sim_input_bundle``
+    # calls ``generate_initial_state()`` first, then the getters) bit-for-bit.
+    # The composite build reads it back off the bundle (``ecoli_baseline.py``);
+    # the DB stores fitted parameters, not the drawn founder state.
+    from viva_ecoli_core.cache import save_initial_state
+
+    initial_state = loader.generate_initial_state()
+    save_initial_state(initial_state, str(out / "initial_state.json"))
+
     configs = {n: loader.get_config_by_name(n) for n in all_cached_config_names()}
     write_param_db(configs, out)
 

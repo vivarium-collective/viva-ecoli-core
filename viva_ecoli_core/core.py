@@ -453,6 +453,19 @@ def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
         'configs': {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES},
         'param_db_loader': loader,
     }
+    # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
+    # composite generators read straight off the bundle (ecoli_baseline.py);
+    # they are NOT stored in the parameter DB. Derive them from the raw chassis
+    # exported beside the DB (``chassis.pkl``) — the SAME delegate the non-cached
+    # getters use — exactly as the live build-cache path reads them off
+    # ``loader.sim_data`` (see ``_write_sim_input_bundle``). Chassis-absent DB
+    # dirs (config-only consumers) simply omit these keys.
+    if getattr(loader, '_raw_sim_data_path', None):
+        raw = loader._raw_loader('param_db_bundle').sim_data
+        out['unique_names'] = list(
+            raw.internal_state.unique_molecule
+            .unique_molecule_definitions.keys())
+        out['dry_mass_inc_dict'] = getattr(raw, 'expectedDryMassIncreaseDict', {})
     init = os.path.join(db_dir, 'initial_state.json')
     if os.path.exists(init):
         out['initial_state'] = load_initial_state(init)

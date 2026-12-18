@@ -96,10 +96,18 @@ def array_to_record(arr: np.ndarray) -> tuple[str, str, bytes]:
 
 
 def record_to_array(dtype_descr_json: str, shape_json: str, data: bytes) -> np.ndarray:
-    """Inverse of :func:`array_to_record`."""
+    """Inverse of :func:`array_to_record`.
+
+    The buffer is wrapped in a ``bytearray`` (not immutable ``bytes``) so the
+    reconstructed array is WRITEABLE, matching the live-object getters. Several
+    consumers mutate or hand their config arrays to Cython kernels that demand a
+    writeable buffer (e.g. complexation's ``StochasticSystem.evolve`` over
+    ``rates``); a read-only ``np.frombuffer(bytes(...))`` view raised
+    ``ValueError: buffer source array is read-only`` at run time.
+    """
     dtype = np.lib.format.descr_to_dtype(json.loads(dtype_descr_json))
     shape = tuple(json.loads(shape_json))
-    arr = np.frombuffer(bytes(data), dtype=dtype)
+    arr = np.frombuffer(bytearray(data), dtype=dtype)
     return arr.reshape(shape)
 
 

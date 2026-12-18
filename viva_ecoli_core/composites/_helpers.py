@@ -1826,8 +1826,17 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         # variability in the dry-mass division threshold. Division itself CRC32-
         # namespaces this by b'CellDivision', so the raw master_seed is fine here.
         div_config.setdefault('seed', master_seed)
-        dry_mass_inc = getattr(getattr(loader, 'sim_data', None),
-                               'expectedDryMassIncreaseDict', {})
+        # ``expectedDryMassIncreaseDict`` is a live-object attribute. The normal
+        # composite path hands in a ``CachedConfigLoader`` whose mock ``sim_data``
+        # already carries it (from the bundle); the live-object path reads it off
+        # the real ``loader.sim_data``. A raw DB-backed loader
+        # (``LoadSimData.from_param_db``) has ``sim_data = None``, so fall back to
+        # the raw chassis delegate — the same source the non-cached getters and
+        # the ``unique_update`` branch use. Live/mock paths are unchanged.
+        sim_data = getattr(loader, 'sim_data', None)
+        if sim_data is None and hasattr(loader, '_raw_loader'):
+            sim_data = loader._raw_loader('division').sim_data
+        dry_mass_inc = getattr(sim_data, 'expectedDryMassIncreaseDict', {})
         from viva_ecoli_core.library.unit_bridge import unum_to_pint
         dry_mass_inc = {k: unum_to_pint(v) for k, v in dry_mass_inc.items()}
         div_config.setdefault('dry_mass_inc_dict', dry_mass_inc)
