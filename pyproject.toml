@@ -38,7 +38,11 @@ dependencies = [
     "spatio-flux",
     "plum-dispatch>=2.5",
     "dill>=0.3",
-    "numpy",
+    # Ceiling <2.5: the frozen parity goldens (tests/goldens) are bit-sensitive to the numpy
+    # version -- numpy 2.5.x changes the stochastic trajectory within the first sim-second
+    # (verified: only numpy differs between a matching and non-matching env). Golden
+    # captured on numpy 2.4.6 + scipy 1.16.3.
+    "numpy>=2,<2.5",
     # Ceiling: SciPy 1.18 refactored ``scipy.interpolate`` to delegate through a
     # new ``_delegate_to`` attribute, which breaks unpickling the ``CubicSpline``
     # objects embedded in the shipped ParCa blob (``models/parca/parca_state.pkl.gz``);

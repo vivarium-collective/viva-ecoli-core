@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
+    "cache_bundle": "/Users/eranagmon/code/v2ecoli/out/cache",
+    "captured_by": "v2ecoli scripts/parity_check.py, unmodified, at source commit",
+    "chunk": 10,
+    "composite": "ecoli_baseline",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "seconds": 60,
+    "seed": "composite default (null emitter, no hooks)",
+    "source_commit": "de5147b84136469d9923e050535eabe5867aca10",
+    "source_note": "origin/main de5147b84136 = the commit viva_ecoli_core was imported from (git archive; NOT the stale canonical checkout d6c218a)",
+    "source_repo": "v2ecoli"
+  },
+  "signature": {
+    "bulk_sum": 30211532966.0,
+    "cell_mass": 1279.8548675215761,
+    "dry_mass": 384.1193303254644,
+    "listeners_n": 144942,
+    "listeners_sum": 6.323774453374283e+20,
+    "unique": {
+      "DnaA_box": 470,
+      "RNA": 3248,
+      "active_RNAP": 788,
+      "active_replisome": 2,
+      "active_ribosome": 13336,
+      "chromosomal_segment": 0,
+      "chromosome_domain": 3,
+      "full_chromosome": 1,
+      "gene": 6671,
+      "oriC": 2,
+      "promoter": 4826
+    }
+  }
+}

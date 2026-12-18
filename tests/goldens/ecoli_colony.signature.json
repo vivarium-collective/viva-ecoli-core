@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
+    "cache_bundle": "/Users/eranagmon/code/v2ecoli/out/cache",
+    "captured_by": "ported parity.signature() (adds colony digest) driven against the v2ecoli engine at source commit",
+    "chunk": 10,
+    "composite": "ecoli_colony",
+    "note": "colony digest excludes ecoli node + location/velocity/angle (multibody physics non-reproducible run-to-run in v2ecoli itself); verified identical across 2 reference runs",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "seconds": 20,
+    "seed": "composite default (null emitter, no hooks)",
+    "source_commit": "de5147b84136469d9923e050535eabe5867aca10",
+    "source_note": "origin/main de5147b84136 = the commit viva_ecoli_core was imported from (git archive; NOT the stale canonical checkout d6c218a)",
+    "source_repo": "v2ecoli"
+  },
+  "signature": {
+    "cell_mass": null,
+    "colony": {
+      "a_0": {
+        "n": 6,
+        "sum": 4.720987208311254
+      },
+      "a_1": {
+        "n": 6,
+        "sum": 4.724060826396361
+      }
+    },
+    "dry_mass": null,
+    "listeners_n": 0,
+    "listeners_sum": 0.0,
+    "unique": {}
+  }
+}
