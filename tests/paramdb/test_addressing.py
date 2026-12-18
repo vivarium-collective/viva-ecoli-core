@@ -106,6 +106,25 @@ def test_key_changes_on_tool_version():
     assert k0 != k1
 
 
+def test_key_changes_on_fit_env_var(monkeypatch):
+    """A fit-shaping env var the source-hash closure cannot see
+    (``VIVA_ECOLI_CORE_REALIZED_TRANSLATION``, read INSIDE the fit) must move
+    the key across its three regimes: unset, truthy, and ``"empirical"``.
+    """
+    bp = {"mode": "fast", "seed": 0}
+
+    monkeypatch.delenv("VIVA_ECOLI_CORE_REALIZED_TRANSLATION", raising=False)
+    k_unset = fit_content_key(bp, tool_versions=_TOOLS)
+
+    monkeypatch.setenv("VIVA_ECOLI_CORE_REALIZED_TRANSLATION", "1")
+    k_truthy = fit_content_key(bp, tool_versions=_TOOLS)
+
+    monkeypatch.setenv("VIVA_ECOLI_CORE_REALIZED_TRANSLATION", "empirical")
+    k_empirical = fit_content_key(bp, tool_versions=_TOOLS)
+
+    assert len({k_unset, k_truthy, k_empirical}) == 3
+
+
 # --- store / resolve_or_build ----------------------------------------------
 def test_resolve_hit_and_miss(tmp_path):
     calls: list[str] = []

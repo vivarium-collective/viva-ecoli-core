@@ -254,6 +254,14 @@ _ENV_DRIVEN_INPUTS = {
     "growth_law_mode": ("VIVA_ECOLI_CORE_GROWTH_LAW", "emergent"),
     "emergent_growth_ema": ("VIVA_ECOLI_CORE_EMERGENT_GROWTH_EMA", "0.05"),
     "env_n_seeds": ("V2PARCA_N_SEEDS", "10"),
+    # Read INSIDE the fit: parca/fitting.py gates a realized-translation uplift
+    # pass on a truthy value, and reconstruction .../process/transcription.py
+    # branches on == "empirical" for a different phi computation. The fit code
+    # is byte-identical whether the var is set or not — only the runtime value
+    # changes the fitted numbers — so the source-hash closure cannot catch it
+    # and it MUST be folded here. The RAW value is captured (default "") so all
+    # three regimes (unset / truthy / "empirical") produce distinct keys.
+    "realized_translation": ("VIVA_ECOLI_CORE_REALIZED_TRANSLATION", ""),
 }
 
 

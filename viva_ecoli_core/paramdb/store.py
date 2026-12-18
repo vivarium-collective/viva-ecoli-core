@@ -73,5 +73,11 @@ class ParamStore:
                 shutil.rmtree(tmp, ignore_errors=True)
                 raise
         finally:
+            # The `<key>.lock` file is intentionally NOT unlinked: a waiter
+            # blocked on flock() holds an fd to this inode, so removing it would
+            # let a fresh opener create a new inode and acquire a second,
+            # independent lock — two concurrent builders of the same key. A
+            # tiny, bounded set of empty lock files beside the store dirs is the
+            # safe trade.
             lockf.close()
         return target
