@@ -48,6 +48,10 @@ class SimInputWriteStep(Step):
 
     config_schema = {
         'cache_dir': {'_type': 'string', '_default': 'out/cache'},
+        # Optional: also materialize the parameter DB + raw chassis here
+        # (<paramdb_dir>/{parameters.duckdb,arrays/,chassis.pkl,meta.json}).
+        # Additive to the legacy bundle; '' = off.
+        'paramdb_dir': {'_type': 'string', '_default': ''},
         'seed': {'_type': 'integer', '_default': 0},
         'condition': {'_type': 'string', '_default': ''},
         'fixed_media': {'_type': 'string', '_default': ''},
@@ -85,4 +89,18 @@ class SimInputWriteStep(Step):
             bundle_manifest=_or_none(self.config.get('bundle_manifest')),
             perturbations=self.config.get('perturbations'),
         )
+        paramdb_dir = self.config.get('paramdb_dir')
+        if paramdb_dir:
+            from viva_ecoli_core.paramdb.materialize import materialize_param_db
+
+            materialize_param_db(
+                sim_data, paramdb_dir,
+                build_params={
+                    'seed': int(self.config.get('seed', 0)),
+                    'condition': _or_none(self.config.get('condition')),
+                    'fixed_media': _or_none(self.config.get('fixed_media')),
+                    'new_genes': _or_none(self.config.get('new_genes')),
+                    'bundle_overrides': _or_none(self.config.get('bundle_overrides')),
+                    'bundle_manifest': _or_none(self.config.get('bundle_manifest')),
+                })
         return {'bundle_dir': cache_dir}

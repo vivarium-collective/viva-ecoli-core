@@ -888,6 +888,14 @@ def verify_cache_version(cache_dir: str, repo_root: str | None = None,
     layer was built from a different commit — the chain-level mirror of
     ``expected_build_params``.
     """
+    # A parameter-DB dir (content-addressed store entry) has no
+    # cache_version.json; fail loudly instead of a confusing StaleCacheError.
+    if os.path.exists(os.path.join(cache_dir, "parameters.duckdb")):
+        raise ValueError(
+            f"{cache_dir!r} is a parameter-DB directory (it contains "
+            "parameters.duckdb), not a legacy cache bundle. Load it via "
+            "core.load_cache_bundle / paramdb.resolve.open_and_validate, "
+            "NOT the legacy verify_cache_version path.")
     stored = read_cache_version(cache_dir)
     current = compute_cache_version(
         repo_root=repo_root,

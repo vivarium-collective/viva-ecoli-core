@@ -4,7 +4,12 @@ The existing ``sim_data_cache.dill`` / ``simData.cPickle`` bundles were pickled 
 legacy module name ``v2ecoli`` (functional string below, matching the pickled module
 path). This package does not co-install it, so alias ``v2ecoli[.x]`` ->
 ``viva_ecoli_core[.x]`` at import time.
-Transitional: removed in Phase 2 when the bundle is regenerated natively.
+
+LAST TRANSITIONAL SHIM (Phase 2): the paramdb/parity tests still SOURCE their
+reference ``SimulationDataEcoli`` from this legacy ``v2ecoli``-pickled bundle
+(``simData.cPickle``), which cannot unpickle without this alias. Full removal
+awaits a committed NATIVE-chassis fixture (no v2ecoli module path) — Phase 3.
+See ``tests/paramdb/test_phase1_cleanup.py``.
 """
 import importlib
 import importlib.abc

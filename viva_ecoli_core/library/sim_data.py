@@ -667,7 +667,52 @@ class LoadSimData:
                 }
         return seen
 
+    # --- parameter-DB source (Phase 2 seam swap) --------------------------
+    # Set only on instances built by ``from_param_db``; the live-object path
+    # (plain ``LoadSimData(sim_data_path=...)``) leaves these as None.
+    _param_db_reader = None
+    _raw_sim_data_path = None
+    _raw_loader_instance = None
+    _raw_loader_kw: dict = {}
+
+    @classmethod
+    def from_param_db(
+        cls, db_dir, *, raw_sim_data_path: Optional[str] = None, seed: int = 0, **kw
+    ) -> "LoadSimData":
+        """Loader whose cached configs are served from the parameter DB.
+
+        No raw sim_data is loaded for cached names. Non-cached names delegate
+        to a live ``LoadSimData`` built lazily from ``raw_sim_data_path``.
+        """
+        from viva_ecoli_core.paramdb.reader import ParamDBReader
+
+        self = cls.__new__(cls)  # deliberately skip __init__: no live sim_data
+        self._param_db_reader = ParamDBReader(db_dir)
+        self._raw_sim_data_path = raw_sim_data_path
+        self._raw_loader_kw = {"seed": seed, **kw}
+        self._raw_loader_instance = None
+        return self
+
+    def _raw_loader(self, name):
+        if self._raw_loader_instance is None:
+            if self._raw_sim_data_path is None:
+                raise RuntimeError(
+                    f"Config '{name}' is not stored in the parameter DB; a raw "
+                    "sim_data source is required (pass raw_sim_data_path to "
+                    "LoadSimData.from_param_db)."
+                )
+            self._raw_loader_instance = LoadSimData(
+                sim_data_path=self._raw_sim_data_path, **self._raw_loader_kw
+            )
+        return self._raw_loader_instance
+
     def get_config_by_name(self, name, time_step=1):
+        if self._param_db_reader is not None:
+            from viva_ecoli_core.core import _CACHE_CONFIG_NAMES
+
+            if name in _CACHE_CONFIG_NAMES:
+                return self._param_db_reader.get_config(name, time_step=time_step)
+            return self._raw_loader(name).get_config_by_name(name, time_step=time_step)
         name_config_mapping = {
             "ecoli-tf-binding": self.get_tf_config,
             "ecoli-transcript-initiation": self.get_transcript_initiation_config,

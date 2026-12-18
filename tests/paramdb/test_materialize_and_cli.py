@@ -1,0 +1,96 @@
+"""Materialize the parameter DB at fit time + CLI produces/discovers it.
+
+Never runs a real fit: the reference object comes from the legacy bundle and the
+CLI's fit is monkeypatched.
+"""
+import os
+import pickle
+import sys
+
+import pytest
+
+from viva_ecoli_core.library.sim_data import LoadSimData
+from viva_ecoli_core.paramdb.equivalence import (
+    all_cached_config_names,
+    assert_configs_equal,
+    live_loader,
+)
+from viva_ecoli_core.paramdb.fingerprint import fit_content_key
+from viva_ecoli_core.paramdb.materialize import materialize_param_db
+
+pytestmark = pytest.mark.filterwarnings("ignore:baking from a DIRTY tree")
+
+BP = {"mode": "fast", "rnaseq_source": "reference", "rnaseq_cross_fill": True,
+      "operons_on": True, "condition": None, "fixed_media": None, "seed": 0}
+
+
+@pytest.fixture(scope="module")
+def live(legacy_cache_dir):
+    return live_loader(str(legacy_cache_dir))
+
+
+@pytest.fixture(scope="module")
+def sim_data_obj(live):
+    return live.sim_data
+
+
+def test_materialize_from_bundle_matches_live(live, sim_data_obj, tmp_path):
+    out = materialize_param_db(sim_data_obj, tmp_path, build_params=BP)
+    for f in ("parameters.duckdb", "chassis.pkl", "meta.json"):
+        assert (out / f).exists(), f
+    assert (out / "arrays").is_dir()
+    db = LoadSimData.from_param_db(out, raw_sim_data_path=str(out / "chassis.pkl"))
+    for n in all_cached_config_names():
+        assert_configs_equal(live.get_config_by_name(n), db.get_config_by_name(n), name=n)
+    # chassis: native module paths, loads back to an equivalent object
+    with open(out / "chassis.pkl", "rb") as fh:
+        back = pickle.load(fh)
+    assert type(back).__module__.startswith("viva_ecoli_core")
+    again = LoadSimData(sim_data=back, seed=0)
+    for n in all_cached_config_names()[:3]:
+        assert_configs_equal(live.get_config_by_name(n), again.get_config_by_name(n), name=n)
+
+
+def test_cli_builds_db_at_content_key(sim_data_obj, tmp_path, monkeypatch):
+    from viva_ecoli_core.cli import parca
+
+    calls = []
+
+    def fake_fit(args, outdir, cache_dir):
+        calls.append(1)
+        return {"sim_data_root": sim_data_obj}
+
+    monkeypatch.setattr(parca, "_run_fit", fake_fit)
+    store = tmp_path / "store"
+    argv = ["parca", "--mode", "fast", "-o", str(tmp_path / "out"),
+            "--paramdb-store", str(store)]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    parca.main()
+    args = parca._build_arg_parser().parse_args(argv[1:])
+    key = fit_content_key(parca._build_params(args))
+    assert (store / key / "parameters.duckdb").exists()
+    assert (store / key / "chassis.pkl").exists()
+    assert len(calls) == 1
+
+    parca.main()  # same params -> cache hit
+    assert len(calls) == 1
+
+    # a differing mode must NOT collide
+    monkeypatch.setattr(sys, "argv", ["parca", "--mode", "full", "-o", str(tmp_path / "out"),
+                                      "--paramdb-store", str(store)])
+    parca.main()
+    assert len(calls) == 2
+    assert len([p for p in store.iterdir() if p.is_dir()]) == 2
+
+
+def test_load_cache_bundle_db_dir_and_legacy_unchanged(sim_data_obj, tmp_path):
+    from viva_ecoli_core.core import load_cache_bundle, load_param_db_loader
+
+    out = materialize_param_db(sim_data_obj, tmp_path, build_params=BP)
+    bundle = load_cache_bundle(str(out))  # DB dir: no dill, no verify_cache_version
+    names = all_cached_config_names()
+    assert set(names) <= set(bundle["configs"])
+    assert bundle["param_db_loader"] is not None
+    loader = load_param_db_loader(str(out))
+    assert loader.get_config_by_name(names[0]) is not None

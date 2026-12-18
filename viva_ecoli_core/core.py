@@ -426,6 +426,52 @@ def _load_cache_bundle_cached(cache_dir):
     return initial_state, cache
 
 
+def _is_param_db_dir(cache_dir) -> bool:
+    """A parameter-DB dir (``parameters.duckdb`` present, no legacy dill).
+
+    Additive detection: a legacy bundle dir keeps its existing path untouched.
+    """
+    return (os.path.exists(os.path.join(cache_dir, 'parameters.duckdb'))
+            and not os.path.exists(os.path.join(cache_dir, 'sim_data_cache.dill')))
+
+
+def load_param_db_loader(db_dir: str):
+    """DB-backed ``LoadSimData``: cached configs from the DB, everything else
+    delegated to the raw ``chassis.pkl`` exported beside it (if present)."""
+    from viva_ecoli_core.library.sim_data import LoadSimData
+    from viva_ecoli_core.paramdb.resolve import open_and_validate
+
+    open_and_validate(db_dir)  # structural gate (schema version, required configs)
+    chassis = os.path.join(db_dir, 'chassis.pkl')
+    return LoadSimData.from_param_db(
+        db_dir, raw_sim_data_path=chassis if os.path.exists(chassis) else None)
+
+
+def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
+    loader = load_param_db_loader(db_dir)
+    out: dict[str, Any] = {
+        'configs': {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES},
+        'param_db_loader': loader,
+    }
+    # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
+    # composite generators read straight off the bundle (ecoli_baseline.py);
+    # they are NOT stored in the parameter DB. Derive them from the raw chassis
+    # exported beside the DB (``chassis.pkl``) — the SAME delegate the non-cached
+    # getters use — exactly as the live build-cache path reads them off
+    # ``loader.sim_data`` (see ``_write_sim_input_bundle``). Chassis-absent DB
+    # dirs (config-only consumers) simply omit these keys.
+    if getattr(loader, '_raw_sim_data_path', None):
+        raw = loader._raw_loader('param_db_bundle').sim_data
+        out['unique_names'] = list(
+            raw.internal_state.unique_molecule
+            .unique_molecule_definitions.keys())
+        out['dry_mass_inc_dict'] = getattr(raw, 'expectedDryMassIncreaseDict', {})
+    init = os.path.join(db_dir, 'initial_state.json')
+    if os.path.exists(init):
+        out['initial_state'] = load_initial_state(init)
+    return out
+
+
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     """Load the ParCa cache bundle from ``cache_dir``.
 
@@ -452,6 +498,8 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     deep-copied because ``build_document`` mutates it, while the cache dict
     is returned by reference (read-only).
     """
+    if _is_param_db_dir(cache_dir):
+        return _load_param_db_bundle(cache_dir)
     if not _cache_verify_skipped():
         try:
             verify_cache_version(cache_dir)
