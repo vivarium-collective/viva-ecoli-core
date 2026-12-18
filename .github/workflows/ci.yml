@@ -8,14 +8,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12.12"
-      # uv (not pip): ecoli-sources, viva-torch, viva-ketchup, viva-bioreactordesign
-      # are git-only deps declared in [tool.uv.sources]; plain pip cannot resolve them.
+      # uv manages Python: requires-python is the exact patch ==3.12.12 (parity-gate
+      # determinism) and the hosted setup-python toolcache does not carry that patch.
+      # uv sync (not pip) honors [tool.uv.sources] git deps and override-dependencies.
       - uses: astral-sh/setup-uv@v5
-      - run: uv pip install --system -e ".[dev]"
-      - run: python -c "import viva_ecoli_core"
+      - run: uv python install 3.12.12
+      - run: uv venv --python 3.12.12
+      - run: uv sync --python 3.12.12 --extra dev
+      - run: uv run python -c "import viva_ecoli_core"
       # Fast suite. Bundle-dependent tests (parity gate, sim_data build tests)
       # skip when VIVA_ECOLI_SIMDATA_CACHE is unset; see docs/parity-gate.md.
-      - run: pytest tests
+      - run: uv run pytest tests
