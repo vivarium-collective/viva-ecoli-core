@@ -112,15 +112,45 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              "partially-fit parca_state.pkl is written (PARCA_REVIEW A3). "
              "Pass this flag to write it anyway, with a per-fit ok/error "
              "status recorded at state['mechanistic_fit_status'].")
+    parser.add_argument(
+        "--paramdb-store", type=str, default=None, metavar="DIR",
+        help="Content-addressed parameter-DB store root (default: "
+             "$VIVA_ECOLI_CORE_PARAMDB_STORE or out/paramdb_store). The fit "
+             "materializes <DIR>/<key>/{parameters.duckdb,arrays/,chassis.pkl,"
+             "meta.json}; an identical earlier fit is reused without re-running.")
     return parser
 
 
-def main():
-    from viva_ecoli_core.processes.parca.composite import build_parca_composite
-    from viva_ecoli_core.processes.parca.reconstruction.ecoli.knowledge_base_raw import (
-        KnowledgeBaseEcoli,
-    )
+def _build_params(args) -> dict:
+    """The FULL fit-identity dict for the content key, from the parsed CLI args.
 
+    Must carry every key in ``paramdb.fingerprint._FIT_BUILD_PARAM_KEYS`` that
+    the CLI controls (notably ``mode``/``rnaseq_*``/``operons_on``): handing a
+    thinner dict would let two fits differing only in e.g. ``mode`` share a key.
+    ``cpus``/``resume_*``/``outdir``/``cache_dir`` are resource-only and omitted.
+    ``condition``/``fixed_media``/``seed``/``n_seeds``/``condition_manifest_hash``
+    /``perturbations`` are not CLI-selectable on a fit (wild-type basal), so
+    they are recorded as their fit defaults.
+    """
+    return {
+        "mode": args.mode,
+        "rnaseq_source": args.rnaseq_source,
+        "rnaseq_cross_fill": args.rnaseq_cross_fill,
+        "operons_on": not args.no_operons,
+        "condition": None,
+        "fixed_media": None,
+        "seed": 0,
+        "n_seeds": None,
+        "allow_partial_fit": bool(args.allow_partial_fit),
+        "condition_manifest_hash": None,
+        "new_genes": args.new_genes,
+        "bundle_overrides": ";".join(args.bundle_overrides or ()) or None,
+        "bundle_manifest": args.bundle_manifest_path or None,
+        "perturbations": None,
+    }
+
+
+def main():
     parser = _build_arg_parser()
     args = parser.parse_args()
 
@@ -128,6 +158,29 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     cache_dir = args.cache_dir or os.path.join(outdir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
+
+    from viva_ecoli_core.paramdb.materialize import materialize_param_db
+    from viva_ecoli_core.paramdb.resolve import resolve_or_build
+
+    build_params = _build_params(args)
+
+    def build_fn(target):
+        state = _run_fit(args, outdir, cache_dir)
+        materialize_param_db(state["sim_data_root"], target,
+                             build_params=build_params)
+
+    db_dir = resolve_or_build(build_params, build_fn,
+                              store_root=args.paramdb_store)
+    print(f"Parameter DB: {db_dir}")
+
+
+def _run_fit(args, outdir, cache_dir):
+    """Run the ParCa fit, write the legacy ``parca_state.pkl`` + provenance, and
+    return the state dict (containing the live ``sim_data_root``)."""
+    from viva_ecoli_core.processes.parca.composite import build_parca_composite
+    from viva_ecoli_core.processes.parca.reconstruction.ecoli.knowledge_base_raw import (
+        KnowledgeBaseEcoli,
+    )
 
     print(f"\n{'=' * 60}\n  viva_ecoli_core ParCa — {args.mode} mode (cpus={args.cpus})\n{'=' * 60}")
 
@@ -334,6 +387,7 @@ def main():
     print(f"Output:      {out_path} ({size_mb:.1f} MB)")
     print(f"Store keys:  {sorted(state.keys())}")
     print(f"{'=' * 60}\n")
+    return state
 
 
 if __name__ == "__main__":
