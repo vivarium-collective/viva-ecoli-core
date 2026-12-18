@@ -162,23 +162,26 @@ def test_missing_parca_bundle_errors_clearly(monkeypatch):
 
 ---
 
-### Task 5: Wire the parity gate into CI as a blocking check
+### Task 5: Publish the private repo + CI (Phase-1 compromise: fast tests in GitHub, parity gate local/pre-merge)
+
+> **Decided with Eran:** repo is **`vivarium-collective/viva-ecoli-core`, PRIVATE**. GitHub CI runs the **fast tests** (import + build smoke + clean-engine/static-AST). The **parity gate is NOT a GitHub blocking check** — the ParCa bundle isn't on a stock runner; the gate runs **locally/pre-merge** (and optionally on the Mac mini) until Phase 2 makes the bundle natively regenerable + CI-cheap. The bundle-dependent tests (`test_parity_gate.py`, and any build test needing sim_data) must **skip gracefully** on a bundle-less runner, never fail.
 
 **Files:**
-- Modify: `viva-ecoli-core/.github/workflows/ci.yml`
-- Create: `viva-ecoli-core/docs/parity-gate.md` (how to re-baseline deliberately; the no-co-install rule)
-- Test: `viva-ecoli-core/tests/test_ci_config.py`
+- Modify: `.github/workflows/ci.yml`
+- Create: `docs/parity-gate.md` (how to run the gate locally; re-baseline-only-deliberately rule; no-co-install rule; where the golden came from)
+- Test: `tests/test_ci_config.py`
 
 **Interfaces:**
-- Consumes: Task 4's `test_parity_gate.py`.
-- Produces: a required CI job `parity` running the gate on a fixed Python + `scipy<1.18` env with ParCa provisioned the way `v2ecoli` CI provisions it.
+- Consumes: Tasks 1–4 (scaffold, engine, clean-engine, `test_parity_gate.py`).
+- Produces: a private GitHub repo with a green CI running the fast suite; the parity gate documented as a local/mini gate.
 
-- [ ] **Step 1: Add the `parity` job** to `ci.yml`: install `.[dev]`, provision the ParCa bundle (reuse `v2ecoli`'s CI step; fallback = run `viva-ecoli-core-parca`), run `pytest tests/test_parity_gate.py`. Mark it a required check in branch protection.
-- [ ] **Step 2: Write `docs/parity-gate.md`** stating: golden changes only via a deliberate commit; `v2ecoli` and `viva_ecoli_core` are never installed together; how goldens were generated.
-- [ ] **Step 3: Write the test** `tests/test_ci_config.py::test_parity_job_present` parsing `ci.yml` and asserting a `parity` job exists and invokes `test_parity_gate.py`; and `test_no_coinstall_docstring` asserting the no-co-install rule is documented.
-- [ ] **Step 4: Run** `pytest tests/test_ci_config.py -v`. Expected: PASS.
-- [ ] **Step 5: Push a branch, open a draft PR, confirm the `parity` job runs and is required.** Expected: green `parity` check.
-- [ ] **Step 6: Commit** (`ci: make parity gate a required check`).
+- [ ] **Step 1: Create the private repo + push.** `gh repo create vivarium-collective/viva-ecoli-core --private`. Push `main` (bootstrap) and `phase1-extraction`. If `gh` auth/org perms fail, STOP and report. (This is the authorized first outward action.)
+- [ ] **Step 2: CI = fast suite.** `ci.yml` installs the package on Python 3.12.12 (scipy `>=1.14,<1.17`, numpy `>=2,<2.5`) and runs `pytest tests`. The bundle-dependent tests skip-with-reason when `VIVA_ECOLI_SIMDATA_CACHE` is unset (as Task 3/4 built them), so CI exercises import + clean-engine + static-AST without a bundle. **If `pip install` is blocked on a GitHub runner by a PRIVATE git dep (e.g. `viva-torch`, `viva-discovery-engine`), STOP and report** — do not hand-hack deps; it's a decision (defer the dep, add auth, or trim).
+- [ ] **Step 3: Write `docs/parity-gate.md`** — how to run the gate locally (`VIVA_ECOLI_SIMDATA_CACHE=… pytest tests/test_parity_gate.py`), the golden's provenance (v2ecoli de5147b @ scipy1.16.3/numpy2.4.6), re-baseline-only-via-deliberate-commit, and the no-co-install rule.
+- [ ] **Step 4: Write `tests/test_ci_config.py`** asserting the CI workflow runs `pytest tests` on 3.12.12, and that `docs/parity-gate.md` documents the re-baseline + no-co-install rules. (Do NOT assert a blocking `parity` job — that's deferred to Phase 2.)
+- [ ] **Step 5: Run** `pytest tests/test_ci_config.py -v`. Expected: PASS.
+- [ ] **Step 6: Open a DRAFT PR** `phase1-extraction` → `main`; confirm the CI fast suite goes green. Do NOT merge (Eran approves merges). Report the PR URL + CI status.
+- [ ] **Step 7: Commit** (`ci: fast-suite CI + local parity-gate docs`).
 
 ---
 
