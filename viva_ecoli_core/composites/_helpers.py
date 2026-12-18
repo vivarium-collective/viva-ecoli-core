@@ -1383,11 +1383,21 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
     seeded per build rather than left at the fallback 0 (#1069)."""
     from viva_ecoli_core.steps.unique_update import UniqueUpdate
 
-    unique_names = list(
-        loader.sim_data.internal_state.unique_molecule
-        .unique_molecule_definitions.keys())
-
     if step_name.startswith('unique_update'):
+        # ``unique_names`` is needed ONLY by this branch, so resolve it here
+        # rather than eagerly at the top: a DB-backed loader
+        # (``LoadSimData.from_param_db``) has no ``sim_data`` attribute, and an
+        # eager read would break every OTHER branch too (e.g. 'division').
+        # For the DB-backed loader the unique-molecule definitions come from the
+        # raw chassis (the same delegate the non-cached getters use); the normal
+        # composite path hands in a ``CachedConfigLoader`` whose mock ``sim_data``
+        # is used directly.
+        sim_data = getattr(loader, 'sim_data', None)
+        if sim_data is None:
+            sim_data = loader._raw_loader('unique_update').sim_data
+        unique_names = list(
+            sim_data.internal_state.unique_molecule
+            .unique_molecule_definitions.keys())
         UNIQUE_PLURAL = {
             'full_chromosome': 'full_chromosomes',
             'chromosome_domain': 'chromosome_domains',
