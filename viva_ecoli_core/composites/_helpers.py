@@ -645,12 +645,12 @@ def _build_declared_emitter(decl: dict, listeners_schema: dict, core,
         out_dir = cfg_in.pop("out_dir", None)
         if out_dir is None:
             # Honour an explicit out_dir override before the workspace default.
-            # The test suite pins V2ECOLI_EMITTER_OUT_DIR to a WORKER-UNIQUE dir
+            # The test suite pins VIVA_ECOLI_CORE_EMITTER_OUT_DIR to a WORKER-UNIQUE dir
             # under pytest-xdist (see tests/conftest.py and #677) so concurrent
             # workers never write into the same hive partition — the destructive
             # _write_configuration partition-delete otherwise races a sibling
             # worker's background .pq.tmp rename.
-            out_dir = os.environ.get("V2ECOLI_EMITTER_OUT_DIR") or None
+            out_dir = os.environ.get("VIVA_ECOLI_CORE_EMITTER_OUT_DIR") or None
         if out_dir is None:
             ws_root = _find_workspace_root()
             out_dir = (str(ws_root / ".pbg" / "parquet-runs")
@@ -667,7 +667,7 @@ def _build_declared_emitter(decl: dict, listeners_schema: dict, core,
         _preset_kwargs = {
             "experiment_id": cfg_in.pop(
                 "experiment_id",
-                os.environ.get("V2ECOLI_EMITTER_EXPERIMENT_ID", "default")),
+                os.environ.get("VIVA_ECOLI_CORE_EMITTER_EXPERIMENT_ID", "default")),
         }
         for _idkey in ("variant", "lineage_seed", "agent_id", "generation"):
             if _idkey in cfg_in:
@@ -978,10 +978,10 @@ def parquet_emitter(*, out_dir: str | None = None,
     and the per-study parquet views read the parquet output directly.
     """
     if out_dir is None:
-        # Honour the V2ECOLI_EMITTER_OUT_DIR override (worker-unique under
+        # Honour the VIVA_ECOLI_CORE_EMITTER_OUT_DIR override (worker-unique under
         # pytest-xdist — see tests/conftest.py and #677) before falling back
         # to the workspace default.
-        out_dir = os.environ.get("V2ECOLI_EMITTER_OUT_DIR") or None
+        out_dir = os.environ.get("VIVA_ECOLI_CORE_EMITTER_OUT_DIR") or None
     if out_dir is None:
         ws_root = _find_workspace_root()
         if ws_root is None:
@@ -992,7 +992,7 @@ def parquet_emitter(*, out_dir: str | None = None,
         out_dir = str(ws_root / ".pbg" / "parquet-runs")
 
     if experiment_id is None:
-        experiment_id = (os.environ.get("V2ECOLI_EMITTER_EXPERIMENT_ID")
+        experiment_id = (os.environ.get("VIVA_ECOLI_CORE_EMITTER_EXPERIMENT_ID")
                          or ("default-" + uuid.uuid4().hex[:8]))
 
     # Build the emitter config dict via the vEcoli-shaped preset so the

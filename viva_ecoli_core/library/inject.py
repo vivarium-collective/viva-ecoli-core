@@ -734,9 +734,9 @@ _SERIALIZER_TAG_RE = re.compile(r"^!\w+\[.*\]$", re.S)
 def _fork_repo_from_env() -> str:
     """Best-effort vEcoli fork checkout for resolving ``!ParameterSerializer``
     tags on the NATIVE path, read from the same env vars a comparison run
-    already sets (``$V2E_VECOLI_DIR`` / ``$VECOLI_REPO``). Empty string when
+    already sets (``$VIVA_ECOLI_CORE_VECOLI_DIR`` / ``$VECOLI_REPO``). Empty string when
     neither is set."""
-    return os.environ.get("V2E_VECOLI_DIR") or os.environ.get("VECOLI_REPO", "")
+    return os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR") or os.environ.get("VECOLI_REPO", "")
 
 
 def _iter_serializer_tags(obj):
@@ -775,7 +775,7 @@ def _deserialize_config_values(obj, fork_repo: str):
     A ``!ParameterSerializer[...]`` tag resolves ONLY against the fork's own
     ``ecoli.library.serialize`` param_store -- the fork provides the calibrated
     VALUES while the native process provides the LOGIC; this is a legitimate
-    native run. The fork is located via ``fork_repo`` (else ``$V2E_VECOLI_DIR``
+    native run. The fork is located via ``fork_repo`` (else ``$VIVA_ECOLI_CORE_VECOLI_DIR``
     / ``$VECOLI_REPO``) and activated the same way
     :func:`_resolve_param_store_seeds` does (evict installed ecoli, fork first on
     path, idempotent registration, restore) so the FORK's param_store -- not an
@@ -803,7 +803,7 @@ def _deserialize_config_values(obj, fork_repo: str):
             f"to resolve them. A !ParameterSerializer[...] tag is resolved "
             f"against the fork's ecoli.library param_store (the fork supplies "
             f"the calibrated VALUES; the native process supplies the LOGIC). "
-            f"Either set $V2E_VECOLI_DIR / $VECOLI_REPO to a vEcoli fork "
+            f"Either set $VIVA_ECOLI_CORE_VECOLI_DIR / $VECOLI_REPO to a vEcoli fork "
             f"checkout, or pre-bake the config to plain floats/Quantities (as "
             f"the repo's *_vecoli_free.json configs do).")
 

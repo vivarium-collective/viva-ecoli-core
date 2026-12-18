@@ -72,7 +72,7 @@ def resolve_out_dir(out_dir: "str | None" = None) -> str:
 #: Set to ``1`` in the environment of a process that runs documents it did not write (compose-api's image for this
 #: package): the batch then loads nothing its config names. Default off, so a person running their own batch
 #: (the workbench's local run, ``viva_ecoli_core-batch``) is unchanged. A document cannot set it.
-UNTRUSTED_DOCUMENTS_ENV = "V2ECOLI_UNTRUSTED_DOCUMENTS"
+UNTRUSTED_DOCUMENTS_ENV = "VIVA_ECOLI_CORE_UNTRUSTED_DOCUMENTS"
 
 #: ``cache_dir`` values that mean "the simulation input viva_ecoli_core ships" in an untrusted process (``out/cache`` is
 #: the default a document leaves when it names none, and no such directory exists where a document is run).
@@ -388,7 +388,7 @@ def link_sim_data(out_dir: str, cache_dir: str) -> "str | None":
     The analyses resolve sim_data by looking for a sweep-local
     ``simData*.cPickle`` FIRST — "the exact pairing, preferred"
     (:func:`viva_ecoli_core.workflow.analysis_runner.resolve_sim_data`) — and only then
-    fall back to ``$V2ECOLI_SIM_DATA`` or a global ``out/kb`` build. A batch runs
+    fall back to ``$VIVA_ECOLI_CORE_SIM_DATA`` or a global ``out/kb`` build. A batch runs
     every lineage from ``cache_dir``, so that cache's pickle IS the exact
     pairing; without this link the flush aborts with "no sim_data pickle under
     <out_dir>" even though the right one is sitting in the cache the run used.

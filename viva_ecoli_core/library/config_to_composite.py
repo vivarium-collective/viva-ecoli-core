@@ -85,7 +85,7 @@ def register_declared_processes(core, config: dict, *, fork_dir: str = "") -> li
     import os, sys
     from viva_ecoli_core.library.ecoli_step import set_current_core
     from viva_ecoli_core.library.vivarium_bridge import wrap_vivarium_process
-    fork = fork_dir or os.environ.get("V2E_VECOLI_DIR", "")
+    fork = fork_dir or os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR", "")
     if fork and fork not in sys.path:
         sys.path.insert(0, fork)
     try:

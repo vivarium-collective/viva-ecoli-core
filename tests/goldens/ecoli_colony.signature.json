@@ -1,6 +1,6 @@
 {
   "meta": {
-    "bundle_verify": "V2ECOLI_SKIP_CACHE_VERIFY=1 (legacy bundle)",
+    "bundle_verify": "VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY=1 (legacy bundle)",
     "cache_bundle": "reference-engine legacy bundle ( <VIVA_ECOLI_SIMDATA_CACHE>)",
     "captured_by": "ported parity.signature() (adds colony digest) driven against the reference engine at source commit",
     "chunk": 10,

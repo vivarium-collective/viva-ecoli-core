@@ -13,10 +13,10 @@ lineage (matching viva_ecoli_core's ``run_multigen_xarray``): each generation ru
 vEcoli Engine to its division point, vEcoli's own ``divide_cell`` splits the state, and
 the followed daughter seeds the next generation's Engine. No process-bigraph division.
 
-Fork-robust: the vEcoli fork is selected by ``V2E_VECOLI_DIR`` (or the ``fork_dir`` arg),
+Fork-robust: the vEcoli fork is selected by ``VIVA_ECOLI_CORE_VECOLI_DIR`` (or the ``fork_dir`` arg),
 imported through the same compiled-``wholecell``-pinning shim the step-decomposed wrapper
 uses (:func:`viva_ecoli_core.library.vecoli_pbg_upstream._ensure_upstream`). Swapping forks is a
-one-knob change: point ``V2E_VECOLI_DIR`` at a different checkout + its matching ParCa
+one-knob change: point ``VIVA_ECOLI_CORE_VECOLI_DIR`` at a different checkout + its matching ParCa
 ``sim_data``.
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ def set_ecolisim_config_file(path: str | None) -> None:
     ``spatial_environment_config``/``variants``/etc. exactly as upstream, so a
     config whose model content can't be expressed as ``swap_processes``/``flow``
     (a multi-agent / spatial-environment model) still runs correctly as one pbg
-    node — for ANY fork selected by ``$V2E_VECOLI_DIR``."""
+    node — for ANY fork selected by ``$VIVA_ECOLI_CORE_VECOLI_DIR``."""
     global _ECOLISIM_CONFIG_FILE
     _ECOLISIM_CONFIG_FILE = path
 
@@ -81,7 +81,7 @@ def _select_variant_params(variants_config: dict, variant_index: int):
     except ImportError as exc:  # not part of this engine; only a config 'variants' block needs it
         raise RuntimeError(
             "config 'variants' need the vEcoli fork's runscripts.create_variants "
-            "on sys.path (V2E_VECOLI_DIR); it is not part of viva_ecoli_core") from exc
+            "on sys.path (VIVA_ECOLI_CORE_VECOLI_DIR); it is not part of viva_ecoli_core") from exc
     param_dicts = parse_variants(cfg)
     idx = variant_index - 1
     if idx >= len(param_dicts):
@@ -133,7 +133,7 @@ def _fixture_skew_message(sim_data_path: str, fork_dir: str | None) -> str:
     """Actionable message for the fixture↔upstream skew — names the cause AND
     the two fixes (pin the checkout to match the fixture, or rebuild the
     fixture) instead of the bare ``AttributeError`` the composer would raise."""
-    checkout = fork_dir or os.environ.get("V2E_VECOLI_DIR", "<V2E_VECOLI_DIR>")
+    checkout = fork_dir or os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR", "<VIVA_ECOLI_CORE_VECOLI_DIR>")
     return (
         f"genuine-vEcoli build failed: the sim_data fixture at "
         f"{sim_data_path!r} predates upstream vEcoli's `modified_proteins` "
@@ -163,7 +163,7 @@ def build_vivarium_ecoli(
 ) -> EngineHandle:
     """Build the genuine upstream vEcoli composite and wrap its vivarium Engine.
 
-    ``fork_dir`` (or ``$V2E_VECOLI_DIR``) selects the vEcoli checkout; ``sim_data_path``
+    ``fork_dir`` (or ``$VIVA_ECOLI_CORE_VECOLI_DIR``) selects the vEcoli checkout; ``sim_data_path``
     is its matching upstream ParCa ``simData.cPickle``. ``initial_overlay`` (a daughter's
     divided ``bulk``/``unique``/``environment``/``boundary``) seeds a non-founder
     generation; ``None`` builds a fresh founder. ``variant`` selects a 1-based grid
@@ -173,7 +173,7 @@ def build_vivarium_ecoli(
     the generation index the fork applies staged shifts on — see below.
     """
     if fork_dir:
-        os.environ["V2E_VECOLI_DIR"] = fork_dir
+        os.environ["VIVA_ECOLI_CORE_VECOLI_DIR"] = fork_dir
     up = _ensure_upstream()
     EcoliSim = up["EcoliSim"]
     from vivarium.core.engine import Engine
@@ -181,7 +181,7 @@ def build_vivarium_ecoli(
     _cfgfile = _ECOLISIM_CONFIG_FILE
     _argv = sys.argv
     _cwd = os.getcwd()
-    _fork = fork_dir or os.environ.get("V2E_VECOLI_DIR")
+    _fork = fork_dir or os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR")
     _saved_sers: dict = {}
     if _cfgfile:
         # Fork-bind vivarium's serializers before ``EcoliSim`` deserializes the

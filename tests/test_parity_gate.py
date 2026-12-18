@@ -21,7 +21,7 @@ def test_baseline_matches_golden(legacy_cache_dir, legacy_bundle_verify_bypass):
 
 def test_colony_matches_golden(legacy_cache_dir, legacy_bundle_verify_bypass, monkeypatch):
     # the colony document names the cache dir; trust it (test-scoped)
-    monkeypatch.setenv("V2ECOLI_TRUST_DOCUMENT_FILES", "1")
+    monkeypatch.setenv("VIVA_ECOLI_CORE_TRUST_DOCUMENT_FILES", "1")
     check_parity("ecoli_colony", COLONY, cache_dir=legacy_cache_dir, **_meta_args(COLONY))
 
 

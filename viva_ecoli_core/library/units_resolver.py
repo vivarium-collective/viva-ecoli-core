@@ -201,7 +201,7 @@ def format_axis_label(base_label: str, unit: Optional[str]) -> str:
     return f"{label} ({unit})".strip()
 
 
-class V2EcoliUnitsResolver:
+class VivaEcoliCoreUnitsResolver:
     """Callable ``path -> unit`` resolver backed by the cached composite index.
 
     Registered onto the Visualization base class so every viva_ecoli_core viz can label
@@ -244,7 +244,7 @@ def units_finalize_figure(fig, axis_units=()):
     base = _base_visualization()
     if base is not None and hasattr(base, "finalize_figure"):
         return base.finalize_figure(fig, axis_units)
-    resolver = V2EcoliUnitsResolver()
+    resolver = VivaEcoliCoreUnitsResolver()
     for ax, which, path in axis_units:
         unit = resolver(path)
         if not unit:

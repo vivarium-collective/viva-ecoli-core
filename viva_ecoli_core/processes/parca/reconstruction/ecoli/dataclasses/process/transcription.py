@@ -2308,7 +2308,7 @@ class Transcription(object):
     # the sim's complex-inclusive monomer_counts production ratio (study
     # parca-02-realized-translation; flag-on gen1 early-accumulation window).
     # These are the REALIZED (not survival-to-start) deficits: rpoBC validates at
-    # phi_sim 0.563 vs the ~0.59 known value. Used when V2E_REALIZED_TRANSLATION
+    # phi_sim 0.563 vs the ~0.59 known value. Used when VIVA_ECOLI_CORE_REALIZED_TRANSLATION
     # == "empirical". Only operons whose limiting cistron is dedicated to one
     # expressed TU are included; shared-cistron ribosomal operons await per-TU
     # attribution and get no correction (1.0) for now. Provisional inline data for
@@ -2327,7 +2327,7 @@ class Transcription(object):
     def _tu_realized_translation_inflation(self, sim_data, cap=3.0, doubling_time=None):
         """EXPERIMENTAL (#996 / Option 1). Per-TU transcription multiplier.
 
-        Two modes, selected by V2E_REALIZED_TRANSLATION:
+        Two modes, selected by VIVA_ECOLI_CORE_REALIZED_TRANSLATION:
           "empirical" -> measured 1/phi_sim per operon (_REALIZED_TRANSLATION_
              PHI_SIM_UPLIFT), 1.0 elsewhere. The realized, not modeled, deficit.
           anything else truthy -> the analytical survival-to-start model below.
@@ -2353,7 +2353,7 @@ class Transcription(object):
         import os as _os
         from viva_ecoli_core.processes.parca.wholecell.utils import units
 
-        if _os.environ.get("V2E_REALIZED_TRANSLATION") == "empirical":
+        if _os.environ.get("VIVA_ECOLI_CORE_REALIZED_TRANSLATION") == "empirical":
             ids = [str(x) for x in self.rna_data["id"]]
             return np.array(
                 [

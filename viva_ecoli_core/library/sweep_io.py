@@ -162,10 +162,10 @@ def analysis_memory_limit() -> str | None:
     """The value for DuckDB ``SET memory_limit`` on an analysis connection, or
     None to keep DuckDB's default.
 
-    Precedence: ``V2E_ANALYSIS_MEMORY_LIMIT`` verbatim (e.g. '8GB'), else ~70% of
+    Precedence: ``VIVA_ECOLI_CORE_ANALYSIS_MEMORY_LIMIT`` verbatim (e.g. '8GB'), else ~70% of
     the cgroup limit (leaving headroom for the process + spill bookkeeping), else
     None."""
-    env = os.environ.get("V2E_ANALYSIS_MEMORY_LIMIT")
+    env = os.environ.get("VIVA_ECOLI_CORE_ANALYSIS_MEMORY_LIMIT")
     if env:
         return env
     n = _container_memory_limit_bytes()
@@ -177,7 +177,7 @@ def analysis_memory_limit() -> str | None:
 def analysis_memory_budget_bytes() -> int | None:
     """The analysis memory budget in bytes (for sizing the worker pool), mirroring
     :func:`analysis_memory_limit`'s precedence. None when unknown."""
-    env = os.environ.get("V2E_ANALYSIS_MEMORY_LIMIT")
+    env = os.environ.get("VIVA_ECOLI_CORE_ANALYSIS_MEMORY_LIMIT")
     if env:
         return _parse_size(env)
     n = _container_memory_limit_bytes()
@@ -208,12 +208,12 @@ def apply_analysis_duckdb_config(conn, *, threads: int | None = None,
 
 
 def analysis_temp_dir(preferred: str | None = None) -> str:
-    """Where an analysis DuckDB spills. ``V2E_DUCKDB_TEMP_DIR`` (env) wins, then
+    """Where an analysis DuckDB spills. ``VIVA_ECOLI_CORE_DUCKDB_TEMP_DIR`` (env) wins, then
     ``preferred`` (a caller's choice, e.g. the Nextflow task's own work dir --
     relative paths resolve against cwd), then the system temp dir. Created if
     missing: DuckDB refuses a temp_directory that does not exist."""
     import os
     import tempfile
-    chosen = os.environ.get("V2E_DUCKDB_TEMP_DIR") or preferred or tempfile.gettempdir()
+    chosen = os.environ.get("VIVA_ECOLI_CORE_DUCKDB_TEMP_DIR") or preferred or tempfile.gettempdir()
     os.makedirs(chosen, exist_ok=True)
     return chosen

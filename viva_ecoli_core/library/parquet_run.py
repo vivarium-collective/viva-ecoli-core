@@ -41,7 +41,7 @@ from viva_ecoli_core.library.sqlite_run import (
 )
 from viva_ecoli_core.library.output_metadata import output_metadata as _get_output_metadata
 
-# Env-gated unique-store emit (V2ECOLI_EMIT_UNIQUE=1): the chromosome-state
+# Env-gated unique-store emit (VIVA_ECOLI_CORE_EMIT_UNIQUE=1): the chromosome-state
 # renderer (scripts/render_chromosome_gif.py) needs per-molecule genomic
 # coordinates that live in the agent's structured ``unique`` numpy arrays —
 # which the plain-dict emit-path filter cannot reach. When enabled we extract
@@ -52,7 +52,7 @@ from viva_ecoli_core.library.output_metadata import output_metadata as _get_outp
 # domain tree; it is FLATTENED row-major to a 1-D ``list<int>`` of length
 # ``2*n_domain`` (aligned to ``chromosome_domain__domain_index``) so the renderer
 # can place daughter-strand RNAPs on the replication bubbles, not just the rim.
-_EMIT_UNIQUE = os.environ.get("V2ECOLI_EMIT_UNIQUE", "") not in ("", "0", "false", "False")
+_EMIT_UNIQUE = os.environ.get("VIVA_ECOLI_CORE_EMIT_UNIQUE", "") not in ("", "0", "false", "False")
 _UNIQUE_EMIT_SPEC = {
     "active_RNAP": ["coordinates", "domain_index"],
     "active_replisome": ["coordinates", "domain_index"],
@@ -281,7 +281,7 @@ def run_multigen_parquet(
         _merge_into(emit_schema, _build_emit_schema(root_leaves))
     if _EMIT_UNIQUE:
         _merge_into(emit_schema, _unique_emit_schema())
-        print("[multigen_parquet] V2ECOLI_EMIT_UNIQUE=1 -> emitting unique "
+        print("[multigen_parquet] VIVA_ECOLI_CORE_EMIT_UNIQUE=1 -> emitting unique "
               "coordinate columns: "
               + ", ".join(f"{m}__{a}" for m, aa in _UNIQUE_EMIT_SPEC.items() for a in aa))
     out_dir = str(Path(out_dir).resolve())

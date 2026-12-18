@@ -24,7 +24,7 @@ simulator: every declared port renders (from ``_inputs``), but only ports whose
 topologies render as un-wired ports (Phase 2 resolves those). Nodes are badged
 ``_draft: True`` — this is the config's declared structure, not a built cell.
 
-``fork_dir`` (or ``$V2E_VECOLI_DIR``) is used only to enrich each node with the
+``fork_dir`` (or ``$VIVA_ECOLI_CORE_VECOLI_DIR``) is used only to enrich each node with the
 real registered class address + docstring; the graph shape needs no fork.
 """
 
@@ -62,7 +62,7 @@ def _normalize_path(path: Any) -> "list[str] | None":
 def _fork_registries(fork_dir: str):
     """Import the fork's ``(process_registry, topology_registry)`` once.
 
-    ``fork_dir``/``$V2E_VECOLI_DIR`` selects the vEcoli checkout. Returns
+    ``fork_dir``/``$VIVA_ECOLI_CORE_VECOLI_DIR`` selects the vEcoli checkout. Returns
     ``(None, None)`` when no fork is available or the import fails — every
     caller degrades gracefully, so the graph shape is identical fork-less.
     """
@@ -70,7 +70,7 @@ def _fork_registries(fork_dir: str):
         import os
         import sys
 
-        fork = fork_dir or os.environ.get("V2E_VECOLI_DIR", "")
+        fork = fork_dir or os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR", "")
         if fork and fork not in sys.path:
             sys.path.insert(0, fork)
         import ecoli.processes  # noqa: F401 — registers the process classes

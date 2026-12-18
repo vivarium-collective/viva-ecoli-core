@@ -27,7 +27,7 @@ Usage in a viva_munk document::
 Files the config names. A document can name any path, and a service that runs
 documents its users upload (compose-api) runs them with the uploaded files beside
 them, so EcoliWCM loads a file its config names only when the person running the
-process has set ``V2ECOLI_TRUST_DOCUMENT_FILES=1`` (``TRUST_DOCUMENT_FILES_ENV``)
+process has set ``VIVA_ECOLI_CORE_TRUST_DOCUMENT_FILES=1`` (``TRUST_DOCUMENT_FILES_ENV``)
 in its environment, and otherwise raises ``UntrustedFileError``:
 
 * ``cache_dir`` (``''`` means ``out/cache``): a cache built beforehand by
@@ -293,7 +293,7 @@ class EcoliWCM(Process):
 
     config_schema = {
         # The simulation input: 'packaged', or a prebuilt cache directory ('' = out/cache) that is loaded only with
-        # V2ECOLI_TRUST_DOCUMENT_FILES=1 in the environment (see the module docstring).
+        # VIVA_ECOLI_CORE_TRUST_DOCUMENT_FILES=1 in the environment (see the module docstring).
         'cache_dir':      {'_type': 'string', '_default': ''},
         # With cache_dir 'packaged': {transcription unit id: synthesis probability} to fix in the built input. Held as
         # the document wrote it, and serialized as it is (viva_ecoli_core/types/perturbation_map.py): a typed map would coerce a

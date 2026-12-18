@@ -69,4 +69,4 @@ def legacy_bundle_verify_bypass(monkeypatch):
     The legacy bundle's stored fingerprint predates the INPUT_FILES prune (and was
     computed over legacy paths), so verify_cache_version cannot pass on it.
     """
-    monkeypatch.setenv("V2ECOLI_SKIP_CACHE_VERIFY", "1")
+    monkeypatch.setenv("VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY", "1")

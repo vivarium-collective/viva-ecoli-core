@@ -23,8 +23,8 @@ a throwaway ``Composite`` first.
 ``reference_repo`` is the fork as an explicit, declared composite param (spec
 §5) — a repo/commit locally, or a git ref for the sms-api build — threaded into
 the engine builder's ``fork_dir`` and recorded in run provenance, instead of
-relying on the ambient ``$V2E_VECOLI_DIR`` env var. Empty (default) falls back
-to ``$V2E_VECOLI_DIR`` for interactive/local convenience.
+relying on the ambient ``$VIVA_ECOLI_CORE_VECOLI_DIR`` env var. Empty (default) falls back
+to ``$VIVA_ECOLI_CORE_VECOLI_DIR`` for interactive/local convenience.
 """
 
 from __future__ import annotations
@@ -38,13 +38,13 @@ from viva_ecoli_core.core import build_core
 
 # Local fallback for the genuine-vEcoli ParCa simData when ``cache_dir`` has no
 # simData.cPickle. Mirrors scripts/run_comparison_ensemble.py's
-# A caller may point at an explicit simData via $V2E_UPSTREAM_SIMDATA; there is
+# A caller may point at an explicit simData via $VIVA_ECOLI_CORE_UPSTREAM_SIMDATA; there is
 # no hardcoded developer-path fallback (issue #131).
-_UPSTREAM_SIMDATA_FALLBACK = os.environ.get("V2E_UPSTREAM_SIMDATA", "")
+_UPSTREAM_SIMDATA_FALLBACK = os.environ.get("VIVA_ECOLI_CORE_UPSTREAM_SIMDATA", "")
 
 
 def _resolve_sim_data_path(cache_dir: str) -> str:
-    """<cache_dir>/simData.cPickle, else $V2E_UPSTREAM_SIMDATA, else the
+    """<cache_dir>/simData.cPickle, else $VIVA_ECOLI_CORE_UPSTREAM_SIMDATA, else the
     (possibly not-yet-existing) cache candidate.
 
     Returns a path WITHOUT requiring it to exist — document construction
@@ -70,7 +70,7 @@ def _resolve_fork_config(reference_repo: str, fork_config: str | None):
     if not fork_config:
         return None, None
     from viva_ecoli_core._compare.config_adapter import resolve_vecoli_config_local
-    fork_dir = reference_repo or os.environ.get("V2E_VECOLI_DIR", "")
+    fork_dir = reference_repo or os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR", "")
     resolved = resolve_vecoli_config_local(fork_config, fork_dir)
     swap_processes = resolved.get("swap_processes") or None
     flow = resolved.get("flow") or None
@@ -102,9 +102,9 @@ def _resolve_fork_config(reference_repo: str, fork_config: str | None):
             "default": "",
             "description": (
                 "vEcoli fork checkout path (local) or git ref (sms-api build) "
-                "— an EXPLICIT, declared param (not the ambient $V2E_VECOLI_DIR "
+                "— an EXPLICIT, declared param (not the ambient $VIVA_ECOLI_CORE_VECOLI_DIR "
                 "env var), so retargeting a fork is one param that lands in the "
-                "run's provenance. Empty = fall back to $V2E_VECOLI_DIR."
+                "run's provenance. Empty = fall back to $VIVA_ECOLI_CORE_VECOLI_DIR."
             ),
         },
         "condition": {
@@ -230,7 +230,7 @@ def vecoli(
     Args:
         core: bigraph-schema core. If None, one is created via build_core().
         reference_repo: vEcoli fork path/git ref (spec §5's explicit fork
-            param). Empty falls back to ``$V2E_VECOLI_DIR``.
+            param). Empty falls back to ``$VIVA_ECOLI_CORE_VECOLI_DIR``.
         condition: vEcoli growth condition.
         seed: RNG seed.
         fork_config: optional vEcoli config JSON path driving a process swap.
@@ -268,17 +268,17 @@ def vecoli(
         # variants from this file. Resolve relative to the fork checkout.
         cfg_path = whole_config
         if not os.path.isabs(cfg_path):
-            base = reference_repo or os.environ.get("V2E_VECOLI_DIR", "")
+            base = reference_repo or os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR", "")
             cfg_path = os.path.join(base, cfg_path)
         # Fail LOUDLY when the config can't be found rather than silently
         # handing EcoliSim a nonexistent path and running on defaults (issue
-        # #131). A relative whole_config with no reference_repo / $V2E_VECOLI_DIR
+        # #131). A relative whole_config with no reference_repo / $VIVA_ECOLI_CORE_VECOLI_DIR
         # is the common way this happened.
         if not os.path.isfile(cfg_path):
             raise FileNotFoundError(
                 f"whole_config {whole_config!r} resolved to {cfg_path!r}, which "
                 f"does not exist. Pass an absolute path, or set reference_repo / "
-                f"$V2E_VECOLI_DIR so a relative config path resolves against your "
+                f"$VIVA_ECOLI_CORE_VECOLI_DIR so a relative config path resolves against your "
                 f"vEcoli checkout.")
         set_ecolisim_config_file(cfg_path)
         swap_processes, flow = None, None      # native path, not swap

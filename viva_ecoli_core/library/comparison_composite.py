@@ -256,7 +256,7 @@ def vecoli_address(commit: str, repo: str = 'CovertLab/vEcoli',
                    entry: str = VECOLI_ENTRY) -> str:
     """The pinned implementation the comparison runs against.
 
-    Replaces the ``V2E_VECOLI_DIR`` environment variable and the empty
+    Replaces the ``VIVA_ECOLI_CORE_VECOLI_DIR`` environment variable and the empty
     ``commit:`` in the declaration — the address names *which* vEcoli, and
     which entrypoint in it, rather than whatever happens to be checked out.
     """

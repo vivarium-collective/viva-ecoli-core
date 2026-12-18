@@ -120,7 +120,7 @@ def resolve_vecoli_config_local(config_path: str, fork_dir: str) -> dict[str, An
     """Resolve a vEcoli fork config WITHOUT needing the fork's own venv.
 
     ``resolve_vecoli_config`` shells out to ``<fork>/.venv/bin/python`` to honour
-    the fork's loader. In the viva_ecoli_core image the upstream clone (``V2E_VECOLI_DIR``)
+    the fork's loader. In the viva_ecoli_core image the upstream clone (``VIVA_ECOLI_CORE_VECOLI_DIR``)
     is SOURCE-ONLY (no venv), so this resolves the fork's config with viva_ecoli_core's
     OWN inheritance loader instead (identical merge semantics), keyed off the
     config's directory inside the fork. ``config_path`` may be absolute or
@@ -140,7 +140,7 @@ def resolve_vecoli_config_local(config_path: str, fork_dir: str) -> dict[str, An
             return _apply_default_port_units(json.load(fh))
 
 
-VECOLI_REPO = os.environ.get("V2E_VECOLI_DIR") or os.environ.get("VIVA_ECOLI_VECOLI_DIR") or ""
+VECOLI_REPO = os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR") or os.environ.get("VIVA_ECOLI_VECOLI_DIR") or ""
 VECOLI_PYTHON = f"{VECOLI_REPO}/.venv/bin/python"
 
 
@@ -150,7 +150,7 @@ def resolve_vecoli_config(config_path: str,
     own loader, returning the fully-merged dict."""
     if not vecoli_repo:
         raise RuntimeError(
-            "resolve_vecoli_config needs a vEcoli checkout: set $V2E_VECOLI_DIR "
+            "resolve_vecoli_config needs a vEcoli checkout: set $VIVA_ECOLI_CORE_VECOLI_DIR "
             "(or $VIVA_ECOLI_VECOLI_DIR) or pass vecoli_repo=.")
     vecoli_python = f"{vecoli_repo}/.venv/bin/python"
     snippet = (

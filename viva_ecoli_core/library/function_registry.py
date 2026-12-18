@@ -32,21 +32,21 @@ from viva_ecoli_core.types.quantity import ureg as _pint_units
 # The ppGpp->synthesis coupling (``synth_prob_from_ppgpp`` below) uses the cell's
 # REAL instantaneous growth rate, computed from the mass trajectory in Metabolism,
 # instead of the fitted ppGpp->growth curve. This is the default; set
-# ``V2E_GROWTH_LAW=fitted`` to restore the original fitted law. Adopted per the
+# ``VIVA_ECOLI_CORE_GROWTH_LAW=fitted`` to restore the original fitted law. Adopted per the
 # growth-rate-control investigation (upgrade_decision: emergent-growth-law = GO):
 # the fitted law is not load-bearing for stability and the emergent law gives a
 # bounded, nutrient-dependent ppGpp set-point.
 #
 # NOTE: the growth rate is shared module state, so this assumes ONE agent per
 # process (the single-lineage multigen path). A multi-agent colony would need a
-# per-agent growth state; use V2E_GROWTH_LAW=fitted there until that lands.
-_EMERGENT_GROWTH_EMA = float(os.environ.get("V2E_EMERGENT_GROWTH_EMA", "0.05"))
+# per-agent growth state; use VIVA_ECOLI_CORE_GROWTH_LAW=fitted there until that lands.
+_EMERGENT_GROWTH_EMA = float(os.environ.get("VIVA_ECOLI_CORE_EMERGENT_GROWTH_EMA", "0.05"))
 _emergent_growth = {"value": None, "prev_mass": None}
 
 
 def growth_law_mode() -> str:
     """``"emergent"`` (default) or ``"fitted"`` (restore the original law)."""
-    return (os.environ.get("V2E_GROWTH_LAW") or "emergent").strip().lower()
+    return (os.environ.get("VIVA_ECOLI_CORE_GROWTH_LAW") or "emergent").strip().lower()
 
 
 def record_emergent_growth(cell_mass_fg, dt_s) -> None:
@@ -1146,7 +1146,7 @@ def synth_prob_from_ppgpp_factory(exp_free, exp_ppgpp,
 
         # Emergent growth law (default): use the cell's real growth rate from the
         # mass trajectory; fall back to the fitted ppGpp->growth curve during init
-        # (before any real growth) or when V2E_GROWTH_LAW=fitted.
+        # (before any real growth) or when VIVA_ECOLI_CORE_GROWTH_LAW=fitted.
         g_emergent = emergent_growth_rate() if growth_law_mode() != "fitted" else None
         if g_emergent is not None and g_emergent > 0:
             growth = float(g_emergent)

@@ -73,7 +73,7 @@ def prewarm_lineage_pool(core: Any, n_workers: int | None) -> Any:
     straight through to ``get_or_create_runtime``, which falls through to the cluster-derived
     ``RAY_SHARDS_DEFAULT`` env var. Pass a concrete int only to deliberately override that.
 
-    Skipped (a no-op returning ``core`` unchanged) when ``V2ECOLI_SKIP_RAY_PREWARM`` is set:
+    Skipped (a no-op returning ``core`` unchanged) when ``VIVA_ECOLI_CORE_SKIP_RAY_PREWARM`` is set:
     contexts that only INDEX/build composite documents and never resolve a ``ray:`` address --
     the vivarium-workbench publish and its env-worker composite discovery -- BUILD this
     generator (to read its ``default_n_steps``/topology), which runs this prewarm and would
@@ -89,7 +89,7 @@ def prewarm_lineage_pool(core: Any, n_workers: int | None) -> Any:
 
     if n_workers is not None and n_workers < 1:
         raise ValueError(f"prewarm_lineage_pool: n_workers must be >= 1, got {n_workers}")
-    if os.environ.get("V2ECOLI_SKIP_RAY_PREWARM"):
+    if os.environ.get("VIVA_ECOLI_CORE_SKIP_RAY_PREWARM"):
         return core
     from process_bigraph.protocols.ray import get_or_create_runtime
 

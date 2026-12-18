@@ -306,7 +306,7 @@ def sim_data_ref(cache_dir: str | None = None,
     that gap. Precedence, most explicit first:
       1. ``sim_data_uri`` — an explicit path/URI the caller knows (e.g. the
          dispatch's staged S3 cache). Recorded verbatim.
-      2. ``$V2ECOLI_SIM_DATA`` — the same override the analysis side honors.
+      2. ``$VIVA_ECOLI_CORE_SIM_DATA`` — the same override the analysis side honors.
       3. ``$RAY_STAGE_S3`` / ``$CONTAINER_STAGE_S3`` + ``simData.cPickle`` — the
          S3 cache a remote dispatch staged from (resolvable off-node).
       4. ``cache_dir/simData.cPickle`` — the local build (a local sim's cache is
@@ -316,9 +316,9 @@ def sim_data_ref(cache_dir: str | None = None,
     import os as _os
     if sim_data_uri:
         return {"uri": sim_data_uri, "source": "explicit"}
-    env = _os.environ.get("V2ECOLI_SIM_DATA")
+    env = _os.environ.get("VIVA_ECOLI_CORE_SIM_DATA")
     if env:
-        return {"uri": env, "source": "V2ECOLI_SIM_DATA"}
+        return {"uri": env, "source": "VIVA_ECOLI_CORE_SIM_DATA"}
     stage = _os.environ.get("RAY_STAGE_S3") or _os.environ.get("CONTAINER_STAGE_S3")
     if stage:
         return {"uri": stage.rstrip("/") + "/simData.cPickle", "source": "stage_s3"}
@@ -362,7 +362,7 @@ def model_config_from_configs(configs: dict | None) -> dict:
 #: the project's own prefixes for its settings: a setting with one is caught even when the code
 #: builds its name at run time, which a scan of the source cannot see. Every other setting is
 #: found by the scan (env_names_read), so no module's settings need listing here.
-MODEL_ENV_PREFIXES = ("V2ECOLI_", "V2E_")
+MODEL_ENV_PREFIXES = ("VIVA_ECOLI_CORE_",)
 #: the simulation's own code: the settings it reads from the environment are the model's.
 #: (Elsewhere the package also reads cloud credentials and cluster settings.)
 MODEL_CODE = ("viva_ecoli_core/processes", "viva_ecoli_core/steps", "viva_ecoli_core/composites", "viva_ecoli_core/library",
@@ -371,9 +371,9 @@ MODEL_CODE = ("viva_ecoli_core/processes", "viva_ecoli_core/steps", "viva_ecoli_
 SECRET_ENV = re.compile(r"(^|_)(KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIALS?|COOKIE)(_|$)")
 #: recorded, but they say where things go or how the machine runs, not what is simulated: a
 #: replay does not set them again
-INFRA_ENV = ("V2ECOLI_EMITTER_", "V2ECOLI_SKIP_CACHE_VERIFY", "V2E_VECOLI_DIR", "V2E_ROOT",
-             "V2E_DUCKDB_TEMP_DIR", "V2E_ANALYSIS_", "V2E_RAY_", "V2ECOLI_SKIP_RAY_PREWARM",
-             "V2ECOLI_PARCA_CACHE_DIR", "V2E_REQUIRE_CLEAN_CHAIN", "V2E_UPSTREAM_SIMDATA",
+INFRA_ENV = ("VIVA_ECOLI_CORE_EMITTER_", "VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY", "VIVA_ECOLI_CORE_VECOLI_DIR", "VIVA_ECOLI_CORE_ROOT",
+             "VIVA_ECOLI_CORE_DUCKDB_TEMP_DIR", "VIVA_ECOLI_CORE_ANALYSIS_", "VIVA_ECOLI_CORE_RAY_", "VIVA_ECOLI_CORE_SKIP_RAY_PREWARM",
+             "VIVA_ECOLI_CORE_PARCA_CACHE_DIR", "VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN", "VIVA_ECOLI_CORE_UPSTREAM_SIMDATA",
              "AWS_", "CONTAINER_STAGE_", "RAY_STAGE_", "IMAGE_GIT_", "SLURM_", "PBG_RESULTS_DIR",
              "VIVARIUM_WORKBENCH_SWEEP_DIR", "VECOLI_REPO", "DEBUG_GC", "V2PARCA_N_SEEDS")
 _ENV_READ = re.compile(r"""(?:environ(?:\.get|\.setdefault|\.pop)?\s*[\[(]\s*|getenv\(\s*)['"]([A-Z][A-Z0-9_]+)['"]""")

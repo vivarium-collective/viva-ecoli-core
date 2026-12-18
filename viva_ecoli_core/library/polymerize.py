@@ -23,7 +23,7 @@ imports from it from multiple Process modules. This vendored copy:
 
 numba is an **optional** dependency. The ``njit`` decorator below is
 import-guarded: when numba is not installed (or is disabled via the
-``V2ECOLI_DISABLE_NUMBA`` environment variable) it degrades to a no-op and the
+``VIVA_ECOLI_CORE_DISABLE_NUMBA`` environment variable) it degrades to a no-op and the
 *identical* kernel bodies run as pure Python/numpy. The fallback is bit-for-bit
 identical to the compiled path (the algorithm is deterministic integer logic),
 so numba only ever buys speed, never correctness.
@@ -45,7 +45,7 @@ import numpy as np
 # Optional numba acceleration.
 #
 # numba is an OPTIONAL dependency. When it is installed (and not disabled via
-# the ``V2ECOLI_DISABLE_NUMBA`` env var) the kernels below are JIT-compiled to
+# the ``VIVA_ECOLI_CORE_DISABLE_NUMBA`` env var) the kernels below are JIT-compiled to
 # native code. When it is unavailable, ``njit`` degrades to a no-op decorator
 # and the *identical* function bodies run as pure Python/numpy — a bit-for-bit
 # fallback (the algorithm is deterministic integer logic). Nothing in viva_ecoli_core
@@ -57,7 +57,7 @@ import numpy as np
 # cannot silently overflow when the loop runs un-JITed.
 # --------------------------------------------------------------------------- #
 
-if os.environ.get("V2ECOLI_DISABLE_NUMBA"):
+if os.environ.get("VIVA_ECOLI_CORE_DISABLE_NUMBA"):
     numba = None  # type: ignore[assignment]
 else:
     try:

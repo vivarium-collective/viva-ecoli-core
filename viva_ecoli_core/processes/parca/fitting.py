@@ -773,7 +773,7 @@ def fitExpression(
         fit_cistron_expression
     )
 
-    # EXPERIMENTAL (opt-in, V2E_REALIZED_TRANSLATION): #996 / Option 1. The sim
+    # EXPERIMENTAL (opt-in, VIVA_ECOLI_CORE_REALIZED_TRANSLATION): #996 / Option 1. The sim
     # makes a cistron translatable only once the polymerase passes its start, and
     # degrades incomplete transcripts (polypeptide_initiation / rna_degradation),
     # so the 3'-most cistron of a multi-gene unit on a short-half-life mRNA is
@@ -792,7 +792,7 @@ def fitExpression(
     # unchanged.
     import os as _os
 
-    if _os.environ.get("V2E_REALIZED_TRANSLATION") and apply_realized_translation:
+    if _os.environ.get("VIVA_ECOLI_CORE_REALIZED_TRANSLATION") and apply_realized_translation:
         # condition-aware phi (#1008): evaluate the elongation rate at THIS
         # condition's doubling time, so the realized-translation deficit tracks
         # the medium-dependent RNAP elongation rate (worse in slow media).
@@ -1021,7 +1021,7 @@ def expressionConverge(
             )
             raise Exception("Fitting did not converge")
 
-    # EXPERIMENTAL (opt-in, V2E_REALIZED_TRANSLATION): #996 / Option 1. Apply the
+    # EXPERIMENTAL (opt-in, VIVA_ECOLI_CORE_REALIZED_TRANSLATION): #996 / Option 1. Apply the
     # realized-translation uplift as a SINGLE post-convergence pass, never inside
     # the iteration loop above. Iterating with the uplift compounds it across
     # iterations and destabilizes some TF-condition fits -- their mRNA expression
@@ -1033,7 +1033,7 @@ def expressionConverge(
     # Transcription._tu_realized_translation_inflation). Off by default.
     import os as _os
 
-    if _os.environ.get("V2E_REALIZED_TRANSLATION"):
+    if _os.environ.get("VIVA_ECOLI_CORE_REALIZED_TRANSLATION"):
         expression = setInitialRnaExpression(sim_data, expression, doubling_time)
         bulkContainer = createBulkContainer(sim_data, expression, doubling_time)
         avgCellDryMassInit, fitAvgSolubleTargetMolMass = (

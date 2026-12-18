@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 #: ``true`` / ``yes`` / ``on``) in CI or a debugging run to make broken steps
 #: fail loud without editing code. Read at invoke time so it can be toggled per
 #: run. See ``_strict_env``.
-_STRICT_ENV = "V2E_STRICT_STEPS"
+_STRICT_ENV = "VIVA_ECOLI_CORE_STRICT_STEPS"
 
 # Classes that have already had one swallowed-update warning emitted in this
 # process. One line per class, not per tick: a per-tick listener that trips on
@@ -34,7 +34,7 @@ _SWALLOW_WARNED: set[str] = set()
 
 
 def _strict_env() -> bool:
-    """True when ``V2E_STRICT_STEPS`` is set to a truthy value."""
+    """True when ``VIVA_ECOLI_CORE_STRICT_STEPS`` is set to a truthy value."""
     return os.environ.get(_STRICT_ENV, "").strip().lower() in {
         "1",
         "true",
@@ -69,7 +69,7 @@ class V2Step(Step):
 
     #: When True, an exception raised by ``update()`` propagates instead of
     #: being replaced by an empty update. Set on orchestrator steps. Strict
-    #: mode can also be forced process-wide with the ``V2E_STRICT_STEPS`` env
+    #: mode can also be forced process-wide with the ``VIVA_ECOLI_CORE_STRICT_STEPS`` env
     #: var (see ``_STRICT_ENV``) without editing the class.
     raise_update_errors: bool = False
 
@@ -88,7 +88,7 @@ class V2Step(Step):
         full traceback is logged at ERROR with the step's identity on every
         occurrence, so a broken step is distinguishable from one with nothing
         to say. Strict mode (``raise_update_errors`` on the class, or the
-        ``V2E_STRICT_STEPS`` env var) re-raises the original exception instead.
+        ``VIVA_ECOLI_CORE_STRICT_STEPS`` env var) re-raises the original exception instead.
 
         One exception is NEVER swallowed, regardless of strict mode (#902): a
         ``StaleCacheError`` means the cache on disk no longer matches the
@@ -129,7 +129,7 @@ def _log_swallowed(cls: type, exc: BaseException) -> None:
     logger.error(
         "%s.update() raised %s and was swallowed (replaced by {}); the step "
         "contributed no update this tick. Set raise_update_errors on the class "
-        "or V2E_STRICT_STEPS=1 to re-raise instead.",
+        "or VIVA_ECOLI_CORE_STRICT_STEPS=1 to re-raise instead.",
         key,
         type(exc).__name__,
         exc_info=exc,

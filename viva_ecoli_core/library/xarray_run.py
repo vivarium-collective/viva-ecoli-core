@@ -53,7 +53,7 @@ _KNOWN_VECTOR_LEAVES: set[str] = {
 }
 
 
-# Env-gated unique-store emit (V2ECOLI_EMIT_UNIQUE=1): mirror of the
+# Env-gated unique-store emit (VIVA_ECOLI_CORE_EMIT_UNIQUE=1): mirror of the
 # parquet_run path. The chromosome-state renderer needs per-molecule genomic
 # coordinates that live in the agent's structured ``unique`` numpy arrays --
 # which the plain view filter cannot reach. When enabled we extract the named
@@ -63,7 +63,7 @@ _KNOWN_VECTOR_LEAVES: set[str] = {
 # domain tree) is FLATTENED row-major to a 1-D list<int> aligned to
 # ``chromosome_domain__domain_index`` so the renderer can place daughter-strand
 # RNAPs on the replication bubbles, not just the rim.
-_EMIT_UNIQUE = os.environ.get("V2ECOLI_EMIT_UNIQUE", "") not in ("", "0", "false", "False")
+_EMIT_UNIQUE = os.environ.get("VIVA_ECOLI_CORE_EMIT_UNIQUE", "") not in ("", "0", "false", "False")
 _UNIQUE_EMIT_SPEC = {
     "active_RNAP": ["coordinates", "domain_index"],
     "active_replisome": ["coordinates", "domain_index"],

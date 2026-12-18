@@ -866,7 +866,7 @@ class Metabolism(Step):
         # Emergent growth law (default): record the cell's real instantaneous
         # growth rate from the mass trajectory so the ppGpp->synthesis coupling
         # (transcription.synth_prob_from_ppgpp) uses it in place of the fitted
-        # ppGpp->growth curve. Set V2E_GROWTH_LAW=fitted to restore the old law.
+        # ppGpp->growth curve. Set VIVA_ECOLI_CORE_GROWTH_LAW=fitted to restore the old law.
         from viva_ecoli_core.library.function_registry import record_emergent_growth
         record_emergent_growth(cell_mass.magnitude, float(timestep))
 

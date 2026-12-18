@@ -648,7 +648,7 @@ def candidate_repo_roots() -> list[str]:
     # site-packages, where `models/` is not shipped. The failure surfaced as
     # "INPUT_FILES entry does not exist ... tried roots: ['…/site-packages']",
     # which reads like a renamed data file rather than an unresolved workspace.
-    declared = os.environ.get("V2E_ROOT", "").strip()
+    declared = os.environ.get("VIVA_ECOLI_CORE_ROOT", "").strip()
     if declared and os.path.isdir(declared):
         roots.append(declared)
     global _root_lookup_error
@@ -740,13 +740,13 @@ def compute_cache_version(repo_root: str | None = None,
             # (#686 A1); keep the renamed/deleted hypothesis as the fallback.
             workspace_hint = ""
             if (repo_root is None and _root_lookup_error is not None
-                    and not os.environ.get("V2E_ROOT", "").strip()):
+                    and not os.environ.get("VIVA_ECOLI_CORE_ROOT", "").strip()):
                 workspace_hint = (
                     f" No workspace.yaml was found walking up from "
                     f"{os.getcwd()!r} ({_root_lookup_error}), so only the "
                     f"package root was searched, where this data file is not "
                     f"shipped. If you are deliberately running outside a "
-                    f"workspace, set V2ECOLI_SKIP_CACHE_VERIFY=1; if you "
+                    f"workspace, set VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY=1; if you "
                     f"expected a workspace here, that unresolved root is the "
                     f"thing to fix. Otherwise:"
                 )
@@ -883,7 +883,7 @@ def verify_cache_version(cache_dir: str, repo_root: str | None = None,
     guards then run on the stored chain: (a) a schema-3 cache with no chain at
     all is stale (its chassis provenance was never recorded); (b) any chain
     layer that is ``dirty`` or has a null ``commit`` WARNs loudly by default and
-    hard-fails when ``require_clean_chain`` (or ``$V2E_REQUIRE_CLEAN_CHAIN``) is
+    hard-fails when ``require_clean_chain`` (or ``$VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN``) is
     set; (c) ``expected_chassis={"commit": ...}`` fails if the chain's chassis
     layer was built from a different commit — the chain-level mirror of
     ``expected_build_params``.
@@ -960,11 +960,11 @@ def verify_cache_version(cache_dir: str, repo_root: str | None = None,
             # (new_gene_cache, variant_cache, build_condition_cache,
             # run_comparison_ensemble, …) do not declare their sources yet, and a
             # hard failure here would reject every one of their caches on load.
-            # CD campaigns that require a clean chain set $V2E_REQUIRE_CLEAN_CHAIN
+            # CD campaigns that require a clean chain set $VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN
             # (or pass require_clean_chain=True) and DO hard-fail — which is what
             # catches the stale-chassis incident this design targets.
             require_clean = (require_clean_chain
-                             or bool(os.environ.get("V2E_REQUIRE_CLEAN_CHAIN")))
+                             or bool(os.environ.get("VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN")))
             msg = _rebuild_message(
                 cache_dir,
                 reason="chain-bearing cache has an empty/absent "
@@ -1000,7 +1000,7 @@ def verify_cache_version(cache_dir: str, repo_root: str | None = None,
         dirty_layers = _dirty_chain_layers(stored.derived_from)
         if dirty_layers:
             require_clean = (require_clean_chain
-                             or bool(os.environ.get("V2E_REQUIRE_CLEAN_CHAIN")))
+                             or bool(os.environ.get("VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN")))
             message = _dirty_chain_message(cache_dir, dirty_layers, require_clean)
             if require_clean:
                 raise StaleCacheError(message)
@@ -1137,12 +1137,12 @@ def _dirty_chain_message(cache_dir: str, dirty_layers: list[dict],
             f"dirty={item['dirty']} — {item['reason']}")
     if hard:
         lines.append(
-            "require_clean_chain / $V2E_REQUIRE_CLEAN_CHAIN is set: a cache "
+            "require_clean_chain / $VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN is set: a cache "
             "derived from a dirty/unversioned chassis is not reproducible.")
     else:
         lines.append(
             "This cache's lineage cannot be pinned to clean commits. Set "
-            "require_clean_chain=True or $V2E_REQUIRE_CLEAN_CHAIN to make this "
+            "require_clean_chain=True or $VIVA_ECOLI_CORE_REQUIRE_CLEAN_CHAIN to make this "
             "a hard error.")
     return "\n".join(lines)
 

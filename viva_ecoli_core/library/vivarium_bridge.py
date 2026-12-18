@@ -114,7 +114,7 @@ def _deserialize_v1_params(params):
     # (expensive, module-swapping) fork activation entirely for them.
     if not _has_serializer_tags(params):
         return params
-    fork = os.environ.get("V2E_VECOLI_DIR")
+    fork = os.environ.get("VIVA_ECOLI_CORE_VECOLI_DIR")
     fork = os.path.abspath(os.path.expanduser(fork)) if fork else None
     saved, fork_added = {}, False
     try:

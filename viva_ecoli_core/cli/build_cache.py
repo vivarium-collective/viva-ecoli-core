@@ -70,7 +70,7 @@ def _cache_is_valid(cache_dir: str) -> bool:
 
     Runs the same ``verify_cache_version`` the sim load path runs. Used by
     ``--if-stale`` to skip a redundant rebuild — the a1 fingerprint (with
-    ``$V2E_ROOT`` pinning the source tree) makes "valid for this process" the
+    ``$VIVA_ECOLI_CORE_ROOT`` pinning the source tree) makes "valid for this process" the
     same answer another session gets, so two sessions that both "rebuild the
     cache" converge instead of ping-ponging each other's out/cache. Checks
     code/inputs compatibility only, not the requested strain/condition

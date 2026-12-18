@@ -335,9 +335,9 @@ class ChromosomeReplication(Step):
         # Normal(1.0, d_period_cv) * D_period (seeded via self.random_state, so it is
         # reproducible per seed), routing biologically-motivated noise into the ACTIVE
         # trigger. Default 0.0 leaves baseline behaviour byte-identical; the env var
-        # V2E_D_PERIOD_CV overrides it for the controlled before/after experiment.
+        # VIVA_ECOLI_CORE_D_PERIOD_CV overrides it for the controlled before/after experiment.
         self.d_period_cv = float(
-            os.environ.get("V2E_D_PERIOD_CV", self.parameters.get("d_period_cv", 0.0))
+            os.environ.get("VIVA_ECOLI_CORE_D_PERIOD_CV", self.parameters.get("d_period_cv", 0.0))
         )
 
         self.emit_unique = self.parameters.get("emit_unique", True)

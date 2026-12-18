@@ -83,7 +83,7 @@ def _resolve_threads(n_seeds: int, num_threads: int | None) -> int:
 # 1000×10 sweep saw _run_seed_worker reach 7–9 GB by generation ~3–4 and OOM nodes —
 # so a DEEP run MUST reserve more: the production multigen path (``workflow.run``)
 # scales the reservation by generation count, and any direct caller can pass
-# ``memory_per_worker`` or set ``V2E_RAY_SEED_MEMORY_GB`` (0 disables).
+# ``memory_per_worker`` or set ``VIVA_ECOLI_CORE_RAY_SEED_MEMORY_GB`` (0 disables).
 _DEFAULT_SEED_MEMORY_GB = 6.0
 
 
@@ -91,7 +91,7 @@ def _resolve_seed_memory(memory_per_worker: int | None) -> int:
     """Bytes of Ray logical ``memory`` to reserve per seed task (0 = disabled)."""
     if memory_per_worker is not None:
         return max(0, int(memory_per_worker))
-    env = os.environ.get("V2E_RAY_SEED_MEMORY_GB")
+    env = os.environ.get("VIVA_ECOLI_CORE_RAY_SEED_MEMORY_GB")
     gb = float(env) if env not in (None, "") else _DEFAULT_SEED_MEMORY_GB
     return int(gb * 1024**3)
 
@@ -128,7 +128,7 @@ def run_seeds_parallel(
         (e.g. ``{"PYTHONPATH": ...}``). Thread caps are added automatically.
       memory_per_worker: bytes of Ray logical ``memory`` to reserve per seed task
         so concurrency is bounded by RAM as well as CPUs (prevents OOM when many
-        ~4 GB whole-cell seeds share one node). Default: ``V2E_RAY_SEED_MEMORY_GB``
+        ~4 GB whole-cell seeds share one node). Default: ``VIVA_ECOLI_CORE_RAY_SEED_MEMORY_GB``
         env or ~6 GiB; pass ``0`` to disable.
 
     Returns:

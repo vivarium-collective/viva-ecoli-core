@@ -274,14 +274,14 @@ except Exception:
     pass
 
 
-_SKIP_CACHE_VERIFY_ENV = "V2ECOLI_SKIP_CACHE_VERIFY"
+_SKIP_CACHE_VERIFY_ENV = "VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY"
 _skip_cache_verify_warned = False
 
 
 def _cache_verify_skipped() -> bool:
     """Whether the cache-version staleness check should be bypassed.
 
-    Reads ``V2ECOLI_SKIP_CACHE_VERIFY`` at call time (not import time) so
+    Reads ``VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY`` at call time (not import time) so
     tests/scripts can toggle it via ``monkeypatch.setenv`` /
     ``os.environ`` without needing a fresh process. This is an escape
     hatch for deliberate cross-version work (e.g. comparing a cache built
@@ -321,9 +321,9 @@ def _cache_verify_skipped() -> bool:
 #     rebuilding the wild-type fixture fixes.
 #   * A file lock serializes concurrent builds (parallel sweeps / shared
 #     ``out/cache`` symlinks) so they converge instead of stampeding.
-#   * ``V2ECOLI_NO_AUTO_CACHE=1`` opts out (deliberate cross-version work), and
+#   * ``VIVA_ECOLI_CORE_NO_AUTO_CACHE=1`` opts out (deliberate cross-version work), and
 #     every auto-build logs a one-line notice so it is never silent.
-_AUTO_CACHE_ENV = "V2ECOLI_NO_AUTO_CACHE"
+_AUTO_CACHE_ENV = "VIVA_ECOLI_CORE_NO_AUTO_CACHE"
 _DEFAULT_CACHE_DIR = "out/cache"
 
 
@@ -437,14 +437,14 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     (``viva_ecoli_core.library.cache_version.verify_cache_version``) on every call,
     raising ``StaleCacheError`` if the cache was built from a different
     ParCa fixture / sim_data / unit-bridge / composite code. Set
-    ``V2ECOLI_SKIP_CACHE_VERIFY=1`` to bypass this for deliberate
+    ``VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY=1`` to bypass this for deliberate
     cross-version work; doing so logs a one-time warning.
 
     If the DEFAULT wild-type cache (``out/cache``) is missing or stale, it is
     built automatically from the shipped ParCa fixture (~3s, idempotent, file
     -locked) and the load retries — so a fresh clone/worktree "just works".
     A custom ``cache_dir`` still raises ``StaleCacheError`` (it must be built
-    deliberately with the right fixture). Set ``V2ECOLI_NO_AUTO_CACHE=1`` to
+    deliberately with the right fixture). Set ``VIVA_ECOLI_CORE_NO_AUTO_CACHE=1`` to
     disable the auto-build and fail loudly instead.
 
     The heavy work (reading the dill, rebinding pint Quantities onto the

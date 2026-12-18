@@ -69,7 +69,7 @@ class ParcaBundleStep(Step):
     prior ParCa run (or a fixture-derived ``save_sim_input`` call) has
     already populated. ``update()`` reuses
     ``viva_ecoli_core.library.cache_version.verify_cache_version`` to check the
-    bundle is genuine (subject to the usual ``V2ECOLI_SKIP_CACHE_VERIFY``
+    bundle is genuine (subject to the usual ``VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY``
     escape hatch for a worktree whose content fingerprint has legitimately
     moved) WITHOUT loading the (often hundreds-of-MB) dill payload itself,
     then content-addresses its files. ``ref.store`` is the bundle

@@ -243,8 +243,8 @@ def main(argv=None):
                     help="skip cache-fingerprint verify (legacy reference bundle)")
     args = ap.parse_args(argv)
     if args.legacy_bundle_bypass:
-        os.environ["V2ECOLI_SKIP_CACHE_VERIFY"] = "1"
-        os.environ.setdefault("V2ECOLI_TRUST_DOCUMENT_FILES", "1")  # colony loads the bundle via a doc
+        os.environ["VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY"] = "1"
+        os.environ.setdefault("VIVA_ECOLI_CORE_TRUST_DOCUMENT_FILES", "1")  # colony loads the bundle via a doc
     failed = False
     bundle = resolve_bundle_dir(args.cache_dir)
 
