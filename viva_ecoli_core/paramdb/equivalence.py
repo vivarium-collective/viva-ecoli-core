@@ -65,6 +65,10 @@ def _cmp_array(a, b, path):
         for f in a.dtype.names:
             _cmp_array(np.asarray(a[f]), np.asarray(b[f]), f"{path}[{f!r}]")
         return
+    if a.dtype == object:
+        for i, (x, y) in enumerate(zip(a.ravel(), b.ravel())):
+            _cmp(x, y, f"{path}[{i}]")
+        return
     try:
         eq = np.array_equal(a, b, equal_nan=True)
     except TypeError:
@@ -80,6 +84,27 @@ def _isnan(a):
         return np.isnan(a)
     except TypeError:
         return np.zeros(a.shape, dtype=bool)
+
+
+def _cmp_callable_structure(a, b, path):
+    import functools
+    if isinstance(a, functools.partial):
+        _cmp(a.func, b.func, f"{path}.func")
+        _cmp(a.args, b.args, f"{path}.args")
+        _cmp(a.keywords, b.keywords, f"{path}.keywords")
+        return None
+    if hasattr(a, "__code__"):
+        if (a.__module__, a.__qualname__, a.__code__.co_code) != \
+                (b.__module__, b.__qualname__, b.__code__.co_code):
+            _fail(path, "callables not evaluable on sample grid and code differs")
+        _cmp(a.__defaults__ or (), b.__defaults__ or (), f"{path}.__defaults__")
+        ca = [c.cell_contents for c in (a.__closure__ or ())]
+        cb = [c.cell_contents for c in (b.__closure__ or ())]
+        _cmp(ca, cb, f"{path}.__closure__")
+        return None
+    if repr(a) != repr(b):
+        _fail(path, "callables not evaluable on sample grid and repr differs")
+    return None
 
 
 def _cmp(a, b, path):
@@ -106,8 +131,16 @@ def _cmp(a, b, path):
             _fail(path, f"sparse vs {type(b if _is_sparse(a) else a).__name__}")
         if a.shape != b.shape or a.dtype != b.dtype or a.format != b.format:
             _fail(path, "sparse shape/dtype/format differs")
-        if (a != b).nnz:
-            _fail(path, "sparse values differ")
+        ca, cb = a.tocoo(), b.tocoo()
+        ca.sum_duplicates(); cb.sum_duplicates()
+        da = {(int(r), int(c)): v for r, c, v in zip(ca.row, ca.col, ca.data)}
+        db = {(int(r), int(c)): v for r, c, v in zip(cb.row, cb.col, cb.data)}
+        if set(da) != set(db):
+            _fail(path, "sparse sparsity pattern differs")
+        for k, v in da.items():
+            w = db[k]
+            if not (v == w or (v != v and w != w)):  # NaN == NaN here
+                _fail(path, f"sparse values differ at {k}")
         return None
     if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
         if not (isinstance(a, np.ndarray) and isinstance(b, np.ndarray)):
@@ -133,20 +166,30 @@ def _cmp(a, b, path):
     if callable(a) or callable(b):
         if not (callable(a) and callable(b)):
             _fail(path, "callable vs non-callable")
+        if type(a) is not type(b):
+            _fail(path, f"type differs: {type(a).__name__} vs {type(b).__name__}")
         if a is b:
             return None
         ra, rb = _eval_callable(a), _eval_callable(b)
         if ra is None or rb is None:
-            # Not evaluable on the grid: fall back to repr comparison.
-            if repr(a) != repr(b):
-                _fail(path, "callables not evaluable on sample grid and repr differs")
-            return None
+            # Not evaluable on the grid: structural fallback (code + closure/defaults/partial
+            # state), else repr. Addresses in repr make separate instances differ, so
+            # prefer structure where available.
+            return _cmp_callable_structure(a, b, path)
         for v, (_, x), (_, y) in zip(_SAMPLE_GRID, ra, rb):
             try:
                 _cmp(x, y, f"{path}({v})")
             except _Diff as e:
                 _fail(path, f"callables differ on sample grid: {e}")
         return None
+    if hasattr(a, "__dict__") and hasattr(b, "__dict__") and not isinstance(a, type):
+        # Plain objects (e.g. ExternalState): same type, then compare attributes.
+        if type(a) is not type(b):
+            _fail(path, f"type differs: {type(a).__name__} vs {type(b).__name__}")
+        return _cmp(vars(a), vars(b), f"{path}.__dict__")
+    # Cross-type numerics (int vs float, numpy vs python scalar) of equal value are
+    # accepted deliberately: DB round-trips legitimately change the scalar type;
+    # array dtypes (where parity matters) are still compared strictly above.
     if type(a) is not type(b) and not (isinstance(a, (int, float, np.number)) and
                                        isinstance(b, (int, float, np.number)) and
                                        not isinstance(a, bool) and not isinstance(b, bool)):

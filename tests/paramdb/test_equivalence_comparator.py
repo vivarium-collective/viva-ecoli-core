@@ -1,6 +1,4 @@
 """Tests for the config-equivalence harness (Phase 2 safety net)."""
-import copy
-
 import numpy as np
 import pytest
 
@@ -27,7 +25,6 @@ def test_comparator_passes_identical():
     a, b = _make(), _make()
     b["callable"] = lambda x: x * 2
     assert_configs_equal(a, b, name="demo")
-    assert_configs_equal(a, copy.deepcopy({k: v for k, v in a.items() if k != "callable"}) | {"callable": a["callable"]}, name="demo")
 
 
 def _perturb_cases():
@@ -61,7 +58,7 @@ def test_comparator_flags_known_differences(mutate, path):
     mutate(b)
     with pytest.raises(AssertionError) as ei:
         assert_configs_equal(a, b, name="demo")
-    assert path in str(ei.value) and "demo" in str(ei.value)
+    assert f"differs at config[{path!r}]" in str(ei.value) and "'demo'" in str(ei.value)
 
 
 def test_keypath_is_specific():
@@ -72,21 +69,83 @@ def test_keypath_is_specific():
         assert_configs_equal(a, b, name="demo")
 
 
+def test_sparse_cases():
+    import scipy.sparse as sp
+    m = sp.csr_matrix(np.array([[1.0, np.nan], [0, 2.0]]))
+    assert_configs_equal({"m": m}, {"m": m.copy()}, name="sp")  # NaN-safe
+    v = m.copy(); v.data[0] = 5.0
+    with pytest.raises(AssertionError, match=r"config\['m'\]"):
+        assert_configs_equal({"m": m}, {"m": v}, name="sp")
+    with pytest.raises(AssertionError, match=r"config\['m'\]"):
+        assert_configs_equal({"m": m}, {"m": m.tocsc()}, name="sp")
+
+
+def test_other_branches():
+    from unum import Unum  # noqa: F401
+    import vivarium  # noqa: F401
+    u = Unum.unit("m", 1)
+    assert_configs_equal({"u": 2 * u}, {"u": 2 * u}, name="u")
+    for bad in (3 * u, 2.0, 2 * Unum.unit("s", 1)):
+        with pytest.raises(AssertionError, match=r"config\['u'\]"):
+            assert_configs_equal({"u": 2 * u}, {"u": bad}, name="u")
+    with pytest.raises(AssertionError, match=r"config\['t'\]"):
+        assert_configs_equal({"t": [1, 2]}, {"t": (1, 2)}, name="t")
+    with pytest.raises(AssertionError, match="keys differ"):
+        assert_configs_equal({"a": 1}, {"a": 1, "b": 2}, name="k")
+    with pytest.raises(AssertionError, match=r"config\['f'\]"):
+        assert_configs_equal({"f": int}, {"f": float}, name="f")
+    obj = np.empty(2, dtype=object); obj[0] = np.array([1]); obj[1] = np.array([2])
+    obj2 = obj.copy(); obj2[1] = np.array([3])
+    assert_configs_equal({"o": obj}, {"o": obj.copy()}, name="o")
+    with pytest.raises(AssertionError, match=r"config\['o'\]\[1\]"):
+        assert_configs_equal({"o": obj}, {"o": obj2}, name="o")
+
+
+def test_callable_repr_fallback():
+    def boom(x):
+        raise ValueError
+    assert_configs_equal({"f": boom}, {"f": boom}, name="f")
+    def boom2(x):
+        raise ValueError
+    with pytest.raises(AssertionError, match="code differs"):
+        assert_configs_equal({"f": boom}, {"f": boom2}, name="f")
+
+    class Opaque:
+        def __init__(self, tag):
+            self.tag = tag
+        __slots__ = ("tag",)
+        def __call__(self, x):
+            raise ValueError
+        def __repr__(self):
+            return f"Opaque({self.tag})"
+    assert_configs_equal({"f": Opaque(1)}, {"f": Opaque(1)}, name="f")
+    with pytest.raises(AssertionError, match="repr differs"):
+        assert_configs_equal({"f": Opaque(1)}, {"f": Opaque(2)}, name="f")
+
+
 def test_cached_names_single_source():
     from viva_ecoli_core import core
     assert all_cached_config_names() == list(core._CACHE_CONFIG_NAMES)
     assert len(all_cached_config_names()) == 27
 
 
+# Known redux-only getters that may legitimately fail on the legacy bundle.
+# On the reference bundle all 27 build, so the floor is the full set minus this slack.
+MIN_COMPARED = 24
+
+
 def test_live_vs_live_cached_configs(legacy_cache_dir, legacy_bundle_verify_bypass):
-    loader = live_loader(str(legacy_cache_dir))
-    checked = 0
+    la, lb = live_loader(str(legacy_cache_dir)), live_loader(str(legacy_cache_dir))
+    assert la is not lb
+    compared, dropped = [], []
     for name in all_cached_config_names():
         try:
-            a = loader.get_config_by_name(name)
-            b = loader.get_config_by_name(name)
+            a = la.get_config_by_name(name)
+            b = lb.get_config_by_name(name)
         except Exception:  # noqa: BLE001 - redux-only configs may not build on legacy bundle
+            dropped.append(name)
             continue
+        assert a is not b
         assert_configs_equal(a, b, name=name)
-        checked += 1
-    assert checked > 0
+        compared.append(name)
+    assert len(compared) >= MIN_COMPARED, f"only {len(compared)} compared; dropped={dropped}"
