@@ -81,47 +81,46 @@ def test_build_baseline_and_colony():
 
 ---
 
-### Task 3: Internalize engine `scripts/`, sever cross-cut research imports (clean-engine invariant)
+### Task 3: Clean the engine — reclassify forced deps, sever genuine research imports, prune the cache fingerprint
+
+> **Reshaped after Task 2's review.** Task 2 proved the module-level imports I had mislabelled "research" (`workflow/`, `_distilled_state.py`, `colony_emitter.py`, `colony_field_exchange.py`, `visualizations/colony_growth_gif.py`, `trust.py`, `cli/build_cache.py`) are genuinely required by the engine load path (baseline/colony/population/parca_prep/vecoli/bridge/core). **They are RECLASSIFIED as engine and stay — do NOT sever them.** What remains to clean is (a) the genuinely-research *leaf* imports, (b) broken references to modules that didn't come over, and (c) the stale cache fingerprint that forces the cache-verify skip.
 
 **Files:**
-- Create: `viva_ecoli_core/_compare/__init__.py` + the engine-structural members ported from `scripts/_compare/` (`report_cards`, `config_adapter`) and `scripts/parity_check.py`, `scripts/parca_run.py`, `scripts/build_cache.py`.
-- Modify: `viva_ecoli_core/core.py` (report-card registration → import from `viva_ecoli_core._compare`), `viva_ecoli_core/composites/ecoli_baseline.py` (`match_simdata` path → registration seam), `viva_ecoli_core/composites/vecoli.py` (`config_adapter` → `_compare`).
+- Create: `viva_ecoli_core/_compare/__init__.py` + `config_adapter` (engine-needed by `vecoli.py`); add `report_cards` only if a `build_composite` path needs it, else leave `core.py`'s registration guarded-absent.
+- Modify: `viva_ecoli_core/composites/ecoli_baseline.py` (`scripts.run_comparison_ensemble` `match_simdata` path → registration seam), `viva_ecoli_core/core.py` (`scripts._compare` report-card reg → `_compare` or guarded-absent) + perturbation hook seam, `viva_ecoli_core/composites/vecoli.py` (`scripts._compare.config_adapter` → `viva_ecoli_core._compare`), `viva_ecoli_core/workflow/parca_study.py` (broken `scripts._compare`/`runscripts` refs at ~230,258-260 → guard/remove/internalize), `viva_ecoli_core/library/cache_version.py` (prune `INPUT_FILES`), `tests/conftest.py` + `tests/test_build_engine.py` (de-hardcode the bundle path; coordinate skip-removal).
 - Test: `viva-ecoli-core/tests/test_clean_engine.py`
 
 **Interfaces:**
-- Consumes: Task 2's engine.
-- Produces: `viva_ecoli_core._compare` (engine-structural helpers); registration seams `register_match_simdata_hook(core, fn)` and `register_perturbation_hook(core, fn)` that `build_core` invokes if present and that default to no-op when absent.
+- Consumes: Task 2's engine (HEAD 1035f62).
+- Produces: `viva_ecoli_core._compare` (engine-needed helpers, at least `config_adapter`); registration seams `register_match_simdata_hook(core, fn)` / `register_perturbation_hook(core, fn)` that `build_core` invokes if present and that default to no-op; a pruned `INPUT_FILES` so `verify_cache_version` passes on files that exist.
 
 - [ ] **Step 1: Write the failing tests** `tests/test_clean_engine.py`:
 ```python
-import sys, importlib, viva_ecoli_core as vec
+import sys, viva_ecoli_core as vec
 
-def test_no_research_imports():
+def test_no_foreign_imports():
+    # workflow.* etc. are viva_ecoli_core engine modules now — NOT flagged.
+    # The forbidden prefixes are the un-extracted repos/paths.
     for m in list(sys.modules):
-        assert not m.startswith(("v2ecoli", "scripts.")), m
+        assert not m.startswith(("v2ecoli", "scripts.", "runscripts")), m
 
 def test_builds_with_no_research_content():
-    doc = vec.build_composite("ecoli_baseline")
-    comp = vec.build_core(); _ = comp  # constructs + core builds
-    # run a few steps via the engine's EXISTING runner helper — confirm the
-    # real name in the copied code (e.g. the Composite run API / core.run);
-    # do not invent a new entry point.
-    assert doc is not None
+    assert vec.build_composite("ecoli_baseline") is not None
+    _ = vec.build_core()
 
 def test_opt_in_hooks_off_by_default():
-    # read the default baseline config the SAME way the copied engine does
-    # (confirm the real accessor in the copied code); assert both hooks unset.
-    cfg = vec.build_composite("ecoli_baseline")  # inspect its config subtree
-    assert "match_simdata" not in str(cfg) or "perturbations" not in str(cfg)
+    # assert BOTH hooks unset on the default baseline config, read via the
+    # engine's real config accessor (confirm the accessor in the copied code).
+    cfg = vec.default_baseline_config()   # use the REAL accessor name
+    assert not cfg.get("match_simdata") and not cfg.get("perturbations")
 ```
-> The helper/accessor names above are illustrative: use the engine's actual
-> runner and config accessors as they exist in the copied code — the invariant
-> (builds+runs with no research content; hooks unset by default) is what's fixed.
-- [ ] **Step 2: Run** `pytest tests/test_clean_engine.py -v`. Expected: FAIL (`v2ecoli`/`scripts` still imported; hooks wired to research modules).
-- [ ] **Step 3: Port engine-structural `scripts/` members** into `viva_ecoli_core/_compare/`; repoint `core.py`'s report-card registration at them.
-- [ ] **Step 4: Convert research hooks to seams.** In `ecoli_baseline.py`/`core.py`, replace the direct `scripts.run_comparison_ensemble` and `v2ecoli.perturbations` imports with calls through `register_match_simdata_hook`/`register_perturbation_hook`; default to no-op (preserving the current guarded-absence behavior).
-- [ ] **Step 5: Run** `pytest tests/test_clean_engine.py tests/test_build_engine.py -v`. Expected: PASS (and composites still build/run).
-- [ ] **Step 6: Commit** (`refactor: sever engine from research content via registration seams`).
+> Replace `default_baseline_config()` with the engine's actual accessor — a meaningful BOTH-unset assertion is required (not the illustrative `or`).
+- [ ] **Step 2: Run** `pytest tests/test_clean_engine.py -v`. Expected: FAIL (`scripts.`/`runscripts` still reachable; hook assertion not yet meaningful).
+- [ ] **Step 3: Sever the genuine-research leaf imports.** `ecoli_baseline.py`'s `scripts.run_comparison_ensemble` (`match_simdata`) and the `perturbations` overlay → `register_match_simdata_hook`/`register_perturbation_hook`, default no-op (these are opt-in and off the default/gated path). Repoint `vecoli.py` at `viva_ecoli_core._compare.config_adapter`. Fix `workflow/parca_study.py`'s broken `scripts._compare`/`runscripts` refs (guard, remove, or internalize the needed member). Decide `core.py`'s report-card registration by import graph (internalize if a `build_composite` path needs it; else guarded-absent).
+- [ ] **Step 4: Prune the cache fingerprint.** In `library/cache_version.py`, remove `INPUT_FILES` entries for dropped composites (`ecoli_time_varying_env`, `ecoli_single_cell`, `ecoli_lineage`, `ecoli_millard`, `ecoli_distilled`, `ecoli_structural`) and for the unshipped `models/parca/parca_state.pkl.gz`, so `verify_cache_version` passes on files present in this repo. **Ruling:** the ParCa blob stays unshipped (its provisioning is Phase 2); the Phase-1 parity golden (Task 4) compares simulation VALUES, not bundle identity. Once `INPUT_FILES` is clean, remove `V2ECOLI_SKIP_CACHE_VERIFY` from the tests (coordinate with Task 4 so the golden run verifies the cache it actually uses).
+- [ ] **Step 5: De-hardcode the test bundle path.** `tests/test_build_engine.py`/`conftest.py` must not hardcode `/Users/eranagmon/code/v2ecoli/out/cache` (it passes vacuously elsewhere). Resolve it via an env var (e.g. `VIVA_ECOLI_SIMDATA_CACHE`) with a skip-marker when unset, so the suite is honest on CI/other machines.
+- [ ] **Step 6: Run** `pytest tests/test_clean_engine.py tests/test_build_engine.py -v`. Expected: PASS (composites still build/run; no `scripts`/`runscripts`/`v2ecoli` modules imported; hooks unset).
+- [ ] **Step 7: Commit** (`refactor: clean engine — sever research leaves, prune cache fingerprint`).
 
 ---
 
