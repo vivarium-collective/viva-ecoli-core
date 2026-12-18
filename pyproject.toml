@@ -159,9 +159,11 @@ bigraph-schema = { git = "https://github.com/vivarium-collective/bigraph-schema.
 viva-superpowers = { git = "https://github.com/vivarium-collective/viva-superpowers.git", branch = "main" }
 viva-workspace = { git = "https://github.com/vivarium-collective/viva-workspace.git", branch = "main" }
 # Some transitive consumers (viva-munk, spatio-flux) may still require the legacy
-# "pbg-superpowers" name; resolve it to the deprecation shim in the viva-superpowers
-# repo's shim/ subdir (re-exports viva_superpowers). Kept for safety during the rename.
-pbg-superpowers = { git = "https://github.com/vivarium-collective/viva-superpowers.git", branch = "main", subdirectory = "shim" }
+# "pbg-superpowers" name. The shim/ subdir was removed from viva-superpowers main
+# (pbg_* shim retirement), so there is no git subdir to redirect to anymore. The
+# deprecation shim now ships on PyPI (0.31.0+, re-exports viva_superpowers), so
+# pbg-superpowers resolves from PyPI via the [tool.uv] override-dependencies pin
+# (>=0.28.0) with no [tool.uv.sources] entry.
 viva-copasi = { git = "https://github.com/vivarium-collective/viva-copasi.git", branch = "main" }
 # SHA-pinned (not branch): this is the commit viva_ecoli_core/structural/ (migrated from the
 # 3d-ecoli workspace) was built against — it provides the compartment/envelope/
