@@ -1057,7 +1057,7 @@ def _rebuild_message(cache_dir: str, reason: str,
         f"Cache at {cache_dir!r} is stale or unversioned: {reason}.",
         "",
         "Rebuild it:",
-        "    python scripts/build_cache.py",
+        "    viva-ecoli-core-parca",
         "",
         # `expected` is computed by hashing the INSTALLED source, so if the
         # installed source is itself the stale thing (a pin bumped without a

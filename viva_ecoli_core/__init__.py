@@ -1,4 +1,4 @@
-"""v2ecoli — whole-cell E. coli model on process-bigraph."""
+"""viva_ecoli_core — whole-cell E. coli model on process-bigraph."""
 
 from __future__ import annotations
 

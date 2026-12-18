@@ -140,7 +140,7 @@ def resolve_vecoli_config_local(config_path: str, fork_dir: str) -> dict[str, An
             return _apply_default_port_units(json.load(fh))
 
 
-VECOLI_REPO = "/Users/eranagmon/code/vEcoli"
+VECOLI_REPO = os.environ.get("V2E_VECOLI_DIR") or os.environ.get("VIVA_ECOLI_VECOLI_DIR") or ""
 VECOLI_PYTHON = f"{VECOLI_REPO}/.venv/bin/python"
 
 
@@ -148,6 +148,10 @@ def resolve_vecoli_config(config_path: str,
                           vecoli_repo: str = VECOLI_REPO) -> dict[str, Any]:
     """Resolve a vEcoli config (honoring ``inherit_from``) using the fork's
     own loader, returning the fully-merged dict."""
+    if not vecoli_repo:
+        raise RuntimeError(
+            "resolve_vecoli_config needs a vEcoli checkout: set $V2E_VECOLI_DIR "
+            "(or $VIVA_ECOLI_VECOLI_DIR) or pass vecoli_repo=.")
     vecoli_python = f"{vecoli_repo}/.venv/bin/python"
     snippet = (
         "import json,sys;"
