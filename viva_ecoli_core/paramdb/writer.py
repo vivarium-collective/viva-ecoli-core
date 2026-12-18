@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from viva_ecoli_core.paramdb import schema
+from viva_ecoli_core.paramdb import functions, schema
 from viva_ecoli_core.paramdb.schema import Kind, encode_key
 
 
@@ -312,6 +312,18 @@ def write_param_db(configs: dict[str, dict], out_dir) -> Path:
     arrays: list = []
     all_rows: list[dict] = []
     for name, cfg in configs.items():
+        # Fail loud at write time if a {_function/_data} spec names a function the
+        # registry can't resolve — the reader stores specs as generic mappings and
+        # resolve_config would only blow up later, far from the cause.
+        unregistered = sorted({
+            fn for fn in functions.spec_function_names(cfg)
+            if not functions.is_registered(fn)
+        })
+        if unregistered:
+            raise ValueError(
+                f"config {name!r} references unregistered _function name(s): "
+                f"{unregistered}"
+            )
         enc = _Encoder(name, arrays)
         enc.encode(cfg, parent_id=None, ord_=0, edge=None, key_path=f"<{name}>")
         all_rows.extend(enc.rows)

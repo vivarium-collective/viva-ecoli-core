@@ -69,9 +69,20 @@ def test_db_roundtrips_all_cached_configs(built_db):
 
 
 @pytest.mark.timeout(600)
-def test_functions_eval_identically(built_db):
-    """Reconstructed ``{_function/_data}`` specs and base64-dill strings resolve
-    to functions that evaluate identically to the live ones on a sample grid."""
+def test_one_registry_spec_evaluates_equal(built_db):
+    """Sanity check that a reconstructed ``{_function/_data}`` spec resolves to a
+    callable that evaluates identically to the live one on a sample grid.
+
+    Scope — what this does and does NOT prove:
+    - PROVES: one grid-evaluable registry spec
+      (``transcription.get_rnap_active_fraction_from_ppGpp``) rebuilt from the DB
+      evaluates equal to the live spec. The full bit-for-bit equality of every
+      spec's ``_data`` is already covered by ``test_db_roundtrips_all_cached_configs``.
+    - DOES NOT execute the base64-dill functions (they are only text-compared, by
+      design per ruling R3) nor the 5 live bound methods (equality of those is
+      proven structurally by the round-trip comparator: owner ``__dict__`` + method
+      code identity), so do not read this as end-to-end execution coverage of them.
+    """
     from viva_ecoli_core.library.config_resolver import resolve_config
 
     live, db_dir = built_db
@@ -87,6 +98,21 @@ def test_functions_eval_identically(built_db):
         a = live_fn(x * u.umol / u.L)
         b = rt_fn(x * u.umol / u.L)
         assert np.isclose(float(a), float(b)), f"fn mismatch at {x}: {a} vs {b}"
+
+
+@pytest.mark.timeout(600)
+def test_get_config_honors_requested_time_step(built_db):
+    """``get_config`` must inject the REQUESTED ``time_step``, not the step the DB
+    was built at (1). Uses step=2 so a parity gate that happens to run at step=1
+    can't mask this regression."""
+    live, db_dir = built_db
+    reader = ParamDBReader(db_dir)
+    # ecoli-metabolism carries a top-level "time_step" key (confirmed from the
+    # live config) and is a REQUIRED config.
+    name = "ecoli-metabolism"
+    assert "time_step" in live[name]
+    assert reader.get_config(name, time_step=1)["time_step"] == 1
+    assert reader.get_config(name, time_step=2)["time_step"] == 2
 
 
 @pytest.mark.timeout(600)

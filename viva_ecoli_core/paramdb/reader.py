@@ -92,7 +92,14 @@ class ParamDBReader:
             raise KeyError(f"config {name!r} not in parameter DB")
         self._load_arrays()
         cfg = self._by_config[name]
-        return self._decode(cfg, cfg["root"], cache={})
+        decoded = self._decode(cfg, cfg["root"], cache={})
+        # The DB is built once (at time_step=1) and embeds ``"time_step": 1``.
+        # ``time_step`` is a pure passthrough in sim_data.py (it only ever appears
+        # as the literal config key ``"time_step": time_step`` — never used in a
+        # computation), so honor the requested step by substituting it into every
+        # ``time_step`` key, exactly as a live getter would have set it.
+        _apply_time_step(decoded, int(time_step))
+        return decoded
 
     # -- decode -------------------------------------------------------------
     def _children(self, cfg, node_id) -> list:
@@ -201,6 +208,19 @@ class ParamDBReader:
         else:  # pragma: no cover - writer only emits the above
             raise ValueError(f"unknown sparse format {fmt!r}")
         return m
+
+
+def _apply_time_step(obj, time_step: int) -> None:
+    """Recursively set every ``"time_step"`` config key to ``time_step`` in place."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == "time_step":
+                obj[k] = time_step
+            else:
+                _apply_time_step(v, time_step)
+    elif isinstance(obj, (list, tuple, set, frozenset)):
+        for v in obj:
+            _apply_time_step(v, time_step)
 
 
 def _decode_scalar(value: dict):
