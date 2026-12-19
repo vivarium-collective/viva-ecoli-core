@@ -100,10 +100,22 @@ def register_parca_core(core: Any) -> Any:
         "CLI / build_parca_composite (which load the KnowledgeBase raw_data)."
     ),
     parameters={
+        "mode": {
+            "type": "string",
+            "default": "pipeline",
+            "description": (
+                "'pipeline' (default) = the 9-step structural ParCa document "
+                "(unchanged). 'prep' = the pull-or-compute prerequisite marker: "
+                "resolve (and, when stale, rebuild) the candidate (viva_ecoli_core) "
+                "ParCa cache and, when reference_cache_dir is given, the reference "
+                "(vEcoli) cache too, via resolve_or_build_parca. Absorbs the former "
+                "parca_prep composite (fold 2026-12-19)."
+            ),
+        },
         "debug": {
             "type": "boolean",
             "default": False,
-            "description": "Run Steps in debug mode (extra validation/logging).",
+            "description": "Run Steps in debug mode (extra validation/logging). Pipeline mode only.",
         },
         "cpus": {
             "type": "integer",
@@ -175,15 +187,47 @@ def register_parca_core(core: Any) -> Any:
                 "rnaseq_source is 'reference'."
             ),
         },
+        # --- prep-mode parameters (mode="prep"; ignored in pipeline mode) ---
+        "candidate_cache_dir": {
+            "type": "string",
+            "default": "",
+            "description": "prep mode: cache dir checked/rebuilt for the candidate (viva_ecoli_core) ParCa sim_data.",
+        },
+        "reference_cache_dir": {
+            "type": "string",
+            "default": "",
+            "description": (
+                "prep mode: cache dir checked/rebuilt for the reference (vEcoli) "
+                "ParCa sim_data. Empty (default) = skip the reference engine "
+                "(candidate-only prep)."
+            ),
+        },
+        "reference_repo": {
+            "type": "string",
+            "default": "",
+            "description": "prep mode: vEcoli fork checkout path, forwarded to the reference engine's HEAD check.",
+        },
+        "build_if_stale": {
+            "type": "boolean",
+            "default": True,
+            "description": (
+                "prep mode: when a resolve reports \"stale\", immediately "
+                "re-resolve with build=True (a real rebuild). False leaves a "
+                "stale result as \"stale\" without rebuilding."
+            ),
+        },
     },
     default_n_steps=len(STEP_ORDER),
     core_extensions=[register_parca_core],
 )
-def parca(core: Any = None, *, debug: bool = False, cpus: int = 1,
+def parca(core: Any = None, *, mode: str = "pipeline",
+          debug: bool = False, cpus: int = 1,
           cache_dir: str = "", bundle_manifest: str = "",
           bundle_overrides: str = "", new_genes: str = "",
           rnaseq_source: str = "reference",
-          rnaseq_cross_fill: bool = True) -> dict:
+          rnaseq_cross_fill: bool = True,
+          candidate_cache_dir: str = "", reference_cache_dir: str = "",
+          reference_repo: str = "", build_if_stale: bool = True) -> dict:
     """Build the ParCa pipeline document (structure only — does not run).
 
     Args:
@@ -212,6 +256,20 @@ def parca(core: Any = None, *, debug: bool = False, cpus: int = 1,
     """
     if core is not None:
         register_parca_core(core)
+    if mode == "prep":
+        # Pull-or-compute prerequisite marker (absorbs the former parca_prep
+        # composite). Lazy import keeps parca.py loadable before parca_prep and
+        # preserves the monkeypatch seam on parca_prep.resolve_or_build_parca.
+        from viva_ecoli_core.composites.parca_prep import build_parca_prep_document
+        return build_parca_prep_document(
+            candidate_cache_dir=candidate_cache_dir,
+            reference_cache_dir=reference_cache_dir,
+            reference_repo=reference_repo,
+            build_if_stale=build_if_stale,
+        )
+    if mode != "pipeline":
+        raise ValueError(
+            f"parca: unknown mode {mode!r}; expected 'pipeline' or 'prep'")
     # include_store_skeleton=True so the dashboard explorer renders the 9 steps
     # as a connected pipeline (empty store nodes give loom layout anchors)
     # rather than collapsing them onto the origin. The committed models/parca.pbg

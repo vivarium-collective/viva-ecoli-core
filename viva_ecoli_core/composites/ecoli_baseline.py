@@ -276,6 +276,14 @@ from viva_superpowers.composite_generator import composite_generator, emitter_de
 
 from viva_ecoli_core.core import build_core, load_cache_bundle, register_ecoli_core
 from viva_ecoli_core.workflow.lineage import DEFAULT_MAX_DURATION_PER_GEN
+# Population-mode defaults (fold 2026-12-19: ecoli_population -> ecoli_baseline
+# mode="population"). population_aggregator imports no composites, so no cycle.
+from viva_ecoli_core.steps.population_aggregator import (
+    DEFAULT_CELLS_PER_AGENT,
+    DEFAULT_OD_TO_GDW,
+    DEFAULT_POPULATION_GROWTH_MODE,
+    DEFAULT_REACTOR_VOLUME_L,
+)
 
 # ---------------------------------------------------------------------------
 # Shared helpers and constants
@@ -1256,10 +1264,45 @@ def assert_injection_sourcing(injected_processes: dict | None) -> None:
 
 
 WCM_PARAMETERS = {
+        "mode": {
+            "type": "string",
+            "default": "standard",
+            "description": (
+                "'standard' (default) = the single/batch whole-cell build "
+                "(unchanged). 'population' = baseline + PopulationAggregator "
+                "(top-level population.* store: total_biomass_gDW, cell_count, "
+                "biomass_concentration_gL, OD600), absorbing the former "
+                "ecoli_population composite (fold 2026-12-19). Population mode is "
+                "single-cell only (n_seeds>1 / n_generations>1 raise)."
+            ),
+        },
         "seed": {
             "type": "integer",
             "default": 0,
             "description": "RNG seed for stochastic initialization",
+        },
+        # --- population-mode parameters (mode="population"; batch-incompatible) ---
+        # Load-bearing architectural knob (chris_feedback_2026_05_26 §4):
+        # representative-sampling scaling factor. Default 1.0 = literal-sum.
+        "cells_per_agent": {
+            "type": "number", "default": DEFAULT_CELLS_PER_AGENT,
+            "description": "population mode: representative-sampling scaling factor (1.0 = literal-sum).",
+        },
+        "od_to_gdw": {
+            "type": "number", "default": DEFAULT_OD_TO_GDW,
+            "description": "population mode: OD600 -> gDW/L conversion (Beulig 2025).",
+        },
+        "reactor_volume_L": {
+            "type": "number", "default": DEFAULT_REACTOR_VOLUME_L,
+            "description": "population mode: reactor volume (L) for concentration/OD.",
+        },
+        "population_growth_mode": {
+            "type": "string", "default": DEFAULT_POPULATION_GROWTH_MODE,
+            "description": "population mode: 'fixed' (default) | 'representative_doubling' (#225).",
+        },
+        "carbon_exhaustion_arrest": {
+            "type": "boolean", "default": False,
+            "description": "population mode: opt into the #572 substrate-exhaustion growth arrest (off = metabolism unchanged).",
         },
         "cache_dir": {
             "type": "string",
@@ -1657,6 +1700,17 @@ _BATCH_INCOMPATIBLE_PARAMETERS = frozenset({
     "match_simdata",     # build-time single-cell initial-state overlay
     "match_condition",   # only consulted alongside match_simdata
     "emitter_out_dir",   # single-cell sink dir; batch uses out_dir instead
+    # Population-view knobs (fold 2026-12-19). mode="population" returns at the
+    # top of baseline() before the batch dispatch, so the batch path only ever
+    # sees mode=="standard" and the population params at their defaults; a
+    # non-default here with n_seeds>1/n_generations>1 is a user error (population
+    # mode is single-cell only), caught fail-loud by this guard.
+    "mode",
+    "cells_per_agent",
+    "od_to_gdw",
+    "reactor_volume_L",
+    "population_growth_mode",
+    "carbon_exhaustion_arrest",
 })
 
 
@@ -1730,8 +1784,14 @@ def _assert_batch_parameter_coverage(values: dict) -> None:
 def baseline(
     core: Any = None,
     *,
+    mode: str = "standard",
     seed: int = 0,
     cache_dir: str = "out/cache",
+    cells_per_agent: float = DEFAULT_CELLS_PER_AGENT,
+    od_to_gdw: float = DEFAULT_OD_TO_GDW,
+    reactor_volume_L: float = DEFAULT_REACTOR_VOLUME_L,
+    population_growth_mode: str = DEFAULT_POPULATION_GROWTH_MODE,
+    carbon_exhaustion_arrest: bool = False,
     match_simdata: str | None = None,
     match_condition: str = "basal",
     transcript_initiation_mode: str = "discrete",
@@ -1881,6 +1941,43 @@ def baseline(
         Process-bigraph document dict with keys ``state``,
         ``skip_initial_steps``, ``sequential_steps``, ``flow_order``.
     """
+    # Population-view dispatch (fold 2026-12-19: absorbs the former
+    # ecoli_population composite). mode="population" = baseline +
+    # PopulationAggregator; delegate to the preserved builder, which calls
+    # baseline(mode="standard") on the SAME core + add_population_aggregator.
+    # Lazy import breaks the module-load cycle (ecoli_population imports
+    # `baseline` from this module at module level). Population mode is
+    # single-cell only: the aggregator wires a single baseline cell, and the
+    # run-time batch/lineage fan-out has no population-store wiring — so a batch
+    # request fails loud rather than silently dropping the population view.
+    # NOTE: single_daughters defaults to True here (baseline's default), a shift
+    # from the former ecoli_population default of False; no study consumes it,
+    # and True is the chunk-independent aggregation default (#588).
+    if mode == "population":
+        if int(n_seeds) > 1 or int(n_generations) > 1 or stop_at_division:
+            raise ValueError(
+                "ecoli_baseline mode='population' is single-cell only; it does "
+                "not support n_seeds>1, n_generations>1, or stop_at_division "
+                "(the run-time lineage fan-out has no population-store wiring). "
+                "Pass n_seeds=1, n_generations=1, stop_at_division=False.")
+        from viva_ecoli_core.composites.ecoli_population import baseline_population
+        return baseline_population(
+            core,
+            seed=seed,
+            cache_dir=cache_dir,
+            cells_per_agent=cells_per_agent,
+            od_to_gdw=od_to_gdw,
+            reactor_volume_L=reactor_volume_L,
+            population_growth_mode=population_growth_mode,
+            carbon_exhaustion_arrest=carbon_exhaustion_arrest,
+            single_daughters=single_daughters,
+            injected_processes=injected_processes,
+        )
+    if mode != "standard":
+        raise ValueError(
+            f"ecoli_baseline: unknown mode {mode!r}; expected 'standard' or "
+            "'population'")
+
     # Reset the per-simulation emergent-growth state before building a new
     # baseline document. ``_emergent_growth`` (function_registry) is a MODULE
     # global written every Metabolism tick; without a per-build reset a second

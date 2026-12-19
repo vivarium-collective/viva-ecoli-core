@@ -30,10 +30,6 @@ construction of a plain-data-only tree needs no processes/steps to be valid.
 """
 from __future__ import annotations
 
-from typing import Any
-
-from viva_superpowers.composite_generator import composite_generator
-
 from viva_ecoli_core.workflow.parca_study import (
     CANDIDATE_ENGINE,
     REFERENCE_ENGINE,
@@ -58,51 +54,9 @@ def _resolve(engine: str, cache_dir: str, *, reference_repo: str = "",
     return result
 
 
-@composite_generator(
-    name="parca_prep",
-    description=(
-        "ParCa pull-or-compute prerequisite, as an ordinary study on the "
-        "investigation-as-composite substrate. Resolves (and, when stale, "
-        "rebuilds) the candidate (viva_ecoli_core) ParCa cache and, when "
-        "reference_cache_dir is given, the reference (vEcoli) cache too, via "
-        "viva_ecoli_core.workflow.parca_study.resolve_or_build_parca. No ParCa "
-        "science of its own -- a prep marker, not a sim."
-    ),
-    parameters={
-        "candidate_cache_dir": {
-            "type": "string",
-            "default": "",
-            "description": "Cache dir checked/rebuilt for the candidate (viva_ecoli_core) ParCa sim_data.",
-        },
-        "reference_cache_dir": {
-            "type": "string",
-            "default": "",
-            "description": (
-                "Cache dir checked/rebuilt for the reference (vEcoli) ParCa "
-                "sim_data. Empty (default) = skip the reference engine "
-                "entirely (candidate-only prep)."
-            ),
-        },
-        "reference_repo": {
-            "type": "string",
-            "default": "",
-            "description": "vEcoli fork checkout path, forwarded to the reference engine's HEAD check.",
-        },
-        "build_if_stale": {
-            "type": "boolean",
-            "default": True,
-            "description": (
-                "When a resolve reports \"stale\", immediately re-resolve with "
-                "build=True (a real rebuild). False leaves a stale result as "
-                "\"stale\" without rebuilding."
-            ),
-        },
-    },
-)
-def parca_prep(
-    core: Any = None,
+def build_parca_prep_document(
     *,
-    candidate_cache_dir: str,
+    candidate_cache_dir: str = "",
     reference_cache_dir: str = "",
     reference_repo: str = "",
     build_if_stale: bool = True,
@@ -111,10 +65,14 @@ def parca_prep(
     cache(s) for the candidate engine and, when ``reference_cache_dir`` is
     given, the reference engine too.
 
+    This is the pull-or-compute **prep marker** builder. It is no longer a
+    standalone ``@composite_generator``: the ``parca`` composite dispatches to
+    it on ``mode="prep"`` (fold 2026-12-19; see
+    ``docs/superpowers/specs/2026-12-19-focus-composites-and-perf-design.md``).
+    The logic lives here so tests still monkeypatch
+    ``viva_ecoli_core.composites.parca_prep.resolve_or_build_parca``.
+
     Args:
-        core: bigraph-schema core. Unused -- this composite builds no
-            processes/steps, so no core registration is needed; accepted
-            only to match the ``@composite_generator`` calling convention.
         candidate_cache_dir: cache dir for the candidate (viva_ecoli_core) engine.
         reference_cache_dir: cache dir for the reference (vEcoli) engine.
             Empty (default) skips the reference engine entirely.
@@ -132,7 +90,7 @@ def parca_prep(
     candidate = _resolve(
         CANDIDATE_ENGINE, candidate_cache_dir, build_if_stale=build_if_stale)
 
-    parca_prep_state: dict[str, Any] = {
+    parca_prep_state: dict = {
         "candidate": {"status": candidate["status"], "path": candidate["path"]},
     }
 
