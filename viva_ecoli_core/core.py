@@ -542,6 +542,10 @@ def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
         v = pe_cfg.get(k)
         if callable(v) and hasattr(v, "__self__"):
             pe_cfg[k] = aa_supply_data_from_metabolism(v.__self__, k)
+    # Legacy caches also carry ``aa_supply_scaling`` as a live ``Metabolism`` bound method;
+    # the process no longer reads it and config_schema no longer declares it. Drop it so the
+    # config stays data-only.
+    pe_cfg.pop("aa_supply_scaling", None)
 
 
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:

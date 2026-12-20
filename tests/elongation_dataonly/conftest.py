@@ -8,8 +8,8 @@ medium and runs one step so the calculators fire with non-zero import/export.
 How each oracle is produced (nothing is hand-written; every number is a value the ORIGINAL
 calculator received/returned during a real build + one tick):
 
-* Build A (AA-rich): ``build_composite("ecoli_baseline", media="minimal_plus_amino_acids",
-  config_overrides={"ecoli-polypeptide-elongation.mechanistic_aa_transport": True})``,
+* Build A (AA-rich): ``build_composite("ecoli_baseline", media="minimal_plus_amino_acids")``
+  (mechanistic AA transport is hardcoded on),
   ppgpp_regulation left at its default (True). Run ONE step. First call of
   ``elong_rate_by_ppgpp``, ``make_elongation_rates``, ``get_pathway_enzyme_counts_per_aa``,
   ``amino_acid_synthesis``, ``amino_acid_import``, ``amino_acid_export`` is recorded (these
@@ -205,7 +205,9 @@ def build_aa_rich_elongation(cache_dir, extra_overrides=None):
     os.environ.setdefault("VIVA_ECOLI_CORE_SKIP_CACHE_VERIFY", "1")  # legacy bundle seam
     from viva_ecoli_core import build_composite
 
-    overrides = {f"{PROC}.mechanistic_aa_transport": True}
+    # mechanistic AA transport is hardcoded ON in the process (no config key), so the
+    # AA-rich regime needs no override here.
+    overrides: dict = {}
     overrides.update(extra_overrides or {})
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

@@ -92,3 +92,19 @@ def test_reconstructed_config_round_trip(db_dir, getter_config):
     assert got.keys() == want.keys()
     mism = {p: (got[p], want[p]) for p in want if got[p] != want[p]}
     assert not mism, f"dtype mismatch after round-trip: {mism}"
+
+
+def test_legacy_unwrap_strips_aa_supply_scaling():
+    """A pre-existing dill cache carries ``aa_supply_scaling`` as a live bound method; the
+    legacy unwrap must drop it so the elongation config stays data-only."""
+    from viva_ecoli_core.core import _unwrap_legacy_function_refs
+
+    class _Metab:
+        def aa_supply_scaling(self, *a):  # pragma: no cover - never called
+            return 1.0
+
+    pe_cfg = {"aa_supply_scaling": _Metab().aa_supply_scaling, "keep": 1}
+    _unwrap_legacy_function_refs(pe_cfg)
+    assert "aa_supply_scaling" not in pe_cfg
+    assert pe_cfg["keep"] == 1
+    _assert_no_callables(pe_cfg)

@@ -219,7 +219,7 @@ class BasePolypeptideElongation(PartitionedProcess):
             "ribosomeElongationRateDict": "map media_id → basal elongation rate (aa/s) for the Base/Supply models",
             "elongation_max": "maximum elongation rate (aa/s) used as max_elong_rate in the tRNA-charging solve",
             "variable_elongation": "toggles per-protein variable elongation rates in make_elongation_rates and polymerize",
-            "gtpPerElongation": "GTP hydrolyzed per amino acid (Base/Supply add +2 for charging removed from GAM; SteadyState uses the raw value)",
+            "gtpPerElongation": "GTP hydrolyzed per amino acid (Base adds +2 for charging removed from GAM; SteadyState uses the raw value)",
             "translation_aa_supply": "map media_id → per-mass amino-acid supply rate (mol/fg/min) capping the request in the Supply model",
             "ppgpp_regulation": "enable ppGpp-dependent modulation of the elongation rate and ppGpp turnover",
             "disable_ppgpp_elongation_inhibition": "when true, keep ppGpp metabolism but do not let ppGpp throttle the elongation rate",
@@ -242,7 +242,7 @@ class BasePolypeptideElongation(PartitionedProcess):
             "Elongation is capped at 22 aa per tick (the sequence matrix is padded with 22 PAD_VALUEs), so timesteps > 1 s under-count the effective rate.",
             "One GTP-driven EF-Tu/EF-G cycle costs gtpPerElongation GTP per amino acid; GTP hydrolysis itself is charged in the metabolism process for growth-associated maintenance.",
             "One water is released per peptide bond formed and none for the first residue of a newly initialized polypeptide.",
-            "The Base model requests exactly the amino acids implied by the upcoming sequence at max elongation and does not model tRNA charging (fraction_charged = 0); the TranslationSupply and SteadyState subclasses override the elongation-rate and amino-acid-count hooks (supply cap / charging-derived rate) but inherit this same contract.",
+            "The Base model requests exactly the amino acids implied by the upcoming sequence at max elongation and does not model tRNA charging (fraction_charged = 0); the SteadyState subclass overrides the elongation-rate and amino-acid-count hooks (charging-derived rate) but inherits this same contract.",
         ],
     )
 
@@ -1184,7 +1184,6 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
         export_rates = amino_acid_export(
             self.aa_export_data, exporter_counts, aa_conc_molar_mag, True  # mechanistic aa transport
         )
-        exchange_rates = import_rates - export_rates
 
         # The closure calls the pure wrappers (data bound via partial) with a bare
         # fg dry_mass and mol/L aa_conc.
@@ -1209,7 +1208,6 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
             "synthesis": synthesis,
             "import_rates": import_rates,
             "export_rates": export_rates,
-            "exchange_rates": exchange_rates,
             "fwd_saturation": fwd_saturation,
             "rev_saturation": rev_saturation,
             "supply_function": supply_function,
@@ -1388,7 +1386,6 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
         synthesis = sup["synthesis"]
         import_rates = sup["import_rates"]
         export_rates = sup["export_rates"]
-        exchange_rates = sup["exchange_rates"]
         fwd_saturation = sup["fwd_saturation"]
         rev_saturation = sup["rev_saturation"]
         supply_function = sup["supply_function"]

@@ -195,9 +195,8 @@ class LoadSimData:
             mechanistic_aa_transport: Constrain amino acid uptake based on
                 external concentrations and exchange rates in
                 :py:class:`~ecoli.processes.metabolism.Metabolism`
-            translation_supply: Use :py:class:`~ecoli.processes.polypeptide_elongation.TranslationSupplyPolypeptideElongation`
-                instead of :py:class:`~ecoli.processes.polypeptide_elongation.SteadyStatePolypeptideElongation`.
-                Superseded by ``trna_charging``
+            translation_supply: Removed flag (the former translation-supply elongation
+                class no longer exists; superseded by ``trna_charging``)
             aa_supply_in_charging: Calculate charged tRNA supply from each sub
                 time step while solving the charging steady state in
                 :py:class:`~ecoli.processes.polypeptide_elongation.SteadyStatePolypeptideElongation`
