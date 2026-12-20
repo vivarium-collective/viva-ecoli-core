@@ -293,10 +293,17 @@ def _object_state(obj) -> dict:
     return dict(vars(obj))
 
 
-def write_param_db(configs: dict[str, dict], out_dir) -> Path:
+def write_param_db(configs: dict[str, dict], out_dir, *,
+                   sim_data_extras: dict | None = None) -> Path:
     """Write ``configs`` to a parameter DB under ``out_dir``; return ``out_dir``.
 
     Emits ``out_dir/parameters.duckdb`` and ``out_dir/arrays/arrays.parquet``.
+
+    ``sim_data_extras`` (``{"unique_names": [...], "dry_mass_inc_dict": {...}}``)
+    holds the two non-config values the composite builders read off the live
+    ``sim_data``. It is stored as one reserved config row-tree named
+    :data:`schema.SIM_DATA_EXTRAS_NAME` (same typed-row encoding, so the Unum
+    values keep their units), keeping the schema unchanged. Legacy DBs lack it.
     """
     import duckdb
     import pyarrow as pa
@@ -311,7 +318,10 @@ def write_param_db(configs: dict[str, dict], out_dir) -> Path:
 
     arrays: list = []
     all_rows: list[dict] = []
-    for name, cfg in configs.items():
+    to_write = dict(configs)
+    if sim_data_extras is not None:
+        to_write[schema.SIM_DATA_EXTRAS_NAME] = sim_data_extras
+    for name, cfg in to_write.items():
         # Fail loud at write time if a {_function/_data} spec names a function the
         # registry can't resolve — the reader stores specs as generic mappings and
         # resolve_config would only blow up later, far from the cause.

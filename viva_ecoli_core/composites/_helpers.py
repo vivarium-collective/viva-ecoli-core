@@ -1375,6 +1375,35 @@ def _make_instance(cls, config, core):
         set_current_core(None)
 
 
+_NO_EXTRAS_MSG = (
+    "the parameter DB has no sim_data extras (unique_names / dry_mass_inc_dict); "
+    "it predates their storage. Rebuild the DB.")
+
+
+def _unique_names_from(loader):
+    """Unique-molecule names: mock/live ``sim_data`` if present (normal
+    ``CachedConfigLoader`` path), else the DB (``from_param_db``)."""
+    sim_data = getattr(loader, 'sim_data', None)
+    if sim_data is not None:
+        return list(sim_data.internal_state.unique_molecule
+                    .unique_molecule_definitions.keys())
+    names = loader.get_unique_names()
+    if names is None:
+        raise RuntimeError(_NO_EXTRAS_MSG)
+    return names
+
+
+def _dry_mass_inc_from(loader):
+    """``expectedDryMassIncreaseDict`` from mock/live ``sim_data`` or the DB."""
+    sim_data = getattr(loader, 'sim_data', None)
+    if sim_data is not None:
+        return getattr(sim_data, 'expectedDryMassIncreaseDict', {})
+    d = loader.get_dry_mass_inc_dict() if hasattr(loader, 'get_dry_mass_inc_dict') else {}
+    if d is None:
+        raise RuntimeError(_NO_EXTRAS_MSG)
+    return d
+
+
 def _get_special_step(loader, step_name, core, *, master_seed=0):
     """Handle steps that aren't in LoadSimData's config map.
 
@@ -1384,20 +1413,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
     from viva_ecoli_core.steps.unique_update import UniqueUpdate
 
     if step_name.startswith('unique_update'):
-        # ``unique_names`` is needed ONLY by this branch, so resolve it here
-        # rather than eagerly at the top: a DB-backed loader
-        # (``LoadSimData.from_param_db``) has no ``sim_data`` attribute, and an
-        # eager read would break every OTHER branch too (e.g. 'division').
-        # For the DB-backed loader the unique-molecule definitions come from the
-        # raw chassis (the same delegate the non-cached getters use); the normal
-        # composite path hands in a ``CachedConfigLoader`` whose mock ``sim_data``
-        # is used directly.
-        sim_data = getattr(loader, 'sim_data', None)
-        if sim_data is None:
-            sim_data = loader._raw_loader('unique_update').sim_data
-        unique_names = list(
-            sim_data.internal_state.unique_molecule
-            .unique_molecule_definitions.keys())
+        unique_names = _unique_names_from(loader)
         UNIQUE_PLURAL = {
             'full_chromosome': 'full_chromosomes',
             'chromosome_domain': 'chromosome_domains',
@@ -1825,17 +1841,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         # variability in the dry-mass division threshold. Division itself CRC32-
         # namespaces this by b'CellDivision', so the raw master_seed is fine here.
         div_config.setdefault('seed', master_seed)
-        # ``expectedDryMassIncreaseDict`` is a live-object attribute. The normal
-        # composite path hands in a ``CachedConfigLoader`` whose mock ``sim_data``
-        # already carries it (from the bundle); the live-object path reads it off
-        # the real ``loader.sim_data``. A raw DB-backed loader
-        # (``LoadSimData.from_param_db``) has ``sim_data = None``, so fall back to
-        # the raw chassis delegate — the same source the non-cached getters and
-        # the ``unique_update`` branch use. Live/mock paths are unchanged.
-        sim_data = getattr(loader, 'sim_data', None)
-        if sim_data is None and hasattr(loader, '_raw_loader'):
-            sim_data = loader._raw_loader('division').sim_data
-        dry_mass_inc = getattr(sim_data, 'expectedDryMassIncreaseDict', {})
+        dry_mass_inc = _dry_mass_inc_from(loader)
         from viva_ecoli_core.library.unit_bridge import unum_to_pint
         dry_mass_inc = {k: unum_to_pint(v) for k, v in dry_mass_inc.items()}
         div_config.setdefault('dry_mass_inc_dict', dry_mass_inc)

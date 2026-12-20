@@ -68,10 +68,12 @@ def test_chassis_loaded_once_across_two_bundle_loads(native_db_dir, monkeypatch)
     assert "unique_names" in b1 and "unique_names" in b2
     assert "configs" in b1 and "configs" in b2
 
-    assert calls["chassis"] == 1, (
-        f"chassis loaded {calls['chassis']}x across two DB-bundle loads; the "
-        "DB path is not memoized, so every colony daughter reloads the ~300MB "
-        "chassis + re-decodes 27 configs")
+    # unique_names / dry_mass_inc_dict are now DB-sourced, so the ~300MB chassis
+    # is not loaded AT ALL (<=1 keeps the memo contract for legacy DBs).
+    assert calls["chassis"] == 0, (
+        f"chassis loaded {calls['chassis']}x across two DB-bundle loads; "
+        "unique_names/dry_mass_inc_dict should come from the DB")
+    assert b1["configs"] is b2["configs"], "decoded configs not memoized"
     _clear_db_memo()
 
 

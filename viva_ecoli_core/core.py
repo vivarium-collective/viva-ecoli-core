@@ -495,9 +495,10 @@ def _load_param_db_core(db_dir: str):
     # getters use — exactly as the live build-cache path reads them off
     # ``loader.sim_data`` (see ``_write_sim_input_bundle``). Chassis-absent DB
     # dirs (config-only consumers) simply omit these keys.
-    unique_names = None
-    dry_mass_inc_dict = None
-    if getattr(loader, '_raw_sim_data_path', None):
+    unique_names = loader.get_unique_names()
+    dry_mass_inc_dict = loader.get_dry_mass_inc_dict()
+    if unique_names is None and getattr(loader, '_raw_sim_data_path', None):
+        # Legacy DB (no stored extras): fall back to the raw chassis.
         raw = loader._raw_loader('param_db_bundle').sim_data
         unique_names = list(
             raw.internal_state.unique_molecule

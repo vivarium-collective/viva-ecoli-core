@@ -84,7 +84,14 @@ class ParamDBReader:
 
     def config_names(self) -> list[str]:
         self._load()
-        return list(self._by_config.keys())
+        return [n for n in self._by_config if n != schema.SIM_DATA_EXTRAS_NAME]
+
+    def get_sim_data_extras(self) -> dict | None:
+        """``{"unique_names", "dry_mass_inc_dict"}`` or None for a legacy DB."""
+        self._load()
+        if schema.SIM_DATA_EXTRAS_NAME not in self._by_config:
+            return None
+        return self.get_config(schema.SIM_DATA_EXTRAS_NAME)
 
     def get_config(self, name: str, time_step: int = 1) -> dict:
         self._load()
