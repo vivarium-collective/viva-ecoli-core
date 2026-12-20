@@ -54,6 +54,8 @@ from viva_ecoli_core.types.quantity import ureg as units
 from wholecell.utils.fitting import normalize
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.elongation_rates import make_elongation_rates
+from viva_ecoli_core.library.transcription import rna_id_to_cistron_indexes
 from viva_ecoli_core.library.schema_types import ACTIVE_RIBOSOME_ARRAY, RNA_ARRAY
 
 # Register default topology for this process, associating it with process name
@@ -204,14 +206,14 @@ class PolypeptideInitiation(Step):
         'cistron_tu_mapping_matrix': {'_type': 'csr_matrix', '_default': {}},
         'elongation_rates': {'_type': 'map[quantity[float,amino_acid/s]]', '_default': {}},
         'emit_unique': {'_type': 'boolean', '_default': False},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'monomer_ids': {'_type': 'list[string]', '_default': []},
         'monomer_index_to_cistron_index': {'_type': 'map[integer]', '_default': {}},
         'monomer_index_to_tu_indexes': {'_type': 'map[integer]', '_default': {}},
         'protein_lengths': {'_type': 'array[integer[aa]]', '_default': []},
         'ribosome30S': {'_type': 'string', '_default': 'ribosome30S'},
         'ribosome50S': {'_type': 'string', '_default': 'ribosome50S'},
-        'rna_id_to_cistron_indexes': {'_type': 'method', '_default': {}},
+        'rna_id_to_cistron_indexes': {'_type': 'node', '_default': {}},
         'seed': {'_type': 'integer', '_default': 0},
         # Phase 2 — same dispatch as TranscriptInitiation's
         # ``pdmp_initiation_mode``. ``"discrete"`` (default) keeps the
@@ -360,7 +362,8 @@ class PolypeptideInitiation(Step):
         if eff_rate == 0:
             eff_rate = self.ribosome_elongation_rates_dict[current_media_id]
         self.ribosomeElongationRate = eff_rate.to(units.aa / units.s).magnitude
-        self.elongation_rates = np.fmax(self.make_elongation_rates(
+        self.elongation_rates = np.fmax(make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             self.ribosomeElongationRate,
             1,  # want elongation rate, not lengths adjusted for time step
@@ -412,7 +415,8 @@ class PolypeptideInitiation(Step):
         length_incomplete_mRNAs = length_mRNAs[is_incomplete_transcript_mRNAs]
 
         for TU_index, length in zip(TU_index_incomplete_mRNAs, length_incomplete_mRNAs):
-            cistron_indexes = self.rna_id_to_cistron_indexes(self.tu_ids[TU_index])
+            cistron_indexes = rna_id_to_cistron_indexes(
+                self.rna_id_to_cistron_indexes, self.tu_ids[TU_index])
             cistron_start_positions = np.array(
                 [
                     self.cistron_start_end_pos_in_tu[(cistron_index, TU_index)][0]

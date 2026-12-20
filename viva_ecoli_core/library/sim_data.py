@@ -1144,24 +1144,17 @@ class LoadSimData:
             },
             "variable_elongation": self.variable_elongation_translation,
             "make_elongation_rates": {
-                "_function": "translation.make_elongation_rates",
-                "_data": {
-                    "n_monomers": self.sim_data.process.translation.n_monomers,
-                    "ribosomal_protein_indexes": self.sim_data.process.translation.ribosomal_protein_indexes.tolist(),
-                    "max_elongation_rate": int(self.sim_data.process.translation.max_elongation_rate),
-                },
+                "n_monomers": self.sim_data.process.translation.n_monomers,
+                "ribosomal_protein_indexes": self.sim_data.process.translation.ribosomal_protein_indexes.tolist(),
+                "max_elongation_rate": int(self.sim_data.process.translation.max_elongation_rate),
             },
-            # Serializable factory descriptor (replaces the former bound-method
-            # handle) — precomputes the static TU-id → cistron-index map.
+            # Static TU-id -> cistron-index map (plain data; fed to library.transcription).
             "rna_id_to_cistron_indexes": {
-                "_function": "transcription.rna_id_to_cistron_indexes",
-                "_data": {
-                    "mapping": {
-                        str(rna_id): self.sim_data.process.transcription.rna_id_to_cistron_indexes(
-                            rna_id
-                        ).tolist()
-                        for rna_id in self.sim_data.process.transcription.rna_data["id"]
-                    },
+                "mapping": {
+                    str(rna_id): self.sim_data.process.transcription.rna_id_to_cistron_indexes(
+                        rna_id
+                    ).tolist()
+                    for rna_id in self.sim_data.process.transcription.rna_data["id"]
                 },
             },
             "cistron_start_end_pos_in_tu": self.sim_data.process.transcription.cistron_start_end_pos_in_tu,
