@@ -478,16 +478,7 @@ def _load_param_db_core(db_dir: str):
     """
     loader = load_param_db_loader(db_dir)
     configs = {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES}
-    _pe = configs.get("ecoli-polypeptide-elongation")
-    if isinstance(_pe, dict):
-        _unwrap_legacy_function_refs(_pe)
-    _unwrap_legacy_tf_binding(configs.get("ecoli-tf-binding"))
-    _strip_legacy_function_refs(configs.get("ecoli-polypeptide-initiation"), _POLYPEP_INIT_KEYS)
-    _strip_legacy_function_refs(configs.get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
-    _strip_legacy_function_refs(configs.get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
-    _strip_legacy_function_refs(configs.get("ecoli-transcript-initiation"), _TX_INIT_KEYS)
-    _strip_legacy_function_refs(configs.get("ecoli-metabolism"), _METAB_KEYS)
-    _drop_legacy_metabolism_object(configs.get("ecoli-metabolism"))
+    apply_legacy_shims(configs)
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -504,6 +495,14 @@ def _load_param_db_core(db_dir: str):
             raw.internal_state.unique_molecule
             .unique_molecule_definitions.keys())
         dry_mass_inc_dict = getattr(raw, 'expectedDryMassIncreaseDict', {})
+    if loader.get_unique_names() is not None:
+        # Fresh DB (carries ``__sim_data_extras__``): the canonical runtime must
+        # build NO raw/live sim_data. Fail loudly if anything constructed one.
+        if getattr(loader, '_raw_loader_instance', None) is not None:
+            raise RuntimeError(
+                "a raw sim_data loader was instantiated while building the "
+                f"runtime from fresh parameter DB {db_dir!r}; fresh DBs "
+                "(with __sim_data_extras__) must never touch raw sim_data.")
     init = os.path.join(db_dir, 'initial_state.json')
     initial_state = load_initial_state(init) if os.path.exists(init) else None
     return loader, configs, unique_names, dry_mass_inc_dict, initial_state
@@ -528,73 +527,94 @@ def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
     return out
 
 
-_PURE_CALCULATOR_KEYS = (
-    "make_elongation_rates", "elong_rate_by_ppgpp", "get_pathway_enzyme_counts_per_aa",
-)
-
-
-def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
-    """Pre-existing caches carry the three elongation calculators as
-    ``{"_function", "_data"}`` registry refs; they are now plain data blocks fed to
-    pure library functions. Unwrap to the ``_data`` payload. Idempotent."""
-    for k in _PURE_CALCULATOR_KEYS:
-        v = pe_cfg.get(k)
-        if isinstance(v, dict) and "_function" in v:
-            pe_cfg[k] = v.get("_data", {})
-    # The AA synthesis/import/export trio were live ``Metabolism`` bound methods in legacy
-    # bundles; recover the plain data block from the bound instance.
+# --- Legacy-config shims: ONE table, applied at BOTH load sites ---------------
+# Pre-existing caches / DBs carry live callables or ``{"_function", "_data"}``
+# registry refs that the data-only processes no longer read. Behaviors:
+#   unwrap   {"_function", "_data"} ref -> its ``_data`` payload (else untouched)
+#   drop_ref pop the key iff it is a ``{"_function": ...}`` ref
+#   pop      pop the key unconditionally
+#   hook     call a named special-case ``fn(cfg)``
+# Every rule is scoped to its key, idempotent, and tolerates a missing config.
+def _recover_aa_supply_trio(cfg: dict) -> None:
+    """The AA synthesis/import/export trio were live ``Metabolism`` bound methods in
+    legacy bundles; recover the plain data block from the bound instance."""
     from viva_ecoli_core.library.aa_supply import (
         AA_SUPPLY_DATA_FIELDS, aa_supply_data_from_metabolism)
 
     for k in AA_SUPPLY_DATA_FIELDS:
-        v = pe_cfg.get(k)
+        v = cfg.get(k)
         if callable(v) and hasattr(v, "__self__"):
-            pe_cfg[k] = aa_supply_data_from_metabolism(v.__self__, k)
-    # Legacy caches also carry ``aa_supply_scaling`` as a live ``Metabolism`` bound method;
-    # the process no longer reads it and config_schema no longer declares it. Drop it so the
-    # config stays data-only.
-    pe_cfg.pop("aa_supply_scaling", None)
+            cfg[k] = aa_supply_data_from_metabolism(v.__self__, k)
+
+
+def _unwrap(*keys):
+    return [(k, "unwrap") for k in keys]
+
+
+_LEGACY_SHIMS: dict[str, list] = {
+    "ecoli-polypeptide-elongation": (
+        _unwrap("make_elongation_rates", "elong_rate_by_ppgpp",
+                "get_pathway_enzyme_counts_per_aa")
+        + [(None, _recover_aa_supply_trio),
+           # live ``Metabolism`` bound method; no longer read nor declared.
+           ("aa_supply_scaling", "pop")]),
+    "ecoli-tf-binding": [("p_promoter_bound_tf", "drop_ref")],
+    "ecoli-polypeptide-initiation": _unwrap(
+        "make_elongation_rates", "rna_id_to_cistron_indexes"),
+    "ecoli-chromosome-replication": _unwrap(
+        "get_dna_critical_mass", "make_elongation_rates"),
+    "ecoli-transcript-elongation": _unwrap(
+        "make_elongation_rates", "get_attenuation_stop_probabilities"),
+    "ecoli-transcript-initiation": _unwrap(
+        "make_elongation_rates", "synth_prob", "copy_number",
+        "get_rnap_active_fraction_from_ppGpp"),
+    "ecoli-metabolism": (
+        _unwrap("concentration_updates", "get_import_constraints",
+                "get_kinetic_constraints", "get_biomass_as_concentrations",
+                "get_ppGpp_conc", "exchange_data_from_media", "get_masses")
+        # legacy bundles carry the live ``metabolism`` object + bound constraints
+        + [("metabolism", "pop"), ("exchange_constraints", "pop")]),
+}
+
+
+def _apply_shim_rules(cfg, rules) -> None:
+    if not isinstance(cfg, dict):
+        return
+    for key, behavior in rules:
+        if callable(behavior):
+            behavior(cfg)
+            continue
+        v = cfg.get(key)
+        if behavior == "unwrap":
+            if isinstance(v, dict) and "_function" in v:
+                cfg[key] = v.get("_data", {})
+        elif behavior == "drop_ref":
+            if isinstance(v, dict) and "_function" in v:
+                del cfg[key]
+        elif behavior == "pop":
+            cfg.pop(key, None)
+        else:  # pragma: no cover
+            raise ValueError(f"unknown legacy-shim behavior {behavior!r}")
+
+
+def apply_legacy_shims(configs) -> None:
+    """Apply the unified legacy-shim table to every migrated config in ``configs``."""
+    for name, rules in _LEGACY_SHIMS.items():
+        _apply_shim_rules(configs.get(name), rules)
+
+
+# Thin per-config entry points (kept for the regression tests / external callers).
+def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
+    _apply_shim_rules(pe_cfg, _LEGACY_SHIMS["ecoli-polypeptide-elongation"])
 
 
 def _unwrap_legacy_tf_binding(tf_cfg) -> None:
-    """Pre-existing caches carry ``p_promoter_bound_tf`` in the ``ecoli-tf-binding`` config as a
-    ``{"_function": ...}`` registry ref; the process now imports the pure function directly.
-    Drop it (scoped to that key + a ``_function`` dict value). Idempotent."""
-    if not isinstance(tf_cfg, dict):
-        return
-    v = tf_cfg.get("p_promoter_bound_tf")
-    if isinstance(v, dict) and "_function" in v:
-        del tf_cfg["p_promoter_bound_tf"]
-
-
-_POLYPEP_INIT_KEYS = ("make_elongation_rates", "rna_id_to_cistron_indexes")
-_CHROM_REP_KEYS = ("get_dna_critical_mass", "make_elongation_rates")
-_TX_ELONG_KEYS = ("make_elongation_rates", "get_attenuation_stop_probabilities")
-_TX_INIT_KEYS = ("make_elongation_rates", "synth_prob", "copy_number",
-                 "get_rnap_active_fraction_from_ppGpp")
-_METAB_KEYS = ("concentration_updates", "get_import_constraints", "get_kinetic_constraints",
-               "get_biomass_as_concentrations", "get_ppGpp_conc",
-               "exchange_data_from_media", "get_masses")
-
-
-def _drop_legacy_metabolism_object(cfg) -> None:
-    """Legacy bundles carry the live ``metabolism`` sim_data object and its bound
-    ``exchange_constraints``; the process now reads only flattened plain data."""
-    if isinstance(cfg, dict):
-        cfg.pop("metabolism", None)
-        cfg.pop("exchange_constraints", None)
+    _apply_shim_rules(tf_cfg, _LEGACY_SHIMS["ecoli-tf-binding"])
 
 
 def _strip_legacy_function_refs(cfg, keys) -> None:
-    """Generic legacy shim: for each of ``keys`` whose value is a ``{"_function", "_data"}``
-    registry ref, replace it with its plain ``_data`` payload (the pure library functions
-    consume the data directly). Scoped to the named keys; idempotent; tolerates ``cfg=None``."""
-    if not isinstance(cfg, dict):
-        return
-    for k in keys:
-        v = cfg.get(k)
-        if isinstance(v, dict) and "_function" in v:
-            cfg[k] = v.get("_data", {})
+    """Unwrap ``{"_function","_data"}`` refs for ``keys`` (scoped, idempotent)."""
+    _apply_shim_rules(cfg, _unwrap(*keys))
 
 
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
@@ -643,19 +663,7 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     if isinstance(pe_cfg, dict):
         pe_cfg.pop("translation_supply", None)
         pe_cfg.pop("trna_charging", None)
-        _unwrap_legacy_function_refs(pe_cfg)
-    _unwrap_legacy_tf_binding(cache.get("configs", {}).get("ecoli-tf-binding"))
-    _strip_legacy_function_refs(
-        cache.get("configs", {}).get("ecoli-polypeptide-initiation"), _POLYPEP_INIT_KEYS)
-    _strip_legacy_function_refs(
-        cache.get("configs", {}).get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
-    _strip_legacy_function_refs(
-        cache.get("configs", {}).get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
-    _strip_legacy_function_refs(
-        cache.get("configs", {}).get("ecoli-transcript-initiation"), _TX_INIT_KEYS)
-    _strip_legacy_function_refs(
-        cache.get("configs", {}).get("ecoli-metabolism"), _METAB_KEYS)
-    _drop_legacy_metabolism_object(cache.get("configs", {}).get("ecoli-metabolism"))
+    apply_legacy_shims(cache.get("configs", {}))
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 
