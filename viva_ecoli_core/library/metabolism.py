@@ -36,7 +36,7 @@ def concentrations_based_on_nutrients(data, media_id=None, imports=None, convers
     units = mol_per_L
 
     if conversion_units:
-        conversion = units.to(unum_to_pint(conversion_units).units).magnitude
+        conversion = (1 * units).to(unum_to_pint(conversion_units).units).magnitude
     else:
         conversion = units
 
@@ -74,6 +74,16 @@ def concentrations_based_on_nutrients(data, media_id=None, imports=None, convers
     return concDict
 
 
+def _as_number_umol_per_L(q):
+    from unum import Unum
+    from unum.units import L as _L, umol as _umol
+
+    from viva_ecoli_core.library.unit_bridge import pint_to_unum
+
+    u = q if isinstance(q, Unum) else pint_to_unum(q)
+    return u.asNumber(_umol / _L)
+
+
 def get_kinetic_constraints(data, enzymes, substrates):
     """Kinetic reaction-flux constraints from enzyme/substrate concentrations.
 
@@ -86,11 +96,46 @@ def get_kinetic_constraints(data, enzymes, substrates):
     _compiled_enzymes = eval(f"lambda e: {data['enzymes_expr']}")
     _compiled_saturation = eval(f"lambda s: {data['saturations_expr']}")
 
-    enzs = unum_to_pint(enzymes).to(CONC_UNITS).magnitude
-    subs = unum_to_pint(substrates).to(CONC_UNITS).magnitude
+    # Strip units with the SAME (Unum ``asNumber``) arithmetic as the original
+    # ``Metabolism.get_kinetic_constraints`` (x / 0.001, not pint's x * 1000): the two
+    # differ by 1 ulp and the whole-cell parity gate is bit-for-bit.
+    enzs = _as_number_umol_per_L(enzymes)
+    subs = _as_number_umol_per_L(substrates)
 
     capacity = np.array(_compiled_enzymes(enzs))[:, None] * _kcats
     saturation = np.array(
         [[min(v), sum(v) / len(v), max(v)] for v in _compiled_saturation(subs)]
     )
     return CONC_UNITS / units.s * capacity * saturation
+
+
+def exchange_constraints(data, exchangeIDs, coefficient, targetUnits, media_id,
+                         unconstrained, constrained,
+                         concModificationsBasedOnCondition=None):
+    """Homeostatic objective + external-molecule levels for the current media.
+
+    Lifted verbatim from the ``metabolism.exchange_constraints`` registry factory;
+    ``data`` is the ``concentration_updates`` data block.
+    """
+    newObjective = concentrations_based_on_nutrients(
+        data,
+        imports=unconstrained.union(constrained),
+        media_id=media_id,
+        conversion_units=targetUnits)
+
+    if concModificationsBasedOnCondition is not None:
+        newObjective.update(concModificationsBasedOnCondition)
+
+    target = unum_to_pint(targetUnits).units
+    coeff = unum_to_pint(coefficient)
+    externalMoleculeLevels = np.zeros(len(exchangeIDs), np.float64)
+    for index, moleculeID in enumerate(exchangeIDs):
+        if moleculeID in unconstrained:
+            externalMoleculeLevels[index] = np.inf
+        elif moleculeID in constrained:
+            externalMoleculeLevels[index] = (
+                unum_to_pint(constrained[moleculeID]) * coeff
+            ).to(target).magnitude
+
+    # Match v1 return order: (externalMoleculeLevels, newObjective)
+    return externalMoleculeLevels, newObjective

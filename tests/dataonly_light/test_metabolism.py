@@ -2,9 +2,9 @@
 
 ``get_import_constraints``, ``exchange_data_from_media``, ``get_masses`` and ``get_biomass_as_concentrations``
 run in the baseline parity gate. ``get_ppGpp_conc`` never fires there (include_ppgpp is False in baseline),
-and the top-level ``concentration_updates`` / ``get_kinetic_constraints`` blocks are not read by the process
-(it uses the live ``parameters["metabolism"]`` object for both); the differential oracles
-below pin the lifted functions against the ORIGINAL registry factories (committed fixture + real data).
+and the process builds its FBA model purely from plain config data (no live ``metabolism`` sim_data object;
+``concentration_updates`` / ``get_kinetic_constraints`` / ``exchange_constraints`` are pure library fns);
+the differential oracles below pin the lifted functions against the ORIGINAL registry factories.
 """
 from __future__ import annotations
 
@@ -67,6 +67,53 @@ def test_built_config_zero_callable(live_cfg):
     assert {"enzymes_expr", "saturations_expr", "kcats"} <= set(live_cfg["get_kinetic_constraints"])
     assert "dry_mass_params" in live_cfg["get_biomass_as_concentrations"]
     assert "default_concentrations_dict" in live_cfg["concentration_updates"]
+
+
+def test_whole_config_data_only(live_cfg):
+    """The ENTIRE built config: no callable, no ``_function`` key, no live sim_data object."""
+    assert "metabolism" not in live_cfg
+    assert "exchange_constraints" not in live_cfg
+    bad = []
+    for path, v in _walk(live_cfg):
+        if callable(v):
+            bad.append(f"callable at {path}: {v!r}")
+        if isinstance(v, dict) and "_function" in v:
+            bad.append(f"_function key at {path}")
+        mod = type(v).__module__
+        if hasattr(v, "__dict__") and not isinstance(v, type) and not mod.startswith(
+                ("builtins", "numpy", "pint", "scipy")) and "quantity" not in mod:
+            bad.append(f"live object at {path}: {type(v)!r}")
+    assert not bad, "ecoli-metabolism config is not fully data-only:\n" + "\n".join(bad[:20])
+
+
+def test_exchange_constraints_matches_live_unum(legacy_cache_dir, live_cfg):
+    """Pure ``exchange_constraints`` (data-fed) == the ORIGINAL live Unum bound method."""
+    from unum.units import mmol, L, g, h
+
+    from viva_ecoli_core.library.metabolism import exchange_constraints
+    from viva_ecoli_core.library.unit_bridge import pint_to_unum, unum_to_pint
+    from viva_ecoli_core.types.quantity import ureg
+
+    sd = live_loader(str(legacy_cache_dir)).sim_data
+    live = sd.process.metabolism.exchange_constraints
+    media = live_cfg["media_id"]
+    ids = sorted(live_cfg["exchange_molecules"])
+    unc = set(ids[:5])
+    con_u = {ids[5]: 1.5 * mmol / g / h, ids[6]: 0.25 * mmol / g / h}
+    coeff = 0.4 * g * h / L
+    target = 1 * mmol / L
+    mod = {ids[7]: 3.0}
+    l1, o1 = live(ids, coeff, target, media, unc, con_u, mod)
+    l2, o2 = exchange_constraints(
+        live_cfg["concentration_updates"], ids, unum_to_pint(coeff), unum_to_pint(target),
+        media, unc, {k: unum_to_pint(v) for k, v in con_u.items()}, mod)
+    np.testing.assert_array_equal(l1, l2)
+    assert o1.keys() == o2.keys()
+    for k in o1:
+        a, b = unum_to_pint(o1[k]), unum_to_pint(o2[k])
+        a = a.magnitude if hasattr(a, "magnitude") else a
+        b = b.magnitude if hasattr(b, "magnitude") else b
+        assert a == b, k
 
 
 def test_get_masses_matches_registry(live_cfg):
@@ -165,6 +212,26 @@ def test_kinetic_constraints_real_data(live_cfg):
     new = get_kinetic_constraints(data, e, s)
     orig = get_function("metabolism.get_kinetic_constraints")(**data)(e, s)
     np.testing.assert_array_equal(new.magnitude, orig.magnitude)
+
+
+def test_kinetic_constraints_matches_live_unum_mmol(legacy_cache_dir, live_cfg):
+    """mmol/L inputs (as the process passes them): bit-identical to the live Unum method.
+
+    pint's ``.to`` is x*1000 but Unum ``asNumber`` is x/0.001 (1 ulp apart) - the parity gate needs the latter.
+    """
+    from viva_ecoli_core.library.metabolism import get_kinetic_constraints
+    from viva_ecoli_core.library.unit_bridge import pint_to_unum, unum_to_pint
+    from viva_ecoli_core.types.quantity import ureg
+
+    m = live_loader(str(legacy_cache_dir)).sim_data.process.metabolism
+    n_e, n_s = len(live_cfg["kinetic_constraint_enzymes"]), len(live_cfg["kinetic_constraint_substrates"])
+    rng = np.random.RandomState(1)
+    e = rng.rand(n_e) * 1e-3 * ureg.mmol / ureg.L
+    s = rng.rand(n_s) * 1e-1 * ureg.mmol / ureg.L
+    live = unum_to_pint(m.get_kinetic_constraints(pint_to_unum(e), pint_to_unum(s)))
+    new = unum_to_pint(get_kinetic_constraints(live_cfg["get_kinetic_constraints"], e, s))
+    assert live.units == new.units
+    np.testing.assert_array_equal(live.magnitude, new.magnitude)
 
 
 def test_concentration_updates_oracle():

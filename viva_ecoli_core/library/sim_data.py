@@ -1638,13 +1638,7 @@ class LoadSimData:
             "current_timeline": current_timeline,
             "media_id": current_timeline[0][1],
             "imports": imports,
-            # Translation layer: vEcoli's FluxBalanceAnalysisModel.__init__ reads
-            # attributes directly off the metabolism instance (reaction_stoich,
-            # maintenance_reaction, exchange_constraints, concentration_updates...).
-            # We supply the instance as well as the extracted fields so either
-            # access pattern works.
-            "metabolism": metabolism,
-            # Extracted from metabolism instance (replaces "metabolism": metabolism)
+            # Plain flattened data read by FluxBalanceAnalysisModel (no live object).
             "reaction_stoich": metabolism.reaction_stoich,
             "reactions_with_catalyst": metabolism.reactions_with_catalyst,
             "catalysis_matrix_I": metabolism.catalysis_matrix_I,
@@ -1664,7 +1658,6 @@ class LoadSimData:
                 "saturations_expr": metabolism._saturations,
                 "kcats": metabolism._kcats.tolist(),
             },
-            "exchange_constraints": metabolism.exchange_constraints,  # TODO: last bound method
             "ngam": unum_to_pint(self.sim_data.constants.non_growth_associated_maintenance),
             "avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
