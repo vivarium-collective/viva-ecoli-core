@@ -978,12 +978,9 @@ class LoadSimData:
             "ntp_ids": ["ATP[c]", "CTP[c]", "GTP[c]", "UTP[c]"],
             "variable_elongation": self.variable_elongation_transcription,
             "make_elongation_rates": {
-                "_function": "transcription.make_elongation_rates",
-                "_data": {
-                    "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
-                    "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
-                    "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
-                },
+                "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
+                "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
+                "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
             },
             "fragmentBases": self.sim_data.molecule_groups.polymerized_ntps,
             "charged_trnas": self.sim_data.process.transcription.charged_trna_names,
@@ -993,13 +990,10 @@ class LoadSimData:
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "get_attenuation_stop_probabilities": {
-                "_function": "transcription.get_attenuation_stop_probabilities",
-                "_data": {
-                    "aa_from_trna": self.sim_data.process.transcription.aa_from_trna.tolist(),
-                    "attenuation_k": unum_to_pint(self.sim_data.process.transcription.attenuation_k).magnitude.tolist()
-                        if hasattr(self.sim_data.process.transcription, 'attenuation_k')
-                        else [],
-                },
+                "aa_from_trna": self.sim_data.process.transcription.aa_from_trna.tolist(),
+                "attenuation_k": unum_to_pint(self.sim_data.process.transcription.attenuation_k).magnitude.tolist()
+                    if hasattr(self.sim_data.process.transcription, 'attenuation_k')
+                    else [],
             },
             "attenuated_rna_indices": self.sim_data.process.transcription.attenuated_rna_indices,
             "location_lookup": self.sim_data.process.transcription.attenuation_location,

@@ -484,6 +484,7 @@ def _load_param_db_core(db_dir: str):
     _unwrap_legacy_tf_binding(configs.get("ecoli-tf-binding"))
     _strip_legacy_function_refs(configs.get("ecoli-polypeptide-initiation"), _POLYPEP_INIT_KEYS)
     _strip_legacy_function_refs(configs.get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
+    _strip_legacy_function_refs(configs.get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -564,6 +565,7 @@ def _unwrap_legacy_tf_binding(tf_cfg) -> None:
 
 _POLYPEP_INIT_KEYS = ("make_elongation_rates", "rna_id_to_cistron_indexes")
 _CHROM_REP_KEYS = ("get_dna_critical_mass", "make_elongation_rates")
+_TX_ELONG_KEYS = ("make_elongation_rates", "get_attenuation_stop_probabilities")
 
 
 def _strip_legacy_function_refs(cfg, keys) -> None:
@@ -630,6 +632,8 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
         cache.get("configs", {}).get("ecoli-polypeptide-initiation"), _POLYPEP_INIT_KEYS)
     _strip_legacy_function_refs(
         cache.get("configs", {}).get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
+    _strip_legacy_function_refs(
+        cache.get("configs", {}).get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 
