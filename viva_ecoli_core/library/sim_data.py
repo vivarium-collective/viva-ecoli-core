@@ -828,8 +828,6 @@ class LoadSimData:
             "no_child_place_holder": self.sim_data.process.replication.no_child_place_holder,
             "basal_elongation_rate": self.sim_data.process.replication.basal_elongation_rate,
             "make_elongation_rates": {},  # no closure data (library.replication)
-            # sim options
-            "mechanistic_replisome": self.mechanistic_replisome,
             # molecules
             "replisome_trimers_subunits": self.sim_data.molecule_groups.replisome_trimer_subunits,
             "replisome_monomers_subunits": self.sim_data.molecule_groups.replisome_monomer_subunits,
