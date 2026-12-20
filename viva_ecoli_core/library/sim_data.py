@@ -828,8 +828,6 @@ class LoadSimData:
             "no_child_place_holder": self.sim_data.process.replication.no_child_place_holder,
             "basal_elongation_rate": self.sim_data.process.replication.basal_elongation_rate,
             "make_elongation_rates": {},  # no closure data (library.replication)
-            # sim options
-            "mechanistic_replisome": self.mechanistic_replisome,
             # molecules
             "replisome_trimers_subunits": self.sim_data.molecule_groups.replisome_trimer_subunits,
             "replisome_monomers_subunits": self.sim_data.molecule_groups.replisome_monomer_subunits,
@@ -944,14 +942,12 @@ class LoadSimData:
                 "c_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.c_period).to(units.min).magnitude),
                 "d_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.d_period).to(units.min).magnitude),
             },
-            "ppgpp_regulation": self.ppgpp_regulation,
             "get_rnap_active_fraction_from_ppGpp": {
                 "fraction_active_rnap_bound": float(self.sim_data.process.transcription.fraction_active_rnap_bound),
                 "fraction_active_rnap_free": float(self.sim_data.process.transcription.fraction_active_rnap_free),
                 "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
             },
             # attenuation
-            "trna_attenuation": self.trna_attenuation,
             "attenuated_rna_indices": self.sim_data.process.transcription.attenuated_rna_indices,
             "attenuation_adjustments": self.sim_data.process.transcription.attenuation_basal_prob_adjustments,
             # random seed
@@ -989,7 +985,6 @@ class LoadSimData:
             "fragmentBases": self.sim_data.molecule_groups.polymerized_ntps,
             "charged_trnas": self.sim_data.process.transcription.charged_trna_names,
             # attenuation
-            "trna_attenuation": self.trna_attenuation,
             "polymerized_ntps": self.sim_data.molecule_groups.polymerized_ntps,
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
@@ -1183,7 +1178,6 @@ class LoadSimData:
         polypeptide_elongation_config = {
             "time_step": time_step,
             # simulation options
-            "ppgpp_regulation": self.ppgpp_regulation,
             "disable_ppgpp_elongation_inhibition": self.disable_ppgpp_elongation_inhibition,
             "variable_elongation": self.variable_elongation_translation,
             # base parameters
@@ -1477,7 +1471,6 @@ class LoadSimData:
             "include_ppgpp": (not self.ppgpp_regulation)
             or (not self.trna_charging)
             or getattr(metabolism, "force_constant_ppgpp", False),
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             # variables
             "avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
@@ -1645,7 +1638,6 @@ class LoadSimData:
             "include_ppgpp": (not self.ppgpp_regulation)
             or (not self.trna_charging)
             or getattr(metabolism, "force_constant_ppgpp", False),
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             # these values came from the initialized environment state
             "current_timeline": current_timeline,
             "media_id": current_timeline[0][1],

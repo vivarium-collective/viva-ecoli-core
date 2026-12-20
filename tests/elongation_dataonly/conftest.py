@@ -10,7 +10,7 @@ calculator received/returned during a real build + one tick):
 
 * Build A (AA-rich): ``build_composite("ecoli_baseline", media="minimal_plus_amino_acids")``
   (mechanistic AA transport is hardcoded on),
-  ppgpp_regulation left at its default (True). Run ONE step. First call of
+  ppGpp regulation always on (no switch). Run ONE step. First call of
   ``elong_rate_by_ppgpp``, ``make_elongation_rates``, ``get_pathway_enzyme_counts_per_aa``,
   ``amino_acid_synthesis``, ``amino_acid_import``, ``amino_acid_export`` is recorded (these
   fire from ``calculate_request`` -> ``_amino_acid_supply``). ``aa_in_media`` is all-True
@@ -213,7 +213,7 @@ def build_aa_rich_elongation(cache_dir, extra_overrides=None):
         warnings.simplefilter("ignore")
         comp = build_composite(
             "ecoli_baseline", cache_dir=str(cache_dir), media=MEDIA,
-            config_overrides=overrides, emitter="null", ppgpp_regulation=True,
+            config_overrides=overrides, emitter="null",
         )
     proc = comp.state["agents"]["0"][f"{PROC}_requester"]["instance"].parameters["process"]
     return comp, proc
@@ -240,7 +240,7 @@ def capture_all_seven(cache_dir) -> dict:
     """
     six = [n for n in CALCULATORS if n != "aa_supply_scaling" and n not in PURE_FUNCTION_REFS]
     cap, proc = _run_capture(cache_dir, six)
-    assert proc.ppgpp_regulation is True
+    assert not hasattr(proc, "ppgpp_regulation")
     return cap
 
 
@@ -258,7 +258,7 @@ def write_oracle(captured: dict, cache_dir) -> None:
         "regime": "AA-rich single-cell baseline, first call, 1 step",
         "media": MEDIA,
         "mechanistic_aa_transport": True,
-        "ppgpp_regulation": True,
+        "ppgpp_regulation": True,  # baseline fact recorded in oracle meta (no longer a process switch)
         "simData_cPickle_sha256": _sha256(Path(cache_dir) / "simData.cPickle"),
         "note": ("aa_supply_scaling captured with aa_supply_in_charging=False and "
                  "mechanistic_translation_supply=False (the shipped baseline never reaches it)"),

@@ -639,7 +639,7 @@ FEATURE_MODULES = {
     },
 }
 
-DEFAULT_FEATURES = ['ppgpp_regulation']  # trna_attenuation + mass_conservation off by default
+DEFAULT_FEATURES = ['ppgpp_regulation']  # trna_attenuation (features=['trna_attenuation']) + mass_conservation off by default
 
 # Opt-in feature modules enabled by a caller for the NEXT build (the generator
 # itself fixes the base set to DEFAULT_FEATURES). Mirrors the emitter-override
@@ -1055,8 +1055,6 @@ def _build_batch_document(
     injected_processes: dict | None = None,
     perturbations: dict | None = None,
     features: list | None = None,
-    ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
@@ -1151,8 +1149,6 @@ def _build_batch_document(
         # the SAME biological configuration the single-cell path uses.
         "injected_processes": dict(injected_processes or {}),
         "features": list(features or []),
-        "ppgpp_regulation": bool(ppgpp_regulation),
-        "trna_attenuation": bool(trna_attenuation),
         "supercoiling": bool(supercoiling),
         "mass_conservation": bool(mass_conservation),
         "exchange_fluxes": dict(exchange_fluxes or {}),
@@ -1427,18 +1423,6 @@ WCM_PARAMETERS = {
                            "Each must be a key in FEATURE_MODULES.",
         },
         # --- Biological feature toggles (insert/remove feature-module steps) ---
-        "ppgpp_regulation": {
-            "type": "bool",
-            "default": True,
-            "description": "Enable ppGpp-mediated regulation of transcription "
-                           "initiation (ppgpp-initiation step). On by default.",
-        },
-        "trna_attenuation": {
-            "type": "bool",
-            "default": False,
-            "description": "Enable tRNA transcriptional attenuation "
-                           "(trna-attenuation-config step). Off by default.",
-        },
         "supercoiling": {
             "type": "bool",
             "default": False,
@@ -1686,7 +1670,7 @@ _BATCH_FORWARDED_PARAMETERS = frozenset({
     "daughter_state_out_path",
     # Per-cell biological build kwargs threaded so every generation cell is built
     # with the same biology as the single-cell path (audit fix).
-    "injected_processes", "features", "ppgpp_regulation", "trna_attenuation",
+    "injected_processes", "features",
     "supercoiling", "mass_conservation", "exchange_fluxes", "exchange_flux_basis",
     "transcript_initiation_mode", "polypeptide_initiation_mode",
     # cmp-04: per-cell build kwarg, forwarded so every generation of a multigen
@@ -1802,8 +1786,6 @@ def baseline(
     independent_founders: bool = False,
     founder_sim_data: str = "",
     features: list | None = None,
-    ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
@@ -1838,7 +1820,7 @@ def baseline(
     suitable for ``Composite(doc, core=core)``; does NOT wrap in Composite.
 
     The biological feature set is assembled from the boolean toggles
-    (``ppgpp_regulation`` on by default; the rest off) plus any opt-in
+    (the ppGpp-regulation feature module is always inserted; the rest off) plus any opt-in
     modules a caller registered via :func:`enable_features` (back-compat).
 
     Args:
@@ -1922,8 +1904,6 @@ def baseline(
             resume hand-off, passed straight through to each branch's
             LineageProcess. Empty/0 (default) = unchanged single-invocation
             behavior; see BatchBaselineRunner/LineageProcess for the contract.
-        ppgpp_regulation: insert the ppGpp-regulation feature module (default on).
-        trna_attenuation: insert the tRNA-attenuation feature module (default off).
         supercoiling: insert the DNA-supercoiling feature module (default off).
         mass_conservation: insert the mass-conservation check (default off).
         emitter: observation sink for the internal 'emitter' step — one of
@@ -2051,7 +2031,6 @@ def baseline(
             knockouts=knockouts, config_overrides=config_overrides, media=media,
             independent_founders=independent_founders, founder_sim_data=founder_sim_data,
             injected_processes=injected_processes, perturbations=perturbations, features=features,
-            ppgpp_regulation=ppgpp_regulation, trna_attenuation=trna_attenuation,
             supercoiling=supercoiling, mass_conservation=mass_conservation,
             exchange_fluxes=exchange_fluxes,
             exchange_flux_basis=exchange_flux_basis,
@@ -2171,13 +2150,12 @@ def baseline(
     # for callers like scripts/pr_session_report.py and the mass-conservation
     # behavior test) and unions in any modules it requested.
     _toggle_features = {
-        'ppgpp_regulation': ppgpp_regulation,
-        'trna_attenuation': trna_attenuation,
         'supercoiling': supercoiling,
         'mass_conservation': mass_conservation,
     }
     _requested_features = list(features or [])
-    features = [name for name, on in _toggle_features.items() if on]
+    # ppGpp regulation is the shipped baseline (always inserted, first).
+    features = list(DEFAULT_FEATURES) + [name for name, on in _toggle_features.items() if on]
     # exchange_fluxes (non-empty) auto-enables the exchange_flux feature; its map
     # is threaded to the feature step via the external override set below.
     _exchange_fluxes = dict(exchange_fluxes or {})

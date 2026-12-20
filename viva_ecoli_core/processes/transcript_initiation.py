@@ -200,7 +200,6 @@ class TranscriptInitiation(Step):
       see :py:func:`~reconstruction.ecoli.dataclasses.process.replication.Replication.get_average_copy_number`.
       Takes expected doubling time in minutes and chromosome coordinates of genes,
       returns average copy number of each gene expected at doubling time
-    - **ppgpp_regulation** (``bool``): Whether to include model of ppGpp regulation
     - **get_rnap_active_fraction_from_ppGpp** (``Callable[[Unum], float]``):
       Returns elongation rate for a given ppGpp concentration
     - **seed** (``int``): random seed to initialize PRNG
@@ -308,7 +307,6 @@ class TranscriptInitiation(Step):
             'idx_rnap': "TU indices of RNAP subunits, given fixed synthesis probabilities.",
             'replication_coordinate': "chromosomal coordinate per TU; set as the start coordinate of each new RNAP.",
             'transcription_direction': "per-TU transcription direction; set on each new RNAP.",
-            'ppgpp_regulation': "whether ppGpp-dependent regulation is active (changes how the delta_prob matrix is built).",
             'inactive_RNAP': "bulk id of the inactive-RNAP (APORNAP-CPLX) pool drawn from.",
             'ppgpp': "bulk id of ppGpp.",
             'variable_elongation': "whether rRNA elongation rates are amplified when building elongation rates.",
@@ -371,7 +369,6 @@ class TranscriptInitiation(Step):
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'perturbations': {'_type': 'map[node]', '_default': {}},
         'ppgpp': {'_type': 'string', '_default': 'ppGpp'},
-        'ppgpp_regulation': {'_type': 'boolean', '_default': False},
         'replication_coordinate': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'rnaLengths': {'_type': 'quantity[array[integer],nt]', '_default': np.array([], dtype=float)},
         'rnaPolymeraseElongationRateDict': {'_type': 'map[quantity[float,nucleotide/s]]', '_default': {}},
@@ -400,7 +397,6 @@ class TranscriptInitiation(Step):
         'transcript_init_prob_scale': {'_type': 'float', '_default': 1.0},
         'synth_prob': {'_type': 'node', '_default': {}},
         'transcription_direction': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
-        'trna_attenuation': {'_type': 'boolean', '_default': False},
         'variable_elongation': {'_type': 'boolean', '_default': False},
     }
 
@@ -424,7 +420,7 @@ class TranscriptInitiation(Step):
         delta_prob_matrix = self.parameters.get("delta_prob_matrix")
         if delta_prob_matrix is not None:
             # Precomputed dense (ppGpp-aware) matrix from config — identical to the
-            # former get_delta_prob_matrix(dense=True, ppgpp=ppgpp_regulation) call.
+            # former get_delta_prob_matrix(dense=True, ppgpp=True) call.
             self.delta_prob_matrix = delta_prob_matrix
         else:
             # make delta_prob_matrix without adjustments

@@ -19,7 +19,7 @@ exceeds a critical threshold:
 
 where M_critical (fg) depends on the growth rate via the doubling time tau.
 Upon initiation, two replisomes are assembled per oriC (one per replichore),
-each consuming 3 trimer + 1 monomer subunits (if mechanistic_replisome=True).
+each consuming 3 trimer + 1 monomer subunits.
 Two new chromosome domains are created as children of the parent domain.
 
 **Module 2 -- Elongation**
@@ -221,9 +221,8 @@ class ChromosomeReplication(Step):
             "get_dna_critical_mass": "Callable mapping the current doubling time τ to the critical initiation mass.",
             "nutrientToDoublingTime": "Map from media_id to doubling time τ, selecting M_critical for the condition.",
             "make_elongation_rates": "Callable producing per-fork stochastic elongation rates from the basal rate.",
-            "mechanistic_replisome": "If True, initiation requires (and consumes) explicit replisome subunits; else forks assemble freely.",
             "replichore_lengths": "Per-replichore length L_replichore; a fork terminates when |coordinate| reaches it.",
-            "replisome_protein_mass": "Protein mass (fg) added per replisome when mechanistic_replisome is on.",
+            "replisome_protein_mass": "Protein mass (fg) per replisome (not applied in the baseline build; replisomes assemble freely).",
             "replisome_trimers_subunits": "Bulk ids of the trimeric replisome subunits (6 per oriC consumed/assembled).",
             "replisome_monomers_subunits": "Bulk ids of the monomeric replisome subunits (2 per oriC consumed/assembled).",
             "dntps": "Bulk ids of the four dNTPs consumed during elongation.",
@@ -236,7 +235,7 @@ class ChromosomeReplication(Step):
         },
         assumptions=[
             "Initiation is synchronous across all origins in a step (no asynchronous firing); all oriCs fire together once M_cell/n_oriC ≥ M_critical.",
-            "With mechanistic_replisome on, a round fires only if the full 6 trimer + 2 monomer subunits per oriC are available.",
+            "Replisomes assemble freely: initiation does not require or consume replisome subunits.",
             "Two replisomes are assembled per origin, one per replichore, sharing the origin's domain index.",
             "Forks added this step are not elongated until the next step.",
             "If one dNTP is limiting, elongation is capped by dNTP availability (the request path scales all four by the same fractional limit to preserve stoichiometry); each nucleotide polymerized releases one PPi.",
@@ -253,7 +252,6 @@ class ChromosomeReplication(Step):
         'emit_unique': {'_type': 'boolean', '_default': False},
         'get_dna_critical_mass': {'_type': 'node', '_default': {}},
         'make_elongation_rates': {'_type': 'node', '_default': {}},
-        'mechanistic_replisome': {'_type': 'boolean', '_default': True},
         'no_child_place_holder': {'_type': 'integer', '_default': -1},
         'nutrientToDoublingTime': {'_type': 'map[quantity[float,min]]', '_default': {}},
         'polymerized_dntp_weights': {'_type': 'quantity[array[float],fg]', '_default': []},
@@ -320,9 +318,6 @@ class ChromosomeReplication(Step):
         self.no_child_place_holder = self.parameters["no_child_place_holder"]
         self.basal_elongation_rate = self.parameters["basal_elongation_rate"]
         self.make_elongation_rates = self.parameters["make_elongation_rates"]
-
-        # Sim options
-        self.mechanistic_replisome = self.parameters["mechanistic_replisome"]
 
         # random state
         self.seed = self.parameters["seed"]
@@ -480,18 +475,11 @@ class ChromosomeReplication(Step):
 
         initiate_replication = False
         if self.criticalMassPerOriC >= 1.0:
-            # Get number of available replisome subunits
-            n_replisome_trimers = counts(states["bulk"], self.replisome_trimers_idx)
-            n_replisome_monomers = counts(states["bulk"], self.replisome_monomers_idx)
-            # Initiate replication only when
-            # 1) The cell has reached the critical mass per oriC
-            # 2) If mechanistic replisome option is on, there are enough
-            # replisome subunits to assemble two replisomes per existing OriC.
-            # Note that we assume asynchronous initiation does not happen.
-            initiate_replication = not self.mechanistic_replisome or (
-                np.all(n_replisome_trimers == 6 * n_oriC)
-                and np.all(n_replisome_monomers == 2 * n_oriC)
-            )
+            # Initiate replication as soon as the cell has reached the
+            # critical mass per oriC. Replisomes assemble freely (no subunit
+            # requirement). Note that we assume asynchronous initiation does
+            # not happen.
+            initiate_replication = True
 
         # If all conditions are met, initiate a round of replication on every
         # origin of replication
@@ -530,10 +518,7 @@ class ChromosomeReplication(Step):
             right_replichore = np.tile(np.array([True, False], dtype=np.bool_), n_oriC)
             right_replichore = right_replichore.tolist()
             domain_index_new_replisome = np.repeat(domain_index_existing_oric, 2)
-            massDiff_protein_new_replisome = np.full(
-                n_new_replisome,
-                self.replisome_protein_mass if self.mechanistic_replisome else 0.0,
-            )
+            massDiff_protein_new_replisome = np.full(n_new_replisome, 0.0)
             update["active_replisomes"]["add"] = {
                 "coordinates": coordinates_replisome,
                 "right_replichore": right_replichore,
@@ -559,11 +544,6 @@ class ChromosomeReplication(Step):
             update["chromosome_domains"].update(
                 {**new_domains_update, **existing_domains_update}
             )
-
-            # Decrement counts of replisome subunits
-            if self.mechanistic_replisome:
-                update["bulk"].append((self.replisome_trimers_idx, -6 * n_oriC))
-                update["bulk"].append((self.replisome_monomers_idx, -2 * n_oriC))
 
         # Write data from this module to a listener
         update["listeners"]["replication_data"]["critical_mass_per_oriC"] = (
@@ -748,15 +728,6 @@ class ChromosomeReplication(Step):
 
                 update["full_chromosomes"].update(
                     {**chromosome_add_update, **chromosome_existing_update}
-                )
-
-            # Increment counts of replisome subunits
-            if self.mechanistic_replisome:
-                update["bulk"].append(
-                    (self.replisome_trimers_idx, 3 * replisomes_to_delete.sum())
-                )
-                update["bulk"].append(
-                    (self.replisome_monomers_idx, replisomes_to_delete.sum())
                 )
 
         return update

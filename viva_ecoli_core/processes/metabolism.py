@@ -327,7 +327,6 @@ class Metabolism(Step):
         },
         config={
             "include_ppgpp": "If True, add ppGpp as a homeostatic concentration target coupling regulation to the growth objective.",
-            "mechanistic_aa_transport": "If True, apply mechanistic amino-acid uptake constraints from elongation aa_exchange_rates.",
             "use_trna_charging": "If True, update amino-acid concentration targets from tRNA-charging supply/demand each step.",
             "ngam": "Non-growth-associated maintenance ATP flux (mmol/g/h), pinned as the maintenance reaction bound.",
             "dark_atp": "Growth-associated maintenance ATP (mmol/g); GAM = dark_atp × cell_dry_mass_fraction.",
@@ -391,7 +390,6 @@ class Metabolism(Step):
         'import_constraint_threshold': {'_type': 'integer', '_default': 0},
         'imports': {'_type': 'map[node]', '_default': {}},
         'include_ppgpp': {'_type': 'boolean', '_default': False},
-        'mechanistic_aa_transport': {'_type': 'boolean', '_default': False},
         'media_id': {'_type': 'string', '_default': 'minimal'},
         'metabolism': {'_type': 'node', '_default': None},
         'ngam': {'_type': 'quantity[float,mmol/g/h]', '_default': 8.39},
@@ -524,7 +522,6 @@ class Metabolism(Step):
         self.nutrientToDoublingTime = self.parameters["nutrientToDoublingTime"]
         self.use_trna_charging = self.parameters["use_trna_charging"]
         self.include_ppgpp = self.parameters["include_ppgpp"]
-        self.mechanistic_aa_transport = self.parameters["mechanistic_aa_transport"]
         self.current_timeline = self.parameters["current_timeline"]
         self.media_id = self.parameters["media_id"]
         self.exchange_molecules = self.parameters["exchange_molecules"]
@@ -963,24 +960,22 @@ class Metabolism(Step):
             for met, conc in conc_updates.items()
         }
 
-        aa_uptake_package = None
-        if self.mechanistic_aa_transport:
-            aa_in_media = np.array(
-                [
-                    _mM_magnitude(states["boundary"]["external"][aa_name])
-                    > self.import_constraint_threshold
-                    for aa_name in self.aa_environment_names
-                ]
-            )
-            aa_in_media[self.removed_aa_uptake] = False
-            exchange_rates = (
-                states["polypeptide_elongation"]["aa_exchange_rates"] * timestep
-            )
-            aa_uptake_package = (
-                exchange_rates[aa_in_media],
-                self.aa_exchange_names[aa_in_media],
-                True,
-            )
+        aa_in_media = np.array(
+            [
+                _mM_magnitude(states["boundary"]["external"][aa_name])
+                > self.import_constraint_threshold
+                for aa_name in self.aa_environment_names
+            ]
+        )
+        aa_in_media[self.removed_aa_uptake] = False
+        exchange_rates = (
+            states["polypeptide_elongation"]["aa_exchange_rates"] * timestep
+        )
+        aa_uptake_package = (
+            exchange_rates[aa_in_media],
+            self.aa_exchange_names[aa_in_media],
+            True,
+        )
 
         # Update FBA problem based on current state
         # Set molecule availability (internal and external)

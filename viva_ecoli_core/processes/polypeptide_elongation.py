@@ -221,7 +221,6 @@ class BasePolypeptideElongation(PartitionedProcess):
             "variable_elongation": "toggles per-protein variable elongation rates in make_elongation_rates and polymerize",
             "gtpPerElongation": "GTP hydrolyzed per amino acid (Base adds +2 for charging removed from GAM; SteadyState uses the raw value)",
             "translation_aa_supply": "map media_id → per-mass amino-acid supply rate (mol/fg/min) capping the request in the Supply model",
-            "ppgpp_regulation": "enable ppGpp-dependent modulation of the elongation rate and ppGpp turnover",
             "disable_ppgpp_elongation_inhibition": "when true, keep ppGpp metabolism but do not let ppGpp throttle the elongation rate",
             "elong_rate_by_ppgpp": "fitted function [ppGpp]→elongation rate (aa/s) evaluated when ppGpp inhibition is active",
             "k_RelA": "RelA ppGpp synthesis rate constant",
@@ -292,7 +291,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'ppgpp_reaction_metabolites': {'_type': 'list[string]', '_default': []},
         'ppgpp_reaction_names': {'_type': 'list[string]', '_default': []},
         'ppgpp_reaction_stoich': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
-        'ppgpp_regulation': {'_type': 'boolean', '_default': False},
         # ppgpp_gtp_brake toggle (grc-05/06): scale k_RelA by (KI/(KI+[ppGpp]))^H to emulate
         # the missing GTP-depletion brake. Default OFF -> prior behavior. See
         # docs/procedures/evolving-ecoli-baseline.md. Opt-in via config_overrides:
@@ -325,12 +323,11 @@ class BasePolypeptideElongation(PartitionedProcess):
     def initialize(self, config):
 
         # Simulation options
-        self.ppgpp_regulation = self.parameters["ppgpp_regulation"]
         self.disable_ppgpp_elongation_inhibition = self.parameters[
             "disable_ppgpp_elongation_inhibition"
         ]
         self.variable_elongation = self.parameters["variable_elongation"]
-        self.variable_polymerize = self.ppgpp_regulation or self.variable_elongation
+        self.variable_polymerize = True  # ppGpp regulation is always on in the baseline
 
         # Load parameters
         self.n_avogadro = self.parameters["n_avogadro"]
@@ -1081,7 +1078,7 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
     def elongation_rate(self, states):
         """Elongation rate, ppGpp-throttled (SteadyState model).
 
-        When ppGpp regulation is on (and inhibition not disabled), the rate is
+        Unless inhibition is disabled, the rate is
         the fitted ppGpp response evaluated at the current ppGpp concentration::
 
             [ppGpp] = ppgpp_count / (N_A * V_cell),  V_cell = cell_mass / rho
@@ -1092,10 +1089,7 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
         further throttled there by the minimum charged-tRNA fraction across the
         amino acids.
         """
-        if (
-            self.ppgpp_regulation
-            and not self.disable_ppgpp_elongation_inhibition
-        ):
+        if not self.disable_ppgpp_elongation_inhibition:
             cell_mass = as_quantity(states["listeners"]["mass"]["cell_mass"], units.fg)
             cell_volume = cell_mass / self.cellDensity
             counts_to_molar = 1 / (self.n_avogadro * cell_volume)

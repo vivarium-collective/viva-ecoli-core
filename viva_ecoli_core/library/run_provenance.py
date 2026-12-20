@@ -333,7 +333,7 @@ def sim_data_ref(cache_dir: str | None = None,
 #: findings land as toggles (see docs/procedures/evolving-ecoli-baseline.md).
 MODEL_TOGGLE_KEYS = {
     "ecoli-polypeptide-elongation": [
-        "ppgpp_regulation", "ppgpp_gtp_brake", "gtp_brake_ki", "gtp_brake_h",
+        "ppgpp_gtp_brake", "gtp_brake_ki", "gtp_brake_h",
     ],
 }
 
@@ -493,8 +493,7 @@ def build_run_identity(*, repo_root: Path | str | None = None,
     sweep directory is attributable without guessing from the artifact shape.
 
     ``model_config`` records the resolved MODEL VERSION — the active mechanism
-    toggles / feature profile the run used (e.g. ``{"ppgpp_regulation": True,
-    "ppgpp_gtp_brake": False, "features": [...], "profile": "viva-ecoli-core-v1"}``).
+    toggles / feature profile the run used (e.g. ``{"ppgpp_gtp_brake": False, "features": [...], "profile": "viva-ecoli-core-v1"}``).
     Together with ``code.commit`` it makes a run reproducible AND reversible from
     provenance alone, and is the field the model-evolution procedure
     (docs/procedures/evolving-ecoli-baseline.md) and the discovery-engine
