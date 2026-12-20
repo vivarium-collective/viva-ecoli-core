@@ -68,6 +68,7 @@ from viva_ecoli_core.library.data_predicates import monotonically_decreasing, al
 from scipy.stats import chisquare, poisson
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.transcription import make_elongation_rates
 from viva_ecoli_core.library.schema_types import (
     FULL_CHROMOSOME_ARRAY,
     RNA_ARRAY,
@@ -354,19 +355,19 @@ class TranscriptInitiation(Step):
         'attenuation_adjustments': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'basal_prob': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'cell_density': {'_type': 'quantity[g/L]', '_default': 1100.0},
-        'copy_number': {'_type': 'array[integer]', '_default': None},
+        'copy_number': {'_type': 'node', '_default': {}},
         'delta_prob': {'_type': 'map[node]', '_default': {}},
         'delta_prob_matrix': {'_type': 'node', '_default': None},
         'emit_unique': {'_type': 'boolean', '_default': False},
         'fracActiveRnapDict': {'_type': 'map[float]', '_default': {}},
-        'get_rnap_active_fraction_from_ppGpp': {'_type': 'method', '_default': None},
+        'get_rnap_active_fraction_from_ppGpp': {'_type': 'node', '_default': {}},
         'idx_mRNA': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_rRNA': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_rnap': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_rprotein': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_tRNA': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'inactive_RNAP': {'_type': 'string', '_default': 'APORNAP-CPLX[c]'},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'perturbations': {'_type': 'map[node]', '_default': {}},
         'ppgpp': {'_type': 'string', '_default': 'ppGpp'},
@@ -397,7 +398,7 @@ class TranscriptInitiation(Step):
         # generates ensembles at distinguishable parameter values
         # for the ABC-SMC stub script.
         'transcript_init_prob_scale': {'_type': 'float', '_default': 1.0},
-        'synth_prob': {'_type': 'array[float]', '_default': None},
+        'synth_prob': {'_type': 'node', '_default': {}},
         'transcription_direction': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'trna_attenuation': {'_type': 'boolean', '_default': False},
         'variable_elongation': {'_type': 'boolean', '_default': False},
@@ -705,7 +706,8 @@ class TranscriptInitiation(Step):
         self.rnaPolymeraseElongationRate = self.rnaPolymeraseElongationRateDict[
             current_media_id
         ]
-        self.elongation_rates = self.make_elongation_rates(
+        self.elongation_rates = make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             self.rnaPolymeraseElongationRate.to(units.nt / units.s).magnitude,
             1,  # want elongation rate, not lengths adjusted for time step

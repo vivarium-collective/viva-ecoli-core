@@ -481,6 +481,11 @@ def _load_param_db_core(db_dir: str):
     _pe = configs.get("ecoli-polypeptide-elongation")
     if isinstance(_pe, dict):
         _unwrap_legacy_function_refs(_pe)
+    _unwrap_legacy_tf_binding(configs.get("ecoli-tf-binding"))
+    _strip_legacy_function_refs(configs.get("ecoli-polypeptide-initiation"), _POLYPEP_INIT_KEYS)
+    _strip_legacy_function_refs(configs.get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
+    _strip_legacy_function_refs(configs.get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
+    _strip_legacy_function_refs(configs.get("ecoli-transcript-initiation"), _TX_INIT_KEYS)
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -548,6 +553,36 @@ def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
     pe_cfg.pop("aa_supply_scaling", None)
 
 
+def _unwrap_legacy_tf_binding(tf_cfg) -> None:
+    """Pre-existing caches carry ``p_promoter_bound_tf`` in the ``ecoli-tf-binding`` config as a
+    ``{"_function": ...}`` registry ref; the process now imports the pure function directly.
+    Drop it (scoped to that key + a ``_function`` dict value). Idempotent."""
+    if not isinstance(tf_cfg, dict):
+        return
+    v = tf_cfg.get("p_promoter_bound_tf")
+    if isinstance(v, dict) and "_function" in v:
+        del tf_cfg["p_promoter_bound_tf"]
+
+
+_POLYPEP_INIT_KEYS = ("make_elongation_rates", "rna_id_to_cistron_indexes")
+_CHROM_REP_KEYS = ("get_dna_critical_mass", "make_elongation_rates")
+_TX_ELONG_KEYS = ("make_elongation_rates", "get_attenuation_stop_probabilities")
+_TX_INIT_KEYS = ("make_elongation_rates", "synth_prob", "copy_number",
+                 "get_rnap_active_fraction_from_ppGpp")
+
+
+def _strip_legacy_function_refs(cfg, keys) -> None:
+    """Generic legacy shim: for each of ``keys`` whose value is a ``{"_function", "_data"}``
+    registry ref, replace it with its plain ``_data`` payload (the pure library functions
+    consume the data directly). Scoped to the named keys; idempotent; tolerates ``cfg=None``."""
+    if not isinstance(cfg, dict):
+        return
+    for k in keys:
+        v = cfg.get(k)
+        if isinstance(v, dict) and "_function" in v:
+            cfg[k] = v.get("_data", {})
+
+
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     """Load the ParCa cache bundle from ``cache_dir``.
 
@@ -595,6 +630,15 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
         pe_cfg.pop("translation_supply", None)
         pe_cfg.pop("trna_charging", None)
         _unwrap_legacy_function_refs(pe_cfg)
+    _unwrap_legacy_tf_binding(cache.get("configs", {}).get("ecoli-tf-binding"))
+    _strip_legacy_function_refs(
+        cache.get("configs", {}).get("ecoli-polypeptide-initiation"), _POLYPEP_INIT_KEYS)
+    _strip_legacy_function_refs(
+        cache.get("configs", {}).get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
+    _strip_legacy_function_refs(
+        cache.get("configs", {}).get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
+    _strip_legacy_function_refs(
+        cache.get("configs", {}).get("ecoli-transcript-initiation"), _TX_INIT_KEYS)
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 

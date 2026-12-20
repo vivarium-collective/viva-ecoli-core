@@ -791,11 +791,8 @@ class LoadSimData:
         chromosome_replication_config = {
             "time_step": time_step,
             "get_dna_critical_mass": {
-                "_function": "mass.get_dna_critical_mass",
-                "_data": {
-                    "dry_mass_params": [float(x) for x in self.sim_data.mass._dryMassParams],
-                    "cell_dry_mass_fraction": float(self.sim_data.mass.cell_dry_mass_fraction),
-                },
+                "dry_mass_params": [float(x) for x in self.sim_data.mass._dryMassParams],
+                "cell_dry_mass_fraction": float(self.sim_data.mass.cell_dry_mass_fraction),
             },
             "criticalInitiationMass": unum_to_pint(get_dna_critical_mass(doubling_time)),
             "nutrientToDoublingTime": {
@@ -814,9 +811,7 @@ class LoadSimData:
             "replisome_protein_mass": replisome_mass_array.sum(),
             "no_child_place_holder": self.sim_data.process.replication.no_child_place_holder,
             "basal_elongation_rate": self.sim_data.process.replication.basal_elongation_rate,
-            "make_elongation_rates": {
-                "_function": "replication.make_elongation_rates",
-            },
+            "make_elongation_rates": {},  # no closure data (library.replication)
             # sim options
             "mechanistic_replisome": self.mechanistic_replisome,
             # molecules
@@ -839,11 +834,6 @@ class LoadSimData:
             "delta_prob": self.sim_data.process.transcription_regulation.delta_prob,
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
-            # Serializable factory descriptor (replaces the former bound-method
-            # handle) — a pure function of the active/inactive TF counts.
-            "p_promoter_bound_tf": {
-                "_function": "transcription_regulation.p_promoter_bound_tf",
-            },
             "tf_to_tf_type": self.sim_data.process.transcription_regulation.tf_to_tf_type,
             "active_to_bound": self.sim_data.process.transcription_regulation.active_to_bound,
             # Precomputed unbound-TF mapping (tf[c] → unbound species id) for
@@ -880,12 +870,9 @@ class LoadSimData:
             },
             "variable_elongation": self.variable_elongation_transcription,
             "make_elongation_rates": {
-                "_function": "transcription.make_elongation_rates",
-                "_data": {
-                    "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
-                    "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
-                    "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
-                },
+                "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
+                "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
+                "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
             },
             "active_rnap_footprint_size": unum_to_pint(self.sim_data.process.transcription.active_rnap_footprint_size),
             "basal_prob": self.sim_data.process.transcription_regulation.basal_prob,
@@ -928,33 +915,24 @@ class LoadSimData:
             "inactive_RNAP": "APORNAP-CPLX[c]",
             "ppgpp": self.sim_data.molecule_ids.ppGpp,
             "synth_prob": {
-                "_function": "transcription.synth_prob_from_ppgpp",
-                "_data": {
-                    "exp_free": self.sim_data.process.transcription.exp_free.tolist(),
-                    "exp_ppgpp": self.sim_data.process.transcription.exp_ppgpp.tolist(),
-                    "ppgpp_growth_parameters": list(self.sim_data.process.transcription._ppgpp_growth_parameters),
-                    "rna_deg_rates": unum_to_pint(self.sim_data.process.transcription.rna_data["deg_rate"]).to(1 / units.s).magnitude.tolist(),
-                    "wt_replication_coordinates": self.sim_data.process.transcription.rna_data["wt_replication_coordinate"].tolist(),
-                    "is_rRNA": self.sim_data.process.transcription.rna_data["is_rRNA"].tolist(),
-                    "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
-                },
+                "exp_free": self.sim_data.process.transcription.exp_free.tolist(),
+                "exp_ppgpp": self.sim_data.process.transcription.exp_ppgpp.tolist(),
+                "ppgpp_growth_parameters": list(self.sim_data.process.transcription._ppgpp_growth_parameters),
+                "rna_deg_rates": unum_to_pint(self.sim_data.process.transcription.rna_data["deg_rate"]).to(1 / units.s).magnitude.tolist(),
+                "wt_replication_coordinates": self.sim_data.process.transcription.rna_data["wt_replication_coordinate"].tolist(),
+                "is_rRNA": self.sim_data.process.transcription.rna_data["is_rRNA"].tolist(),
+                "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
             },
             "copy_number": {
-                "_function": "replication.get_average_copy_number",
-                "_data": {
-                    "replichore_lengths": self.sim_data.process.replication.replichore_lengths.tolist(),
-                    "c_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.c_period).to(units.min).magnitude),
-                    "d_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.d_period).to(units.min).magnitude),
-                },
+                "replichore_lengths": self.sim_data.process.replication.replichore_lengths.tolist(),
+                "c_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.c_period).to(units.min).magnitude),
+                "d_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.d_period).to(units.min).magnitude),
             },
             "ppgpp_regulation": self.ppgpp_regulation,
             "get_rnap_active_fraction_from_ppGpp": {
-                "_function": "transcription.get_rnap_active_fraction_from_ppGpp",
-                "_data": {
-                    "fraction_active_rnap_bound": float(self.sim_data.process.transcription.fraction_active_rnap_bound),
-                    "fraction_active_rnap_free": float(self.sim_data.process.transcription.fraction_active_rnap_free),
-                    "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
-                },
+                "fraction_active_rnap_bound": float(self.sim_data.process.transcription.fraction_active_rnap_bound),
+                "fraction_active_rnap_free": float(self.sim_data.process.transcription.fraction_active_rnap_free),
+                "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
             },
             # attenuation
             "trna_attenuation": self.trna_attenuation,
@@ -988,12 +966,9 @@ class LoadSimData:
             "ntp_ids": ["ATP[c]", "CTP[c]", "GTP[c]", "UTP[c]"],
             "variable_elongation": self.variable_elongation_transcription,
             "make_elongation_rates": {
-                "_function": "transcription.make_elongation_rates",
-                "_data": {
-                    "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
-                    "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
-                    "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
-                },
+                "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
+                "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
+                "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
             },
             "fragmentBases": self.sim_data.molecule_groups.polymerized_ntps,
             "charged_trnas": self.sim_data.process.transcription.charged_trna_names,
@@ -1003,13 +978,10 @@ class LoadSimData:
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "get_attenuation_stop_probabilities": {
-                "_function": "transcription.get_attenuation_stop_probabilities",
-                "_data": {
-                    "aa_from_trna": self.sim_data.process.transcription.aa_from_trna.tolist(),
-                    "attenuation_k": unum_to_pint(self.sim_data.process.transcription.attenuation_k).magnitude.tolist()
-                        if hasattr(self.sim_data.process.transcription, 'attenuation_k')
-                        else [],
-                },
+                "aa_from_trna": self.sim_data.process.transcription.aa_from_trna.tolist(),
+                "attenuation_k": unum_to_pint(self.sim_data.process.transcription.attenuation_k).magnitude.tolist()
+                    if hasattr(self.sim_data.process.transcription, 'attenuation_k')
+                    else [],
             },
             "attenuated_rna_indices": self.sim_data.process.transcription.attenuated_rna_indices,
             "location_lookup": self.sim_data.process.transcription.attenuation_location,
@@ -1149,24 +1121,17 @@ class LoadSimData:
             },
             "variable_elongation": self.variable_elongation_translation,
             "make_elongation_rates": {
-                "_function": "translation.make_elongation_rates",
-                "_data": {
-                    "n_monomers": self.sim_data.process.translation.n_monomers,
-                    "ribosomal_protein_indexes": self.sim_data.process.translation.ribosomal_protein_indexes.tolist(),
-                    "max_elongation_rate": int(self.sim_data.process.translation.max_elongation_rate),
-                },
+                "n_monomers": self.sim_data.process.translation.n_monomers,
+                "ribosomal_protein_indexes": self.sim_data.process.translation.ribosomal_protein_indexes.tolist(),
+                "max_elongation_rate": int(self.sim_data.process.translation.max_elongation_rate),
             },
-            # Serializable factory descriptor (replaces the former bound-method
-            # handle) — precomputes the static TU-id → cistron-index map.
+            # Static TU-id -> cistron-index map (plain data; fed to library.transcription).
             "rna_id_to_cistron_indexes": {
-                "_function": "transcription.rna_id_to_cistron_indexes",
-                "_data": {
-                    "mapping": {
-                        str(rna_id): self.sim_data.process.transcription.rna_id_to_cistron_indexes(
-                            rna_id
-                        ).tolist()
-                        for rna_id in self.sim_data.process.transcription.rna_data["id"]
-                    },
+                "mapping": {
+                    str(rna_id): self.sim_data.process.transcription.rna_id_to_cistron_indexes(
+                        rna_id
+                    ).tolist()
+                    for rna_id in self.sim_data.process.transcription.rna_data["id"]
                 },
             },
             "cistron_start_end_pos_in_tu": self.sim_data.process.transcription.cistron_start_end_pos_in_tu,
