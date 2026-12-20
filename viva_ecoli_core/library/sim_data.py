@@ -14,6 +14,7 @@ from viva_ecoli_core.library.unit_struct_array import UnitStructArray
 from viva_ecoli_core.library.fitting import normalize
 from viva_ecoli_core.library.function_registry import build_biomass_concentrations_data
 from viva_ecoli_core.library.filepath import ROOT_PATH
+from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
 
 from viva_ecoli_core.processes.polypeptide_elongation import MICROMOLAR_UNITS
 from viva_ecoli_core.library.parameters import param_store
@@ -1326,12 +1327,10 @@ class LoadSimData:
                     "atp_reaction_reactant_mask": self.sim_data.process.two_component_system.atp_reaction_reactant_mask.tolist(),
                     "independent_molecules_atp_index": int(self.sim_data.process.two_component_system.independent_molecules_atp_index),
                     "dependency_matrix": self.sim_data.process.two_component_system.dependency_matrix.tolist(),
-                    "rates_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.two_component_system._rates)
-                    ).decode('ascii'),
-                    "rates_jac_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.two_component_system._rates_jacobian)
-                    ).decode('ascii'),
+                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
+                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.two_component_system.symbolic_rates),
+                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
+                        self.sim_data.process.two_component_system.symbolic_rates_jacobian),
                 },
             },
             "moleculeNames": self.sim_data.process.two_component_system.molecule_names,
@@ -1361,12 +1360,10 @@ class LoadSimData:
                     "mets_to_rxn_fluxes": self.sim_data.process.equilibrium.mets_to_rxn_fluxes.tolist(),
                     "Rp": self.sim_data.process.equilibrium.Rp.tolist(),
                     "Pp": self.sim_data.process.equilibrium.Pp.tolist(),
-                    "rates_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.equilibrium._rates)
-                    ).decode('ascii'),
-                    "rates_jac_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.equilibrium._rates_jacobian)
-                    ).decode('ascii'),
+                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
+                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.equilibrium.symbolic_rates),
+                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
+                        self.sim_data.process.equilibrium.symbolic_rates_jacobian),
                     # Names for the negative-steady-state guard's message, so a
                     # failure says WHICH molecule went negative (source-engine#784).
                     "molecule_names": list(self.sim_data.process.equilibrium.molecule_names),

@@ -420,8 +420,9 @@ def _negative_ss_detail(mols, molecule_names=None, k=5, input_counts=None):
 @register("equilibrium.ode_solver")
 def equilibrium_ode_solver_factory(stoich_matrix, rates_fwd, rates_rev,
                                     mets_to_rxn_fluxes, Rp, Pp,
-                                    rates_fn_dill, rates_jac_fn_dill,
-                                    integrate_dt_mask=None, molecule_names=None):
+                                    symbolic_rates_srepr=None, symbolic_rates_jacobian_srepr=None,
+                                    integrate_dt_mask=None, molecule_names=None,
+                                    rates_fn_dill=None, rates_jac_fn_dill=None):
     """Factory: equilibrium ODE solver.
 
     Closure data from sim_data.process.equilibrium:
@@ -429,8 +430,9 @@ def equilibrium_ode_solver_factory(stoich_matrix, rates_fwd, rates_rev,
         rates_fwd, rates_rev: arrays (n_rxns,)
         mets_to_rxn_fluxes: array (n_rxns × n_mets)
         Rp, Pp: arrays (n_mets × n_rxns)
-        rates_fn_dill: base64-encoded dill of the (non_jit, jit) rate functions
-        rates_jac_fn_dill: base64-encoded dill of the jacobian functions
+        symbolic_rates_srepr, symbolic_rates_jacobian_srepr: sympy ``srepr`` text of the symbolic
+            rates / jacobian; recompiled here via ``build_ode`` (no pickled callables).
+        rates_fn_dill, rates_jac_fn_dill: LEGACY bundles only (base64 dill); used iff no srepr.
         integrate_dt_mask: optional bool array (n_rxns,). Reactions where
             True are integrated only over the simulation timestep instead
             of being solved to t -> infinity. Used for slow binding
@@ -438,8 +440,8 @@ def equilibrium_ode_solver_factory(stoich_matrix, rates_fwd, rates_rev,
             DnaA-ADP, whose dissociation rate is much slower than the
             simulation timestep).
     """
-    import base64, dill
     from scipy import integrate
+    from viva_ecoli_core.library.symbolic_ode import equilibrium_rates
 
     _stoichMatrix = np.asarray(stoich_matrix)
     _rates_fwd = np.asarray(rates_fwd)
@@ -456,8 +458,8 @@ def equilibrium_ode_solver_factory(stoich_matrix, rates_fwd, rates_rev,
     _rates_rev_ss = np.where(_integrate_dt_mask, 0.0, _rates_rev)
     _has_kinetic = bool(_integrate_dt_mask.any())
 
-    _rates = dill.loads(base64.b64decode(rates_fn_dill))
-    _rates_jac = dill.loads(base64.b64decode(rates_jac_fn_dill))
+    _rates, _rates_jac = equilibrium_rates(
+        symbolic_rates_srepr, symbolic_rates_jacobian_srepr, rates_fn_dill, rates_jac_fn_dill)
 
     def derivatives(t, y):
         return _stoichMatrix.dot(_rates[0](t, y, _rates_fwd, _rates_rev))
@@ -592,13 +594,14 @@ def two_component_system_ode_solver_factory(
         rates_fwd, rates_rev,
         independent_molecule_indexes, atp_reaction_reactant_mask,
         independent_molecules_atp_index, dependency_matrix,
-        rates_fn_dill, rates_jac_fn_dill):
+        symbolic_rates_srepr=None, symbolic_rates_jacobian_srepr=None,
+        rates_fn_dill=None, rates_jac_fn_dill=None):
     """Factory: two-component system ODE solver.
 
     Closure data from sim_data.process.two_component_system.
     """
-    import base64, dill
     from scipy import integrate
+    from viva_ecoli_core.library.symbolic_ode import tcs_rates
 
     _stoichMatrixI = np.asarray(stoich_matrix_I)
     _stoichMatrixJ = np.asarray(stoich_matrix_J)
@@ -610,8 +613,8 @@ def two_component_system_ode_solver_factory(
     _independent_molecules_atp_index = int(independent_molecules_atp_index)
     _dependency_matrix = np.asarray(dependency_matrix)
 
-    _rates = dill.loads(base64.b64decode(rates_fn_dill))
-    _rates_jac = dill.loads(base64.b64decode(rates_jac_fn_dill))
+    _rates, _rates_jac = tcs_rates(
+        symbolic_rates_srepr, symbolic_rates_jacobian_srepr, rates_fn_dill, rates_jac_fn_dill)
 
     IVP_METHODS = ["LSODA", "BDF", "Radau", "RK45", "RK23", "DOP853"]
 
