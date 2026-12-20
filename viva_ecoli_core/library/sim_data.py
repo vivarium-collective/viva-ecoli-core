@@ -8,6 +8,7 @@ import os
 from typing import Any, Optional, TYPE_CHECKING
 from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.unit_bridge import unum_to_pint, pint_to_unum
+from viva_ecoli_core.library.aa_supply import aa_supply_data_from_metabolism
 vivunits = units
 from viva_ecoli_core.library.unit_struct_array import UnitStructArray
 from viva_ecoli_core.library.fitting import normalize
@@ -1304,9 +1305,14 @@ class LoadSimData:
                 metabolism.ppgpp_degradation_reaction
             ),
             "aa_enzymes": metabolism.aa_enzymes,
-            "amino_acid_synthesis": metabolism.amino_acid_synthesis,
-            "amino_acid_import": metabolism.amino_acid_import,
-            "amino_acid_export": metabolism.amino_acid_export,
+            # Plain data blocks (mol/L-magnitude params) consumed by the pure
+            # library.aa_supply.amino_acid_{synthesis,import,export} kernel wrappers.
+            "amino_acid_synthesis": aa_supply_data_from_metabolism(
+                metabolism, "amino_acid_synthesis"),
+            "amino_acid_import": aa_supply_data_from_metabolism(
+                metabolism, "amino_acid_import"),
+            "amino_acid_export": aa_supply_data_from_metabolism(
+                metabolism, "amino_acid_export"),
             "aa_importers": metabolism.aa_importer_names,
             "aa_exporters": metabolism.aa_exporter_names,
             # Plain data block consumed by library.aa_supply.get_pathway_enzyme_counts_per_aa

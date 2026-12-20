@@ -52,8 +52,10 @@ CALCULATORS = [
 
 # Extracted to pure library functions in Task 3: no longer process attributes, so they are
 # not live-recaptured; their committed oracle is verified by test_extract_function_refs.py.
+# Task 4 extracted the AA synthesis/import/export trio likewise (test_extract_aa_supply_trio.py).
 PURE_FUNCTION_REFS = ("make_elongation_rates", "elong_rate_by_ppgpp",
-                      "get_pathway_enzyme_counts_per_aa")
+                      "get_pathway_enzyme_counts_per_aa",
+                      "amino_acid_synthesis", "amino_acid_import", "amino_acid_export")
 
 # Positional argument names (for the oracle keys) and output names, per calculator.
 _SIGNATURES = {

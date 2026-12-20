@@ -53,12 +53,15 @@ metabolism process via kinetic constraints.
 """
 
 
+import functools
 import numpy as np
 import numpy.typing as npt
 # wcEcoli imports
 from viva_ecoli_core.library.polymerize import buildSequences, polymerize, computeMassIncrease
 from viva_ecoli_core.library.elongation_rates import make_elongation_rates, elong_rate_by_ppgpp
-from viva_ecoli_core.library.aa_supply import get_pathway_enzyme_counts_per_aa
+from viva_ecoli_core.library.aa_supply import (
+    get_pathway_enzyme_counts_per_aa, amino_acid_synthesis, amino_acid_import,
+    amino_acid_export, dry_mass_to_fg)
 from wholecell.utils.random import stochasticRound
 from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.quantity_helpers import as_quantity, fg_magnitude
@@ -1014,9 +1017,10 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
         }
 
         # Amino acid supply calculations
-        self.amino_acid_synthesis = self.parameters["amino_acid_synthesis"]
-        self.amino_acid_import = self.parameters["amino_acid_import"]
-        self.amino_acid_export = self.parameters["amino_acid_export"]
+        # Plain data blocks fed to the pure library.aa_supply kernel wrappers.
+        self.aa_synthesis_data = self.parameters["amino_acid_synthesis"]
+        self.aa_import_data = self.parameters["amino_acid_import"]
+        self.aa_export_data = self.parameters["amino_acid_export"]
         self.get_pathway_enzyme_counts_per_aa = self.parameters[
             "get_pathway_enzyme_counts_per_aa"
         ]
@@ -1163,35 +1167,35 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
         # aa_conc)) and convert to mol/L magnitude here with the same factor
         # (= get_amino_acid_conc_conversion(MICROMOLAR_UNITS)) before the
         # wrappers. dry_mass stays a pint Quantity, so it still routes through
-        # pint_to_unum for the import wrapper's .asNumber(DRY_MASS_UNITS).
+        # dry_mass_to_fg for the import wrapper's fg magnitude.
         aa_conc_molar_mag = self.charging_params["unit_conversion"] * aa_conc
-        dry_mass_unum = pint_to_unum(dry_mass)
-        synthesis, fwd_saturation, rev_saturation = self.amino_acid_synthesis(
-            fwd_enzyme_counts, rev_enzyme_counts, aa_conc_molar_mag
+        dry_mass_fg = dry_mass_to_fg(dry_mass)
+        synthesis, fwd_saturation, rev_saturation = amino_acid_synthesis(
+            self.aa_synthesis_data, fwd_enzyme_counts, rev_enzyme_counts, aa_conc_molar_mag
         )
-        import_rates = self.amino_acid_import(
+        import_rates = amino_acid_import(
+            self.aa_import_data,
             aa_in_media,
-            dry_mass_unum,
+            dry_mass_fg,
             aa_conc_molar_mag,
             importer_counts,
             True,  # mechanistic aa transport (shipped baseline)
         )
-        export_rates = self.amino_acid_export(
-            exporter_counts, aa_conc_molar_mag, True  # mechanistic aa transport
+        export_rates = amino_acid_export(
+            self.aa_export_data, exporter_counts, aa_conc_molar_mag, True  # mechanistic aa transport
         )
         exchange_rates = import_rates - export_rates
 
-        # The closure produced here calls the upstream Unum-native
-        # amino_acid_synthesis/import/export with dry_mass and aa_conc, so
-        # convert dry_mass at the boundary.
+        # The closure calls the pure wrappers (data bound via partial) with a bare
+        # fg dry_mass and mol/L aa_conc.
         supply_function = get_charging_supply_function(
-            self.amino_acid_synthesis,
-            self.amino_acid_import,
-            self.amino_acid_export,
+            functools.partial(amino_acid_synthesis, self.aa_synthesis_data),
+            functools.partial(amino_acid_import, self.aa_import_data),
+            functools.partial(amino_acid_export, self.aa_export_data),
             counts_to_uM_mag,
             fwd_enzyme_counts,
             rev_enzyme_counts,
-            dry_mass_unum,  # = pint_to_unum(dry_mass), already computed above
+            dry_mass_fg,
             importer_counts,
             exporter_counts,
             aa_in_media,

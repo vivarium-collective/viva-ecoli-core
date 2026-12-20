@@ -533,6 +533,15 @@ def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
         v = pe_cfg.get(k)
         if isinstance(v, dict) and "_function" in v:
             pe_cfg[k] = v.get("_data", {})
+    # The AA synthesis/import/export trio were live ``Metabolism`` bound methods in legacy
+    # bundles; recover the plain data block from the bound instance.
+    from viva_ecoli_core.library.aa_supply import (
+        AA_SUPPLY_DATA_FIELDS, aa_supply_data_from_metabolism)
+
+    for k in AA_SUPPLY_DATA_FIELDS:
+        v = pe_cfg.get(k)
+        if callable(v) and hasattr(v, "__self__"):
+            pe_cfg[k] = aa_supply_data_from_metabolism(v.__self__, k)
 
 
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
