@@ -84,6 +84,51 @@ def test_cli_builds_db_at_content_key(sim_data_obj, tmp_path, monkeypatch):
     assert len([p for p in store.iterdir() if p.is_dir()]) == 2
 
 
+def test_cli_hydrates_sibling_stores_before_materialize(tmp_path, monkeypatch):
+    """A fresh fit emits sibling-store leaves (e.g. ``expected_dry_mass_increase_dict``)
+    in the state tree, NOT as attributes of ``sim_data_root`` — see
+    ``data_loader._SIM_DATA_SIBLING_STORES``. The CLI must hydrate them onto the
+    object before ``materialize_param_db`` (mirroring ``cli/build_cache.py``), or
+    the mass-listener config getter hits ``AttributeError`` /bakes an empty dict.
+    Regression test for that fresh-fit materialize crash.
+    """
+    from types import SimpleNamespace
+
+    import viva_ecoli_core.paramdb.materialize as mz
+    import viva_ecoli_core.paramdb.resolve as rz
+    from viva_ecoli_core.cli import parca
+
+    emdid = {"minimal_000000": 150.0}
+    # Mimic a fresh fit: the sibling value lives in state, not on sim_data_root.
+    fake_state = {"sim_data_root": SimpleNamespace(),
+                  "expected_dry_mass_increase_dict": emdid}
+    monkeypatch.setattr(parca, "_run_fit", lambda *a, **k: fake_state)
+
+    captured = {}
+
+    def fake_materialize(sim_data_obj, target, *, build_params):
+        captured["sim_data"] = sim_data_obj
+        return target
+
+    monkeypatch.setattr(mz, "materialize_param_db", fake_materialize)
+
+    def fake_resolve(build_params, build_fn, *, store_root=None):
+        target = tmp_path / "db"
+        build_fn(str(target))
+        return target
+
+    monkeypatch.setattr(rz, "resolve_or_build", fake_resolve)
+
+    monkeypatch.setattr(sys, "argv", ["parca", "--mode", "fast",
+                                      "-o", str(tmp_path / "out"),
+                                      "--paramdb-store", str(tmp_path / "store")])
+    parca.main()
+
+    sd = captured["sim_data"]
+    assert getattr(sd, "expectedDryMassIncreaseDict", None) == emdid, (
+        "CLI handed un-hydrated sim_data_root to materialize")
+
+
 def test_load_cache_bundle_db_dir_and_legacy_unchanged(sim_data_obj, tmp_path):
     from viva_ecoli_core.core import load_cache_bundle, load_param_db_loader
 

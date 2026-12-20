@@ -163,6 +163,9 @@ def main():
 
     from viva_ecoli_core.paramdb.materialize import materialize_param_db
     from viva_ecoli_core.paramdb.resolve import resolve_or_build
+    from viva_ecoli_core.processes.parca.data_loader import (
+        hydrate_sim_data_from_state,
+    )
 
     build_params = _build_params(args)
 
@@ -171,8 +174,13 @@ def main():
     def build_fn(target):
         fitted.append(True)
         state = _run_fit(args, outdir, cache_dir)
-        materialize_param_db(state["sim_data_root"], target,
-                             build_params=build_params)
+        # The fit emits per-condition leaves (expected_dry_mass_increase_dict,
+        # translation_supply_rate) as sibling stores, not attributes of
+        # sim_data_root; hydrate them onto the object before materializing, exactly
+        # as cli/build_cache.py does for the legacy bundle. Without this the
+        # mass-listener config getter hits AttributeError on a fresh fit.
+        sim_data = hydrate_sim_data_from_state(state)
+        materialize_param_db(sim_data, target, build_params=build_params)
 
     db_dir = resolve_or_build(build_params, build_fn,
                               store_root=args.paramdb_store)
