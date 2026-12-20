@@ -68,6 +68,7 @@ from viva_ecoli_core.library.polymerize import buildSequences, polymerize, compu
 
 # topology_registry removed
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.replication import get_dna_critical_mass, make_elongation_rates
 from viva_ecoli_core.library.schema_types import (
     ACTIVE_REPLISOME_ARRAY,
     ORIC_ARRAY,
@@ -250,8 +251,8 @@ class ChromosomeReplication(Step):
         'criticalInitiationMass': {'_type': 'quantity[fg]', '_default': 975.0},
         'dntps': {'_type': 'list[string]', '_default': []},
         'emit_unique': {'_type': 'boolean', '_default': False},
-        'get_dna_critical_mass': {'_type': 'method', '_default': None},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'get_dna_critical_mass': {'_type': 'node', '_default': {}},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'mechanistic_replisome': {'_type': 'boolean', '_default': True},
         'no_child_place_holder': {'_type': 'integer', '_default': -1},
         'nutrientToDoublingTime': {'_type': 'map[quantity[float,min]]', '_default': {}},
@@ -379,7 +380,8 @@ class ChromosomeReplication(Step):
 
         # Get critical initiation mass for current simulation environment
         current_media_id = states["environment"]["media_id"]
-        self.criticalInitiationMass = self.get_dna_critical_mass(
+        self.criticalInitiationMass = get_dna_critical_mass(
+            self.get_dna_critical_mass,
             self.nutrientToDoublingTime[current_media_id]
         )
 
@@ -412,7 +414,8 @@ class ChromosomeReplication(Step):
         (fork_coordinates,) = attrs(states["active_replisomes"], ["coordinates"])
         sequence_length = np.abs(np.repeat(fork_coordinates, 2))
 
-        self.elongation_rates = self.make_elongation_rates(
+        self.elongation_rates = make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             len(self.sequences),
             self.basal_elongation_rate,

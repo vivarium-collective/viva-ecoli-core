@@ -791,11 +791,8 @@ class LoadSimData:
         chromosome_replication_config = {
             "time_step": time_step,
             "get_dna_critical_mass": {
-                "_function": "mass.get_dna_critical_mass",
-                "_data": {
-                    "dry_mass_params": [float(x) for x in self.sim_data.mass._dryMassParams],
-                    "cell_dry_mass_fraction": float(self.sim_data.mass.cell_dry_mass_fraction),
-                },
+                "dry_mass_params": [float(x) for x in self.sim_data.mass._dryMassParams],
+                "cell_dry_mass_fraction": float(self.sim_data.mass.cell_dry_mass_fraction),
             },
             "criticalInitiationMass": unum_to_pint(get_dna_critical_mass(doubling_time)),
             "nutrientToDoublingTime": {
@@ -814,9 +811,7 @@ class LoadSimData:
             "replisome_protein_mass": replisome_mass_array.sum(),
             "no_child_place_holder": self.sim_data.process.replication.no_child_place_holder,
             "basal_elongation_rate": self.sim_data.process.replication.basal_elongation_rate,
-            "make_elongation_rates": {
-                "_function": "replication.make_elongation_rates",
-            },
+            "make_elongation_rates": {},  # no closure data (library.replication)
             # sim options
             "mechanistic_replisome": self.mechanistic_replisome,
             # molecules
