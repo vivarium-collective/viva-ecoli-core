@@ -1,11 +1,14 @@
 """Pure, data-fed transcription lookups and calculators.
 
 Lifted verbatim from the ``transcription.rna_id_to_cistron_indexes``,
-``transcription.make_elongation_rates`` and ``transcription.get_attenuation_stop_probabilities``
+``transcription.make_elongation_rates``, ``transcription.get_attenuation_stop_probabilities``,
+``transcription.synth_prob_from_ppgpp`` and ``transcription.get_rnap_active_fraction_from_ppGpp``
 function-registry factories; the closure data is now an explicit plain ``data`` dict (the config block).
 """
 import numpy as np
 
+from viva_ecoli_core.library.fitting import interpolate_linearized_fit
+from viva_ecoli_core.library.function_registry import emergent_growth_rate, growth_law_mode
 from viva_ecoli_core.library.random import stochasticRound
 from viva_ecoli_core.library.unit_bridge import unum_to_pint
 from viva_ecoli_core.types.quantity import ureg as _pint_units
@@ -61,3 +64,87 @@ def get_attenuation_stop_probabilities(data, trna_conc):
     trna_by_aa = aa_from_trna @ trna_vals
     exponent = trna_by_aa @ _attenuation_k
     return 1 - np.exp(exponent)
+
+
+def get_rnap_active_fraction_from_ppGpp(data, ppgpp):
+    """RNAP active fraction as a function of ppGpp concentration (Hill, exponent 2).
+
+    ``data``: ``fraction_active_rnap_bound``, ``fraction_active_rnap_free``,
+    ``ppgpp_km_squared`` (float, squared KM for ppGpp binding).
+    """
+    fraction_active_rnap_bound = data["fraction_active_rnap_bound"]
+    fraction_active_rnap_free = data["fraction_active_rnap_free"]
+    ppgpp_km_squared = data["ppgpp_km_squared"]
+    PPGPP_CONC_UNITS = _pint_units.umol / _pint_units.L
+
+    def fraction_rnap_bound_ppgpp(ppgpp):
+        q = unum_to_pint(ppgpp)
+        ppgpp_val = q.to(PPGPP_CONC_UNITS).magnitude if hasattr(q, "magnitude") else float(q)
+        return ppgpp_val ** 2 / (ppgpp_km_squared + ppgpp_val ** 2)
+
+    f_ppgpp = fraction_rnap_bound_ppgpp(ppgpp)
+    return (
+        fraction_active_rnap_bound * f_ppgpp
+        + fraction_active_rnap_free * (1 - f_ppgpp)
+    )
+
+
+def synth_prob_from_ppgpp(data, ppgpp, copy_number, balanced_rRNA_prob=True):
+    """Per-TU basal synthesis probability as a function of ppGpp concentration.
+
+    ``data``: ``exp_free``, ``exp_ppgpp`` (n_TUs), ``ppgpp_growth_parameters``
+    (x_transform, y_transform, slope, intercept), ``rna_deg_rates`` (n_TUs, 1/s),
+    ``wt_replication_coordinates`` (n_TUs), ``is_rRNA`` (bool, n_TUs), ``ppgpp_km_squared``.
+    ``copy_number``: callable ``(tau, coords) -> array`` (``replication.get_average_copy_number``
+    bound to its data by the caller).
+    """
+    units = _pint_units
+
+    exp_free = np.asarray(data["exp_free"], dtype=float)
+    exp_ppgpp = np.asarray(data["exp_ppgpp"], dtype=float)
+    rna_deg_rates = np.asarray(data["rna_deg_rates"], dtype=float)
+    wt_replication_coordinates = np.asarray(data["wt_replication_coordinates"])
+    is_rRNA = np.asarray(data["is_rRNA"], dtype=bool)
+    x_transform, y_transform, slope, intercept = data["ppgpp_growth_parameters"]
+    ppgpp_km_squared = data["ppgpp_km_squared"]
+
+    def fraction_rnap_bound_ppgpp(ppgpp_val):
+        return ppgpp_val ** 2 / (ppgpp_km_squared + ppgpp_val ** 2)
+
+    def normalize(x):
+        total = x.sum()
+        if total > 0:
+            return x / total
+        return x
+
+    PPGPP_CONC_UNITS = units.umol / units.L
+
+    q = unum_to_pint(ppgpp)
+    ppgpp_val = q.to(PPGPP_CONC_UNITS).magnitude if hasattr(q, "magnitude") else float(q)
+
+    f_ppgpp = fraction_rnap_bound_ppgpp(ppgpp_val)
+
+    # Emergent growth law (default): use the cell's real growth rate from the
+    # mass trajectory; fall back to the fitted ppGpp->growth curve during init
+    # (before any real growth) or when VIVA_ECOLI_CORE_GROWTH_LAW=fitted.
+    g_emergent = emergent_growth_rate() if growth_law_mode() != "fitted" else None
+    if g_emergent is not None and g_emergent > 0:
+        growth = float(g_emergent)
+    else:
+        y = interpolate_linearized_fit(
+            ppgpp_val, x_transform, y_transform, slope, intercept)
+        growth = max(float(y), 0.0)
+    tau = np.log(2) / growth / 60 if growth > 0 else 1e12
+
+    loss = growth + rna_deg_rates
+    n_avg_copy = copy_number(tau, wt_replication_coordinates)
+
+    factor = loss / n_avg_copy
+    prob = normalize(
+        (exp_free * (1 - f_ppgpp) + exp_ppgpp * f_ppgpp) * factor
+    )
+
+    if balanced_rRNA_prob:
+        prob[is_rRNA] = prob[is_rRNA].mean()
+
+    return prob, factor

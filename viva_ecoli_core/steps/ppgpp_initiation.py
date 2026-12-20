@@ -14,6 +14,9 @@ from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.quantity_helpers import as_quantity
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.replication import get_average_copy_number
+from viva_ecoli_core.library.transcription import (
+    get_rnap_active_fraction_from_ppGpp, synth_prob_from_ppgpp)
 from viva_ecoli_core.library.schema import bulk_name_to_idx, counts
 from bigraph_schema.contract import ProcessContract
 
@@ -100,12 +103,12 @@ class PpgppInitiation(Step):
 
     config_schema = {
         'ppgpp': 'string',
-        'synth_prob': 'method',
-        'copy_number': 'integer{1}',
+        'synth_prob': {'_type': 'node', '_default': {}},
+        'copy_number': {'_type': 'node', '_default': {}},
         'n_avogadro': 'float',
         'cell_density': 'float',
         # Legacy opaque callable (still supported if Hill-fn params not provided)
-        'get_rnap_active_fraction_from_ppGpp': {'_type': 'method', '_default': None},
+        'get_rnap_active_fraction_from_ppGpp': {'_type': 'node', '_default': {}},
         # Hill-function parameters for RNAP active fraction vs ppGpp:
         #   f_bound = ppgpp^2 / (km_sq + ppgpp^2)
         #   frac_active = f_bound * frac_active_bound + (1 - f_bound) * frac_active_free
@@ -132,7 +135,7 @@ class PpgppInitiation(Step):
         if None in (self._frac_bound, self._frac_free, self._km_sq):
             self.get_rnap_active_fraction_from_ppGpp = self.parameters[
                 "get_rnap_active_fraction_from_ppGpp"
-            ]
+            ] or None
         else:
             self.get_rnap_active_fraction_from_ppGpp = None
 
@@ -169,9 +172,11 @@ class PpgppInitiation(Step):
         counts_to_molar = 1 / (self.n_avogadro * cell_volume)
         ppgpp_conc = counts(states["bulk"], self.ppgpp_idx) * counts_to_molar
 
-        # synth_prob and get_rnap_active_fraction_from_ppGpp are the
-        # function-registry wrappers, which accept pint directly.
-        basal_prob, _ = self.synth_prob(ppgpp_conc, self.copy_number)
+        # synth_prob / copy_number / get_rnap_active_fraction_from_ppGpp are plain
+        # data blocks fed to the pure calculators in library (which accept pint directly).
+        basal_prob, _ = synth_prob_from_ppgpp(
+            self.synth_prob, ppgpp_conc,
+            lambda tau, coords: get_average_copy_number(self.copy_number, tau, coords))
 
         if self.trna_attenuation:
             basal_prob[self.attenuated_rna_indices] += self.attenuation_adjustments
@@ -180,7 +185,8 @@ class PpgppInitiation(Step):
         # frac_active = f_bound * frac_bound + (1 - f_bound) * frac_free
         if self.get_rnap_active_fraction_from_ppGpp is not None:
             frac_active_rnap = float(
-                self.get_rnap_active_fraction_from_ppGpp(ppgpp_conc))
+                get_rnap_active_fraction_from_ppGpp(
+                    self.get_rnap_active_fraction_from_ppGpp, ppgpp_conc))
         else:
             ppgpp_val = ppgpp_conc.to(units.umol / units.L).magnitude
             f_bound = ppgpp_val ** 2 / (self._km_sq + ppgpp_val ** 2)

@@ -1,7 +1,7 @@
 """Pure, data-fed chromosome-replication calculators.
 
 Lifted verbatim from the ``mass.get_dna_critical_mass`` and ``replication.make_elongation_rates``
-function-registry entries; the closure data is now an explicit plain ``data`` dict (the config block).
+and ``replication.get_average_copy_number`` function-registry entries; the closure data is now an explicit plain ``data`` dict (the config block).
 """
 import numpy as np
 
@@ -39,3 +39,22 @@ def make_elongation_rates(data, random, replisomes, base, time_step):
     """Replication fork elongation rates (``data`` unused: no closure data)."""
     return np.full(replisomes, stochasticRound(random, base * time_step),
                    dtype=np.int64)
+
+
+def get_average_copy_number(data, tau, coords):
+    """Gene copy number based on replication fork position.
+
+    ``data``: ``replichore_lengths`` (forward, reverse), ``c_period_in_mins``, ``d_period_in_mins``.
+    """
+    replichore_lengths = np.asarray(data["replichore_lengths"])
+    c_period_in_mins = data["c_period_in_mins"]
+    d_period_in_mins = data["d_period_in_mins"]
+
+    right_replichore_length = replichore_lengths[0]
+    left_replichore_length = replichore_lengths[1]
+    relative_pos = np.array(coords, float)
+    relative_pos[coords > 0] = relative_pos[coords > 0] / right_replichore_length
+    relative_pos[coords < 0] = -relative_pos[coords < 0] / left_replichore_length
+    return 2 ** (
+        ((1 - relative_pos) * c_period_in_mins + d_period_in_mins) / tau
+    )

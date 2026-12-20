@@ -83,16 +83,19 @@ def test_one_registry_spec_evaluates_equal(built_db):
       proven structurally by the round-trip comparator: owner ``__dict__`` + method
       code identity), so do not read this as end-to-end execution coverage of them.
     """
-    from viva_ecoli_core.library.config_resolver import resolve_config
+    from viva_ecoli_core.library.transcription import get_rnap_active_fraction_from_ppGpp
 
     live, db_dir = built_db
     reader = ParamDBReader(db_dir)
 
-    # A grid-evaluable registry function present in a cached config:
-    # transcription.get_rnap_active_fraction_from_ppGpp(ppgpp) -> float.
+    # A grid-evaluable pure calculator fed by a cached config's plain data block (the config is
+    # data-only now; no ``_function`` ref to resolve):
+    # transcription.get_rnap_active_fraction_from_ppGpp(data, ppgpp) -> float.
     name = "ecoli-transcript-initiation"
-    live_fn = resolve_config(live[name])["get_rnap_active_fraction_from_ppGpp"]
-    rt_fn = resolve_config(reader.get_config(name))["get_rnap_active_fraction_from_ppGpp"]
+    live_data = live[name]["get_rnap_active_fraction_from_ppGpp"]
+    rt_data = reader.get_config(name)["get_rnap_active_fraction_from_ppGpp"]
+    live_fn = lambda q: get_rnap_active_fraction_from_ppGpp(live_data, q)  # noqa: E731
+    rt_fn = lambda q: get_rnap_active_fraction_from_ppGpp(rt_data, q)  # noqa: E731
     from viva_ecoli_core.processes.parca.wholecell.utils import units as u
     for x in (0.0, 1.0, 10.0, 100.0):
         a = live_fn(x * u.umol / u.L)
