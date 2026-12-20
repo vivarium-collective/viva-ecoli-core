@@ -125,6 +125,9 @@ perf = ["numba>=0.59"]
 viva-ecoli-core-parca = "viva_ecoli_core.cli.parca:main"
 viva-ecoli-core-colony = "viva_ecoli_core.cli.colony:main"
 
+[project.entry-points."vivarium_workbench.plugins"]
+param-db-viewer = "viva_ecoli_core.paramdb_viewer:ParamDBViewerPlugin"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 timeout = 120
