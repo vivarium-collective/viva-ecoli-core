@@ -66,6 +66,35 @@ def resolve_or_build(build_params: dict, build_fn, *, store_root=None) -> Path:
     return store.store_atomic(key, build_fn)
 
 
+def resolve_store_param_db(store_root=None) -> str | None:
+    """Newest-first, pull-only discovery of a VALIDATED param DB in the store.
+
+    Scans ``<store_root>/*/`` for directories holding ``parameters.duckdb``,
+    newest (by mtime) first, and returns the path of the first that passes
+    :func:`open_and_validate` (schema version + required configs). Returns
+    ``None`` if the store is absent or holds no usable DB.
+
+    This is the read-only half of the content-addressed contract — it never
+    builds. It lets the default cache slot (``out/cache``) discover an existing
+    DB in the store instead of requiring one to be symlinked into place. The
+    store root honors ``VIVA_ECOLI_CORE_PARAMDB_STORE`` via
+    :func:`_default_store_root` when ``store_root`` is not given.
+    """
+    root = Path(store_root if store_root is not None else _default_store_root())
+    if not root.is_dir():
+        return None
+    candidates = [d for d in root.iterdir()
+                  if (d / "parameters.duckdb").exists()]
+    candidates.sort(key=lambda d: d.stat().st_mtime, reverse=True)
+    for d in candidates:
+        try:
+            open_and_validate(d)
+        except (ParamDBValidationError, FileNotFoundError):
+            continue
+        return str(d)
+    return None
+
+
 def open_and_validate(db_dir) -> ParamDBReader:
     """Open ``db_dir`` as a :class:`ParamDBReader` after structural validation.
 

@@ -38,6 +38,7 @@ from viva_ecoli_core.library.cache_version import (
 # nucleotide/amino_acid/count defined before any dill.load hydrates
 # a Quantity whose unit string references those names.
 from viva_ecoli_core.library.unit_bridge import rebind_cache_quantities  # noqa: F401
+from viva_ecoli_core.paramdb.resolve import resolve_store_param_db
 from viva_ecoli_core.types import ECOLI_TYPES
 
 
@@ -549,6 +550,15 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
         try:
             verify_cache_version(cache_dir)
         except StaleCacheError:
+            # Default slot with no usable legacy cache: prefer a VALIDATED param
+            # DB already in the content-addressed store (pull-only, never builds)
+            # over building a legacy dill cache. This is the discovery seam that
+            # removes the need to symlink a store DB into out/cache — the default
+            # composite transparently finds the DB the ParCa CLI produced.
+            if _is_default_cache_dir(cache_dir):
+                store_db = resolve_store_param_db()
+                if store_db is not None:
+                    return _load_param_db_bundle(store_db)
             # Missing/stale default cache: build it from the shipped fixture
             # and retry. A custom-strain cache_dir is a no-op here, so its
             # original error re-raises below (it must be built deliberately).
