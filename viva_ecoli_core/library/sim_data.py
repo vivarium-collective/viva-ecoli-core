@@ -949,7 +949,6 @@ class LoadSimData:
                 "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
             },
             # attenuation
-            "trna_attenuation": self.trna_attenuation,
             "attenuated_rna_indices": self.sim_data.process.transcription.attenuated_rna_indices,
             "attenuation_adjustments": self.sim_data.process.transcription.attenuation_basal_prob_adjustments,
             # random seed
@@ -987,7 +986,6 @@ class LoadSimData:
             "fragmentBases": self.sim_data.molecule_groups.polymerized_ntps,
             "charged_trnas": self.sim_data.process.transcription.charged_trna_names,
             # attenuation
-            "trna_attenuation": self.trna_attenuation,
             "polymerized_ntps": self.sim_data.molecule_groups.polymerized_ntps,
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),

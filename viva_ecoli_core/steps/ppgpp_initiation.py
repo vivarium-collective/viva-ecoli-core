@@ -74,8 +74,7 @@ class PpgppInitiation(Step):
             'get_rnap_active_fraction_from_ppGpp': "legacy opaque callable used for the active fraction when the Hill parameters are not supplied.",
             'cell_density': "cell density used to convert cell_mass to volume.",
             'n_avogadro': "Avogadro constant for the count→molar conversion.",
-            'trna_attenuation': "whether fitted attenuation adjustments are added to basal_prob for attenuated TUs.",
-            'attenuated_rna_indices': "TU indices receiving the attenuation adjustment when trna_attenuation is on.",
+            'attenuated_rna_indices': "TU indices receiving the attenuation adjustment.",
             'attenuation_adjustments': "additive basal_prob adjustments applied at the attenuated TU indices.",
         },
         symbols={
@@ -96,7 +95,7 @@ class PpgppInitiation(Step):
         assumptions=[
             "ppGpp concentration is computed from its bulk count and the cell volume (cell_mass / cell_density).",
             "The RNAP active fraction follows a Hill relation in ppGpp (exponent 2) interpolating between the free and bound limiting fractions; a legacy callable is used when Hill parameters are absent.",
-            "When tRNA attenuation is enabled, fixed adjustments are added to the basal probabilities of the attenuated TUs.",
+            "Fixed tRNA-attenuation adjustments are added to the basal probabilities of the attenuated TUs.",
         ],
         references=[],
     )
@@ -115,7 +114,6 @@ class PpgppInitiation(Step):
         'fraction_active_rnap_bound': {'_type': 'float', '_default': None},
         'fraction_active_rnap_free': {'_type': 'float', '_default': None},
         'ppgpp_km_squared': {'_type': 'float', '_default': None},
-        'trna_attenuation': {'_type': 'boolean', '_default': False},
         'attenuated_rna_indices': {'_type': 'array[integer]', '_default': []},
         'attenuation_adjustments': {'_type': 'array[float]', '_default': []},
     }
@@ -139,10 +137,8 @@ class PpgppInitiation(Step):
         else:
             self.get_rnap_active_fraction_from_ppGpp = None
 
-        self.trna_attenuation = self.parameters.get("trna_attenuation", False)
-        if self.trna_attenuation:
-            self.attenuated_rna_indices = self.parameters["attenuated_rna_indices"]
-            self.attenuation_adjustments = self.parameters["attenuation_adjustments"]
+        self.attenuated_rna_indices = self.parameters["attenuated_rna_indices"]
+        self.attenuation_adjustments = self.parameters["attenuation_adjustments"]
         self.ppgpp_idx = None
 
     def inputs(self):
@@ -178,8 +174,7 @@ class PpgppInitiation(Step):
             self.synth_prob, ppgpp_conc,
             lambda tau, coords: get_average_copy_number(self.copy_number, tau, coords))
 
-        if self.trna_attenuation:
-            basal_prob[self.attenuated_rna_indices] += self.attenuation_adjustments
+        basal_prob[self.attenuated_rna_indices] += self.attenuation_adjustments
 
         # f_bound = ppgpp^2 / (km_sq + ppgpp^2)
         # frac_active = f_bound * frac_bound + (1 - f_bound) * frac_free

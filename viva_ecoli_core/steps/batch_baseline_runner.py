@@ -274,7 +274,6 @@ def build_workflow_config(
     injected_processes: "dict | None" = None,
     features: "list | None" = None,
     ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: "dict | None" = None,
@@ -355,8 +354,6 @@ def build_workflow_config(
         config["features"] = list(features)
     if not ppgpp_regulation:  # default True; only record a deviation
         config["ppgpp_regulation"] = False
-    if trna_attenuation:
-        config["trna_attenuation"] = True
     if supercoiling:
         config["supercoiling"] = True
     if mass_conservation:
@@ -477,7 +474,6 @@ def dispatch_batch(
     injected_processes: "dict | None" = None,
     features: "list | None" = None,
     ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: "dict | None" = None,
@@ -508,7 +504,7 @@ def dispatch_batch(
         base_config_overrides=base_config_overrides, media=media,
         independent_founders=independent_founders, founder_sim_data=founder_sim_data,
         injected_processes=injected_processes, features=features,
-        ppgpp_regulation=ppgpp_regulation, trna_attenuation=trna_attenuation,
+        ppgpp_regulation=ppgpp_regulation,
         supercoiling=supercoiling, mass_conservation=mass_conservation,
         exchange_fluxes=exchange_fluxes, exchange_flux_basis=exchange_flux_basis,
         transcript_initiation_mode=transcript_initiation_mode,
@@ -627,7 +623,6 @@ class BatchBaselineRunner(Step):
         "injected_processes": {"_default": {}},
         "features": {"_default": []},
         "ppgpp_regulation": {"_type": "boolean", "_default": True},
-        "trna_attenuation": {"_type": "boolean", "_default": False},
         "supercoiling": {"_type": "boolean", "_default": False},
         "mass_conservation": {"_type": "boolean", "_default": False},
         "exchange_fluxes": {"_default": {}},
@@ -679,7 +674,6 @@ class BatchBaselineRunner(Step):
         self.features = list(cfg.get("features") or [])
         pg = cfg.get("ppgpp_regulation")
         self.ppgpp_regulation = True if pg is None else bool(pg)
-        self.trna_attenuation = bool(cfg.get("trna_attenuation") or False)
         self.supercoiling = bool(cfg.get("supercoiling") or False)
         self.mass_conservation = bool(cfg.get("mass_conservation") or False)
         self.exchange_fluxes = dict(cfg.get("exchange_fluxes") or {})
@@ -782,7 +776,6 @@ class BatchBaselineRunner(Step):
                 founder_sim_data=self.founder_sim_data,
                 features=self.features,
                 ppgpp_regulation=self.ppgpp_regulation,
-                trna_attenuation=self.trna_attenuation,
                 supercoiling=self.supercoiling,
                 mass_conservation=self.mass_conservation,
                 exchange_fluxes=self.exchange_fluxes,
@@ -864,7 +857,6 @@ class BatchBaselineRunner(Step):
             injected_processes=self.injected_processes,
             features=self.features,
             ppgpp_regulation=self.ppgpp_regulation,
-            trna_attenuation=self.trna_attenuation,
             supercoiling=self.supercoiling,
             mass_conservation=self.mass_conservation,
             exchange_fluxes=self.exchange_fluxes,

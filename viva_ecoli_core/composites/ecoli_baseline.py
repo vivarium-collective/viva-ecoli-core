@@ -639,7 +639,7 @@ FEATURE_MODULES = {
     },
 }
 
-DEFAULT_FEATURES = ['ppgpp_regulation']  # trna_attenuation + mass_conservation off by default
+DEFAULT_FEATURES = ['ppgpp_regulation']  # trna_attenuation (features=['trna_attenuation']) + mass_conservation off by default
 
 # Opt-in feature modules enabled by a caller for the NEXT build (the generator
 # itself fixes the base set to DEFAULT_FEATURES). Mirrors the emitter-override
@@ -1056,7 +1056,6 @@ def _build_batch_document(
     perturbations: dict | None = None,
     features: list | None = None,
     ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
@@ -1152,7 +1151,6 @@ def _build_batch_document(
         "injected_processes": dict(injected_processes or {}),
         "features": list(features or []),
         "ppgpp_regulation": bool(ppgpp_regulation),
-        "trna_attenuation": bool(trna_attenuation),
         "supercoiling": bool(supercoiling),
         "mass_conservation": bool(mass_conservation),
         "exchange_fluxes": dict(exchange_fluxes or {}),
@@ -1433,12 +1431,6 @@ WCM_PARAMETERS = {
             "description": "Enable ppGpp-mediated regulation of transcription "
                            "initiation (ppgpp-initiation step). On by default.",
         },
-        "trna_attenuation": {
-            "type": "bool",
-            "default": False,
-            "description": "Enable tRNA transcriptional attenuation "
-                           "(trna-attenuation-config step). Off by default.",
-        },
         "supercoiling": {
             "type": "bool",
             "default": False,
@@ -1686,7 +1678,7 @@ _BATCH_FORWARDED_PARAMETERS = frozenset({
     "daughter_state_out_path",
     # Per-cell biological build kwargs threaded so every generation cell is built
     # with the same biology as the single-cell path (audit fix).
-    "injected_processes", "features", "ppgpp_regulation", "trna_attenuation",
+    "injected_processes", "features", "ppgpp_regulation",
     "supercoiling", "mass_conservation", "exchange_fluxes", "exchange_flux_basis",
     "transcript_initiation_mode", "polypeptide_initiation_mode",
     # cmp-04: per-cell build kwarg, forwarded so every generation of a multigen
@@ -1803,7 +1795,6 @@ def baseline(
     founder_sim_data: str = "",
     features: list | None = None,
     ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
@@ -1923,7 +1914,6 @@ def baseline(
             LineageProcess. Empty/0 (default) = unchanged single-invocation
             behavior; see BatchBaselineRunner/LineageProcess for the contract.
         ppgpp_regulation: insert the ppGpp-regulation feature module (default on).
-        trna_attenuation: insert the tRNA-attenuation feature module (default off).
         supercoiling: insert the DNA-supercoiling feature module (default off).
         mass_conservation: insert the mass-conservation check (default off).
         emitter: observation sink for the internal 'emitter' step — one of
@@ -2051,7 +2041,7 @@ def baseline(
             knockouts=knockouts, config_overrides=config_overrides, media=media,
             independent_founders=independent_founders, founder_sim_data=founder_sim_data,
             injected_processes=injected_processes, perturbations=perturbations, features=features,
-            ppgpp_regulation=ppgpp_regulation, trna_attenuation=trna_attenuation,
+            ppgpp_regulation=ppgpp_regulation,
             supercoiling=supercoiling, mass_conservation=mass_conservation,
             exchange_fluxes=exchange_fluxes,
             exchange_flux_basis=exchange_flux_basis,
@@ -2172,7 +2162,6 @@ def baseline(
     # behavior test) and unions in any modules it requested.
     _toggle_features = {
         'ppgpp_regulation': ppgpp_regulation,
-        'trna_attenuation': trna_attenuation,
         'supercoiling': supercoiling,
         'mass_conservation': mass_conservation,
     }

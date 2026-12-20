@@ -1718,7 +1718,6 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
             'cell_density': ti_config.get('cell_density', 0),
             'get_rnap_active_fraction_from_ppGpp': ti_config.get(
                 'get_rnap_active_fraction_from_ppGpp'),
-            'trna_attenuation': ti_config.get('trna_attenuation', False),
             'attenuated_rna_indices': ti_config.get('attenuated_rna_indices', []),
             'attenuation_adjustments': ti_config.get('attenuation_adjustments', []),
         }

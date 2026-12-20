@@ -400,7 +400,6 @@ class TranscriptInitiation(Step):
         'transcript_init_prob_scale': {'_type': 'float', '_default': 1.0},
         'synth_prob': {'_type': 'node', '_default': {}},
         'transcription_direction': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
-        'trna_attenuation': {'_type': 'boolean', '_default': False},
         'variable_elongation': {'_type': 'boolean', '_default': False},
     }
 
