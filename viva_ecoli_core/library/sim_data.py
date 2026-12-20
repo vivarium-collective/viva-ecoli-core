@@ -1212,13 +1212,11 @@ class LoadSimData:
             "proteinSequences": translation.translation_sequences,
             "aaWeightsIncorporated": translation.translation_monomer_weights,
             "endWeight": translation.translation_end_weight,
+            # Plain data block consumed by library.elongation_rates.make_elongation_rates
             "make_elongation_rates": {
-                "_function": "translation.make_elongation_rates",
-                "_data": {
-                    "n_monomers": translation.n_monomers,
-                    "ribosomal_protein_indexes": translation.ribosomal_protein_indexes.tolist(),
-                    "max_elongation_rate": int(translation.max_elongation_rate),
-                },
+                "n_monomers": translation.n_monomers,
+                "ribosomal_protein_indexes": translation.ribosomal_protein_indexes.tolist(),
+                "max_elongation_rate": int(translation.max_elongation_rate),
             },
             "next_aa_pad": translation.next_aa_pad,
             "ribosomeElongationRate": float(
@@ -1265,16 +1263,14 @@ class LoadSimData:
             "charging_molecule_names": transcription.charging_molecules,
             "synthetase_names": transcription.synthetase_names,
             "ppgpp_reaction_metabolites": metabolism.ppgpp_reaction_metabolites,
+            # Plain data block consumed by library.elongation_rates.elong_rate_by_ppgpp
             "elong_rate_by_ppgpp": {
-                "_function": "growth_rate.get_ribosome_elongation_rate_by_ppgpp",
-                "_data": {
-                    "ppgpp_units_str": "umol/L",
-                    "rate_units_str": "aa/s",
-                    "fit_vmax": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[2]),
-                    "KI": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[3]),
-                    "H": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[4]),
-                    "charging_fraction_of_max_elong_rate": float(self.sim_data.growth_rate_parameters._charging_fraction_of_max_elong_rate),
-                },
+                "ppgpp_units_str": "umol/L",
+                "rate_units_str": "aa/s",
+                "fit_vmax": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[2]),
+                "KI": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[3]),
+                "H": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[4]),
+                "charging_fraction_of_max_elong_rate": float(self.sim_data.growth_rate_parameters._charging_fraction_of_max_elong_rate),
             },
             "rela": molecule_ids.RelA,
             "spot": molecule_ids.SpoT,
@@ -1313,12 +1309,10 @@ class LoadSimData:
             "amino_acid_export": metabolism.amino_acid_export,
             "aa_importers": metabolism.aa_importer_names,
             "aa_exporters": metabolism.aa_exporter_names,
+            # Plain data block consumed by library.aa_supply.get_pathway_enzyme_counts_per_aa
             "get_pathway_enzyme_counts_per_aa": {
-                "_function": "metabolism.get_pathway_enzyme_counts_per_aa",
-                "_data": {
-                    "enzyme_to_amino_acid_fwd": metabolism.enzyme_to_amino_acid_fwd.tolist(),
-                    "enzyme_to_amino_acid_rev": metabolism.enzyme_to_amino_acid_rev.tolist(),
-                },
+                "enzyme_to_amino_acid_fwd": metabolism.enzyme_to_amino_acid_fwd.tolist(),
+                "enzyme_to_amino_acid_rev": metabolism.enzyme_to_amino_acid_rev.tolist(),
             },
             "import_constraint_threshold": self.sim_data.external_state.import_constraint_threshold,
             "seed": self._seedFromName("PolypeptideElongation"),

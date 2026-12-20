@@ -57,6 +57,8 @@ import numpy as np
 import numpy.typing as npt
 # wcEcoli imports
 from viva_ecoli_core.library.polymerize import buildSequences, polymerize, computeMassIncrease
+from viva_ecoli_core.library.elongation_rates import make_elongation_rates, elong_rate_by_ppgpp
+from viva_ecoli_core.library.aa_supply import get_pathway_enzyme_counts_per_aa
 from wholecell.utils.random import stochasticRound
 from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.quantity_helpers import as_quantity, fg_magnitude
@@ -265,11 +267,11 @@ class BasePolypeptideElongation(PartitionedProcess):
         'charging_stoich_matrix': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'degradation_index': {'_type': 'integer', '_default': 1},
         'disable_ppgpp_elongation_inhibition': {'_type': 'boolean', '_default': False},
-        'elong_rate_by_ppgpp': {'_type': 'float', '_default': 0},
+        'elong_rate_by_ppgpp': {'_type': 'node', '_default': {}},
         'elongation_max': {'_type': 'quantity[aa/s]', '_default': 22.0},
         'emit_unique': {'_type': 'boolean', '_default': False},
         'endWeight': {'_type': 'array[float]', '_default': np.array([2.99146113e-08])},
-        'get_pathway_enzyme_counts_per_aa': 'method',
+        'get_pathway_enzyme_counts_per_aa': {'_type': 'node', '_default': {}},
         'gtpPerElongation': {'_type': 'float', '_default': 4.2},
         'import_constraint_threshold': {'_type': 'float', '_default': 0},
         'import_threshold': {'_type': 'float', '_default': 1e-05},
@@ -279,7 +281,7 @@ class BasePolypeptideElongation(PartitionedProcess):
         'k_SpoT_syn': {'_type': 'float', '_default': 2.6},
         'krta': {'_type': 'float', '_default': 1.0},
         'krtf': {'_type': 'float', '_default': 500.0},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'next_aa_pad': {'_type': 'integer', '_default': 1},
         'ppgpp': {'_type': 'string', '_default': 'ppGpp'},
@@ -537,7 +539,8 @@ class BasePolypeptideElongation(PartitionedProcess):
             peptideLengths,
         ) = attrs(states["active_ribosome"], ["protein_index", "peptide_length"])
 
-        self.elongation_rates = self.make_elongation_rates(
+        self.elongation_rates = make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             self.ribosomeElongationRate,
             states["timestep"],
@@ -1094,10 +1097,10 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
             counts_to_molar = 1 / (self.n_avogadro * cell_volume)
             ppgpp_count = counts(states["bulk"], self.ppgpp_idx)
             ppgpp_conc = ppgpp_count * counts_to_molar
-            # elong_rate_by_ppgpp is the function-registry wrapper, which
-            # accepts pint and returns a pint Quantity in aa/s.
-            rate = self.elong_rate_by_ppgpp(
-                ppgpp_conc, self.basal_elongation_rate
+            # Pure Hill-function calculator fed the config data block; accepts
+            # pint and returns a pint Quantity in aa/s.
+            rate = elong_rate_by_ppgpp(
+                self.elong_rate_by_ppgpp, ppgpp_conc, self.basal_elongation_rate
             ).to(units.aa / units.s).magnitude
         else:
             rate = self.basal_elongation_rate
@@ -1142,8 +1145,9 @@ class SteadyStatePolypeptideElongation(BasePolypeptideElongation):
                 for aa in self.aa_environment_names
             ]
         )
-        fwd_enzyme_counts, rev_enzyme_counts = self.get_pathway_enzyme_counts_per_aa(
-            counts(states["bulk_total"], self.aa_enzyme_idx)
+        fwd_enzyme_counts, rev_enzyme_counts = get_pathway_enzyme_counts_per_aa(
+            counts(states["bulk_total"], self.aa_enzyme_idx),
+            **self.get_pathway_enzyme_counts_per_aa,
         )
         importer_counts = counts(states["bulk_total"], self.aa_importer_idx)
         exporter_counts = counts(states["bulk_total"], self.aa_exporter_idx)

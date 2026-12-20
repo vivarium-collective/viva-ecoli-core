@@ -50,6 +50,11 @@ CALCULATORS = [
     "elong_rate_by_ppgpp",
 ]
 
+# Extracted to pure library functions in Task 3: no longer process attributes, so they are
+# not live-recaptured; their committed oracle is verified by test_extract_function_refs.py.
+PURE_FUNCTION_REFS = ("make_elongation_rates", "elong_rate_by_ppgpp",
+                      "get_pathway_enzyme_counts_per_aa")
+
 # Positional argument names (for the oracle keys) and output names, per calculator.
 _SIGNATURES = {
     "aa_supply_scaling": (["aa_conc_molar", "aa_in_media"], ["scaling"]),
@@ -229,7 +234,7 @@ def capture_all_seven(cache_dir) -> dict:
     ``aa_supply_scaling`` was deleted from the process in Task 2 (dead in the shipped
     baseline); its committed fixture is the retired original and is no longer re-captured.
     """
-    six = [n for n in CALCULATORS if n != "aa_supply_scaling"]
+    six = [n for n in CALCULATORS if n != "aa_supply_scaling" and n not in PURE_FUNCTION_REFS]
     cap, proc = _run_capture(cache_dir, six)
     assert proc.ppgpp_regulation is True
     return cap

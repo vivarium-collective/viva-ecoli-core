@@ -22,6 +22,7 @@ from .conftest import (
     CALCULATORS,
     ORACLE_DIR,
     capture_all_seven,
+    PURE_FUNCTION_REFS,
     load_oracle,
     write_oracle,
 )
@@ -52,7 +53,8 @@ def test_oracle_captures_all_seven_in_aa_rich_regime(aa_rich_bundle, tmp_path, m
     import os
 
     captured = capture_all_seven(aa_rich_bundle)
-    live_names = [n for n in CALCULATORS if n != "aa_supply_scaling"]  # retired in Task 2
+    live_names = [n for n in CALCULATORS
+                  if n != "aa_supply_scaling" and n not in PURE_FUNCTION_REFS]  # retired T2 / pure T3
     assert set(captured) == set(live_names)
     regen = os.environ.get("ELONGATION_ORACLE_REGEN") == "1"
     missing = [n for n in live_names if not (ORACLE_DIR / f"{n}.npz").exists()]

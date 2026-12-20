@@ -478,6 +478,9 @@ def _load_param_db_core(db_dir: str):
     """
     loader = load_param_db_loader(db_dir)
     configs = {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES}
+    _pe = configs.get("ecoli-polypeptide-elongation")
+    if isinstance(_pe, dict):
+        _unwrap_legacy_function_refs(_pe)
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -515,6 +518,21 @@ def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
         # initial_state copied).
         out['initial_state'] = copy.deepcopy(initial_state)
     return out
+
+
+_PURE_CALCULATOR_KEYS = (
+    "make_elongation_rates", "elong_rate_by_ppgpp", "get_pathway_enzyme_counts_per_aa",
+)
+
+
+def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
+    """Pre-existing caches carry the three elongation calculators as
+    ``{"_function", "_data"}`` registry refs; they are now plain data blocks fed to
+    pure library functions. Unwrap to the ``_data`` payload. Idempotent."""
+    for k in _PURE_CALCULATOR_KEYS:
+        v = pe_cfg.get(k)
+        if isinstance(v, dict) and "_function" in v:
+            pe_cfg[k] = v.get("_data", {})
 
 
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
@@ -563,6 +581,7 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     if isinstance(pe_cfg, dict):
         pe_cfg.pop("translation_supply", None)
         pe_cfg.pop("trna_charging", None)
+        _unwrap_legacy_function_refs(pe_cfg)
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 
