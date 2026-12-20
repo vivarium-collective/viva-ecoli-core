@@ -13,7 +13,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from vivarium_workbench.api.deps import get_workspace
 
-from viva_ecoli_core.paramdb_viewer.consumers import CONFIG_CONSUMER
+from viva_ecoli_core.paramdb_viewer.queries import configs_payload, open_db
 from viva_ecoli_core.paramdb_viewer.resolve import resolve_workspace_param_db
 
 router = APIRouter()
@@ -76,46 +76,13 @@ _NO_DB_NOTICE = (
 )
 
 
-def _duckdb(db_dir: Path):
-    import duckdb
-
-    return duckdb.connect(str(Path(db_dir) / "parameters.duckdb"), read_only=True)
-
-
 @router.get("/configs")
 def list_configs(ws: Path = Depends(get_workspace)):
     """The audit landing: one row per cached config bundle."""
     db = resolve_workspace_param_db(ws)
     if db is None:
         return {"db": None, "configs": [], "notice": _NO_DB_NOTICE}
-
-    con = _duckdb(db)
-    try:
-        rows = con.execute(
-            """
-            select config_name,
-                   count(*)                                           as node_count,
-                   sum(case when kind = 'scalar' then 1 else 0 end)   as leaf_count,
-                   max(case when kind = 'array_ref' then 1 else 0 end) as has_arrays
-            from params
-            group by config_name
-            order by node_count desc
-            """
-        ).fetchall()
-    finally:
-        con.close()
-
-    configs = [
-        {
-            "name": name,
-            "node_count": int(node_count),
-            "leaf_count": int(leaf_count or 0),
-            "has_arrays": bool(has_arrays),
-            "consumer_process": CONFIG_CONSUMER.get(name, ""),
-        }
-        for name, node_count, leaf_count, has_arrays in rows
-    ]
-    return {"db": str(db), "configs": configs}
+    return {"db": str(db), "configs": configs_payload(db)}
 
 
 def _require_db(ws: Path) -> Path:
@@ -130,7 +97,7 @@ def config_children(name: str, parent: str = "root",
                     ws: Path = Depends(get_workspace)):
     """One tree level: the direct children of ``parent`` (``root`` = NULL-parent)."""
     db = _require_db(ws)
-    con = _duckdb(db)
+    con = open_db(db)
     try:
         if parent == "root":
             # Skip the single NULL-parent wrapper node and return its children
@@ -180,7 +147,7 @@ def config_search(name: str, q: str, limit: int = 100,
     """``key_path`` substring search within one bundle, bounded by ``limit``."""
     limit = max(1, min(int(limit), 1000))
     db = _require_db(ws)
-    con = _duckdb(db)
+    con = open_db(db)
     try:
         rows = con.execute(
             "select node_id, key_path, kind from params "
@@ -198,7 +165,7 @@ def config_search(name: str, q: str, limit: int = 100,
 def config_node(name: str, node_id: int, ws: Path = Depends(get_workspace)):
     """A single node's decoded value, kind, units (quantities), and key_path."""
     db = _require_db(ws)
-    con = _duckdb(db)
+    con = open_db(db)
     try:
         row = con.execute(
             "select key_path, kind, value, edge from params "

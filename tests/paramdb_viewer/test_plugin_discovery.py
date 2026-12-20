@@ -39,6 +39,10 @@ def test_plugin_registers_router_static_ui():
         def capabilities(self, c):
             self.caps.append(c)
 
+        def snapshot(self, **kw):
+            self.snap = kw
+
     reg = _Reg()
     plugin.register(reg)
     assert reg.routers and reg.statics and reg.uis
+    assert "configs" in reg.snap["routes"]

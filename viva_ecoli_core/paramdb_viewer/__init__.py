@@ -21,12 +21,14 @@ class ParamDBViewerPlugin(WorkbenchPlugin):
 
     def register(self, reg) -> None:
         from viva_ecoli_core.paramdb_viewer.router import router
+        from viva_ecoli_core.paramdb_viewer.snapshot import SNAPSHOT_ROUTES
 
         # Read-only browse of the param DB; declares no write capability.
         reg.capabilities(["runs.db:read"])
         reg.api_router(router)       # routes  → /api/plugins/param-db-viewer/*
         reg.static_dir("static")     # assets  → /plugins/param-db-viewer/*
         reg.ui("ui-manifest.json")   # dockable panel manifest
+        reg.snapshot(routes=SNAPSHOT_ROUTES)  # offline bake of the audit landing
 
 
 __all__ = ["ParamDBViewerPlugin"]
