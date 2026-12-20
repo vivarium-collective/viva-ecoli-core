@@ -20,3 +20,12 @@ def test_manifest_declares_one_panel_with_matching_entry_and_assets():
 
     for rel in manifest["css"] + manifest["js"]:
         assert (PKG / "static" / rel).exists(), f"missing asset {rel}"
+
+
+def test_viewer_js_normalizes_api_paths_to_leading_slash():
+    """Regression guard: the host's ctx.api joins apiBase + path with NO
+    separator and expects a leading-slash path. A trailing slash on API_BASE or
+    a missing normalization makes every call 404 — and curl tests miss it."""
+    js = (PKG / "static" / "viewer.js").read_text()
+    assert "API_BASE = '/api/plugins/param-db-viewer'" in js  # no trailing slash
+    assert "charAt(0) === '/'" in js  # bare paths normalized to a leading slash

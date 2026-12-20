@@ -11,7 +11,7 @@
   'use strict';
 
   var DOC = global.document;
-  var API_BASE = '/api/plugins/param-db-viewer/';
+  var API_BASE = '/api/plugins/param-db-viewer';
 
   function el(tag, cls, txt) {
     var d = DOC.createElement(tag);
@@ -21,8 +21,12 @@
   }
 
   function api(ctx, path) {
-    if (ctx && typeof ctx.api === 'function') return Promise.resolve(ctx.api(path));
-    return fetch(API_BASE + path).then(function (r) { return r.json(); });
+    // The host's ctx.api joins apiBase + path with NO separator, and the
+    // convention is a leading-slash path (ctx.api('/viewers')). Normalize here
+    // so call sites can pass bare paths and both the live + fallback paths work.
+    var p = path.charAt(0) === '/' ? path : '/' + path;
+    if (ctx && typeof ctx.api === 'function') return Promise.resolve(ctx.api(p));
+    return fetch(API_BASE + p).then(function (r) { return r.json(); });
   }
 
   function fmt(v) {
