@@ -942,7 +942,6 @@ class LoadSimData:
                 "c_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.c_period).to(units.min).magnitude),
                 "d_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.d_period).to(units.min).magnitude),
             },
-            "ppgpp_regulation": self.ppgpp_regulation,
             "get_rnap_active_fraction_from_ppGpp": {
                 "fraction_active_rnap_bound": float(self.sim_data.process.transcription.fraction_active_rnap_bound),
                 "fraction_active_rnap_free": float(self.sim_data.process.transcription.fraction_active_rnap_free),
@@ -1179,7 +1178,6 @@ class LoadSimData:
         polypeptide_elongation_config = {
             "time_step": time_step,
             # simulation options
-            "ppgpp_regulation": self.ppgpp_regulation,
             "disable_ppgpp_elongation_inhibition": self.disable_ppgpp_elongation_inhibition,
             "variable_elongation": self.variable_elongation_translation,
             # base parameters

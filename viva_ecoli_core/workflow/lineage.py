@@ -404,7 +404,6 @@ class LineageProcess(Process):
         # and the toggles also ride inside injected_processes for the injected-arm
         # convention; _build_generation resolves both via _feature_flag.
         "features": {"_default": []},
-        "ppgpp_regulation": {"_type": "boolean", "_default": True},
         "supercoiling": {"_type": "boolean", "_default": False},
         "mass_conservation": {"_type": "boolean", "_default": False},
         "exchange_fluxes": {"_default": {}},
@@ -557,7 +556,6 @@ class LineageProcess(Process):
             founder_sim_data=str(self.config.get("founder_sim_data", "") or ""),
             features=_features,
             injected_processes=_injected_for_build,
-            ppgpp_regulation=bool(_feature_flag("ppgpp_regulation", True)),
             supercoiling=bool(_feature_flag("supercoiling", False)),
             mass_conservation=bool(_feature_flag("mass_conservation", False)),
             exchange_fluxes=_feature_flag("exchange_fluxes", None) or None,

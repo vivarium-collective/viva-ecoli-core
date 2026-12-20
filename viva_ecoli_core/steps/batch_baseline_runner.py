@@ -273,7 +273,6 @@ def build_workflow_config(
     founder_sim_data: str = "",
     injected_processes: "dict | None" = None,
     features: "list | None" = None,
-    ppgpp_regulation: bool = True,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: "dict | None" = None,
@@ -352,8 +351,6 @@ def build_workflow_config(
         config["injected_processes"] = dict(injected_processes)
     if features:
         config["features"] = list(features)
-    if not ppgpp_regulation:  # default True; only record a deviation
-        config["ppgpp_regulation"] = False
     if supercoiling:
         config["supercoiling"] = True
     if mass_conservation:
@@ -473,7 +470,6 @@ def dispatch_batch(
     founder_sim_data: str = "",
     injected_processes: "dict | None" = None,
     features: "list | None" = None,
-    ppgpp_regulation: bool = True,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: "dict | None" = None,
@@ -504,7 +500,6 @@ def dispatch_batch(
         base_config_overrides=base_config_overrides, media=media,
         independent_founders=independent_founders, founder_sim_data=founder_sim_data,
         injected_processes=injected_processes, features=features,
-        ppgpp_regulation=ppgpp_regulation,
         supercoiling=supercoiling, mass_conservation=mass_conservation,
         exchange_fluxes=exchange_fluxes, exchange_flux_basis=exchange_flux_basis,
         transcript_initiation_mode=transcript_initiation_mode,
@@ -622,7 +617,6 @@ class BatchBaselineRunner(Step):
         # for the scalar toggles/modes.
         "injected_processes": {"_default": {}},
         "features": {"_default": []},
-        "ppgpp_regulation": {"_type": "boolean", "_default": True},
         "supercoiling": {"_type": "boolean", "_default": False},
         "mass_conservation": {"_type": "boolean", "_default": False},
         "exchange_fluxes": {"_default": {}},
@@ -672,8 +666,6 @@ class BatchBaselineRunner(Step):
         # Per-cell biological build kwargs (audit fix — see config_schema).
         self.injected_processes = dict(cfg.get("injected_processes") or {})
         self.features = list(cfg.get("features") or [])
-        pg = cfg.get("ppgpp_regulation")
-        self.ppgpp_regulation = True if pg is None else bool(pg)
         self.supercoiling = bool(cfg.get("supercoiling") or False)
         self.mass_conservation = bool(cfg.get("mass_conservation") or False)
         self.exchange_fluxes = dict(cfg.get("exchange_fluxes") or {})
@@ -775,7 +767,6 @@ class BatchBaselineRunner(Step):
                 independent_founders=self.independent_founders,
                 founder_sim_data=self.founder_sim_data,
                 features=self.features,
-                ppgpp_regulation=self.ppgpp_regulation,
                 supercoiling=self.supercoiling,
                 mass_conservation=self.mass_conservation,
                 exchange_fluxes=self.exchange_fluxes,
@@ -856,7 +847,6 @@ class BatchBaselineRunner(Step):
             founder_sim_data=self.founder_sim_data,
             injected_processes=self.injected_processes,
             features=self.features,
-            ppgpp_regulation=self.ppgpp_regulation,
             supercoiling=self.supercoiling,
             mass_conservation=self.mass_conservation,
             exchange_fluxes=self.exchange_fluxes,

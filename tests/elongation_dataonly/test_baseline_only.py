@@ -22,7 +22,29 @@ def test_elongation_has_no_mode_switches():
     for k in SWITCHES + ("aa_supply_scaling",):
         assert k not in src, f"{k!r} still referenced in polypeptide_elongation.py"
     assert not hasattr(pe, "TranslationSupplyPolypeptideElongation")
-    assert "not self.ppgpp_regulation" not in src
+    assert "ppgpp_regulation" not in src
+    assert "ppgpp_regulation" not in schema
+    assert "ppgpp_regulation" not in inspect.getsource(sim_data_cls_elong_getter())
+
+
+def sim_data_cls_elong_getter():
+    from viva_ecoli_core.library import sim_data
+
+    return next(c for c in vars(sim_data).values()
+                if inspect.isclass(c) and hasattr(c, "get_polypeptide_elongation_config")
+                ).get_polypeptide_elongation_config
+
+
+def test_ppgpp_regulation_not_a_switch_anywhere():
+    from viva_ecoli_core.processes import transcript_initiation as ti
+    from viva_ecoli_core.steps import batch_baseline_runner as br
+    from viva_ecoli_core.composites import ecoli_baseline as eb
+    assert "ppgpp_regulation" not in ti.TranscriptInitiation.config_schema
+    assert "ppgpp_regulation" not in inspect.getsource(ti)
+    assert "ppgpp_regulation" not in inspect.getsource(br)
+    assert "ppgpp_regulation" not in inspect.signature(eb.baseline).parameters
+    # ppGpp-initiation feature module is always part of the baseline feature set.
+    assert "ppgpp_regulation" in eb.DEFAULT_FEATURES
 
 
 def test_getter_does_not_inject_aa_supply_scaling():
