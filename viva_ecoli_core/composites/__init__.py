@@ -12,6 +12,11 @@ from viva_superpowers.composite_generator import _REGISTRY as _COMPOSITE_REGISTR
 from viva_ecoli_core.composites import (  # noqa: F401
     ecoli_baseline,
     ecoli_colony,
+    # ecoli_population / parca_prep are no longer @composite_generators (fold
+    # 2026-12-19): their builders are now MODES of ecoli_baseline / parca
+    # respectively. They stay imported for their preserved helper functions
+    # (baseline_population, add_population_aggregator, build_parca_prep_document);
+    # they register nothing.
     ecoli_population,
     parca,
     parca_prep,
@@ -47,7 +52,6 @@ def _register_clean_alias(name: str, module: str | None = None) -> None:
 # ``baseline`` id resolving silently would only hide a missed reference.
 for _new in (
     "ecoli_baseline",
-    "ecoli_population",
     "ecoli_colony",
     "parca",
     "vecoli",
@@ -55,11 +59,12 @@ for _new in (
     _register_clean_alias(_new)
 
 
+# The four focused @composite_generator modules (fold 2026-12-19). The folded
+# helper modules (ecoli_population, parca_prep) are still importable but are not
+# listed here, as they register no composite.
 __all__ = [
     "ecoli_baseline",
     "ecoli_colony",
-    "ecoli_population",
     "parca",
-    "parca_prep",
     "vecoli",
 ]

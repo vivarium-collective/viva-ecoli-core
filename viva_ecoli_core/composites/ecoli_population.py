@@ -1,5 +1,12 @@
 """baseline_population — baseline composite with PopulationAggregator.
 
+NOTE (fold 2026-12-19): this is no longer a standalone ``@composite_generator``.
+The population view is now a MODE of ``ecoli_baseline``
+(``build_composite("ecoli_baseline", mode="population")``), which delegates to
+``baseline_population`` here. The builder + ``add_population_aggregator`` /
+``_carbon_arrest_overrides`` helpers are preserved; only the registration moved.
+See ``docs/superpowers/specs/2026-12-19-focus-composites-and-perf-design.md``.
+
 Build-phase wire-up for mbp-02-population-aggregation (see
 ``studies/mbp-02-population-aggregation/study.yaml`` req-2-population-composite
 + chris_feedback_2026_05_26 §4).
@@ -21,8 +28,6 @@ against the unaggregated baseline remain byte-identical. Default
 from __future__ import annotations
 
 from typing import Any
-
-from viva_superpowers.composite_generator import composite_generator
 
 from viva_ecoli_core.composites._helpers import _make_instance, make_edge
 from viva_ecoli_core.composites.ecoli_baseline import baseline as _baseline_builder
@@ -187,56 +192,6 @@ def add_population_aggregator(
     return document
 
 
-@composite_generator(
-    name="ecoli_population",
-    description=(
-        "viva_ecoli_core baseline + PopulationAggregator Step. Adds top-level "
-        "population.* store with total_biomass_gDW, cell_count, "
-        "biomass_concentration_gL, and OD600. Default cells_per_agent=1.0 "
-        "preserves literal-sum aggregation so regression tests against the "
-        "unaggregated baseline remain byte-identical."
-    ),
-    parameters={
-        "seed":              {"type": "int",    "default": 0},
-        "cache_dir":         {"type": "string", "default": "out/cache"},
-        # Load-bearing architectural knob (chris_feedback_2026_05_26 §4):
-        # representative-sampling scaling factor. Default 1.0 = literal-sum.
-        "cells_per_agent":   {"type": "number", "default": DEFAULT_CELLS_PER_AGENT},
-        "od_to_gdw":         {"type": "number", "default": DEFAULT_OD_TO_GDW},
-        "reactor_volume_L":  {"type": "number", "default": DEFAULT_REACTOR_VOLUME_L},
-        # "fixed" (default) | "representative_doubling" (#225 item #1). In
-        # doubling mode the multigen runner advances lineage.doublings so the
-        # represented population grows 2x per generation (breaks the plateau).
-        "population_growth_mode": {"type": "string", "default": DEFAULT_POPULATION_GROWTH_MODE},
-        # Opt into the #572 substrate-exhaustion growth arrest (default off ->
-        # metabolism unchanged). Needed for batch-to-exhaustion runs so the cell
-        # arrests instead of growing on phantom internal carbon once glucose is
-        # gone. carbon_source_ids defaults to ["GLC[p]"] (M9 glucose).
-        "carbon_exhaustion_arrest": {"type": "boolean", "default": False},
-        # Follow a single lineage past divisions (#588). Must match the multigen
-        # runner's single_daughters. Adds the in-composite LineageBookkeeper so
-        # sibling-prune + doublings advance ON the division tick, making the
-        # aggregator/coupler chunk-independent. Default False = no-op.
-        "single_daughters": {"type": "boolean", "default": False},
-        # Per-cell biological build kwarg, forwarded verbatim to baseline().
-        # Before this parameter existed the capability was UNREACHABLE here, not
-        # silently wrong: build_generator validates override keys against the
-        # declared set, so a config naming it raised ValueError, and the Python
-        # kwarg raised TypeError. #640's batch drop WAS silent; this one was not,
-        # and the distinction matters because the fixes differ -- that was a
-        # dropped value, this is a missing parameter.
-        # Empty = none, so the default is byte-identical to before.
-        "injected_processes": {
-            "type": "map",
-            "default": {},
-            "description": "Process-injection spec {fork_repo, add_processes, "
-                           "swap_processes, process_configs, topology, "
-                           "time_step}. ⚠ fork_repo is REQUIRED even when empty (\"\" = native); baseline() indexes it directly. Omit the whole parameter for no injection. Passed through to "
-                           "baseline(), which enforces the native-vs-fork "
-                           "sourcing policy via assert_injection_sourcing.",
-        },
-    },
-)
 def baseline_population(
     core: Any = None,
     *,
