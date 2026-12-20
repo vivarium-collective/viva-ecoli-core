@@ -1477,7 +1477,6 @@ class LoadSimData:
             "include_ppgpp": (not self.ppgpp_regulation)
             or (not self.trna_charging)
             or getattr(metabolism, "force_constant_ppgpp", False),
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             # variables
             "avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
@@ -1645,7 +1644,6 @@ class LoadSimData:
             "include_ppgpp": (not self.ppgpp_regulation)
             or (not self.trna_charging)
             or getattr(metabolism, "force_constant_ppgpp", False),
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             # these values came from the initialized environment state
             "current_timeline": current_timeline,
             "media_id": current_timeline[0][1],
