@@ -274,7 +274,9 @@ def _resolve_xarray_out_uri(experiment_id: str, out_dir: str = "") -> str:
 
 from viva_superpowers.composite_generator import composite_generator, emitter_defaults
 
-from viva_ecoli_core.core import build_core, load_cache_bundle, register_ecoli_core
+from viva_ecoli_core.core import (
+    assert_media_applied, build_core, load_cache_bundle, register_ecoli_core, resolve_media,
+)
 from viva_ecoli_core.workflow.lineage import DEFAULT_MAX_DURATION_PER_GEN
 # Population-mode defaults (fold 2026-12-19: ecoli_population -> ecoli_baseline
 # mode="population"). population_aggregator imports no composites, so no cycle.
@@ -1921,6 +1923,10 @@ def baseline(
         Process-bigraph document dict with keys ``state``,
         ``skip_initial_steps``, ``sequential_steps``, ``flow_order``.
     """
+    # A per-condition cache records its own medium; the "minimal" default must not
+    # clobber it (v2ecoli #1034). Explicit non-default `media` still wins.
+    media = resolve_media(cache_dir, media)
+
     # Population-view dispatch (fold 2026-12-19: absorbs the former
     # ecoli_population composite). mode="population" = baseline +
     # PopulationAggregator; delegate to the preserved builder, which calls
@@ -2213,6 +2219,8 @@ def baseline(
                 f"media={media!r} is not a condition in the cache's saved_media. "
                 f"Available: {sorted(_saved)}")
         cell_state.setdefault('environment', {})['media_id'] = media
+    # Post-build guard (#1034): the built state must carry the intended medium.
+    assert_media_applied(cell_state.get('environment', {}).get('media_id'), media)
 
     # Pre-create virtual stores
     for store in ['listeners', 'process',

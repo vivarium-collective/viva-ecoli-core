@@ -19,6 +19,7 @@ import copy
 import os
 import time
 import warnings
+from viva_ecoli_core.core import resolve_media
 from viva_ecoli_core.library.quantity_helpers import fg_magnitude
 from viva_ecoli_core.workflow import events as _events
 
@@ -551,7 +552,7 @@ class LineageProcess(Process):
         _bio_kwargs = dict(
             cache_dir=self.config["cache_dir"],
             config_overrides=overrides,
-            media=self.config.get("media", "minimal"),
+            media=resolve_media(self.config["cache_dir"], self.config.get("media", "minimal")),
             independent_founders=bool(self.config.get("independent_founders", False)),
             founder_sim_data=str(self.config.get("founder_sim_data", "") or ""),
             features=_features,
