@@ -15,7 +15,8 @@ calculator received/returned during a real build + one tick):
   ``amino_acid_synthesis``, ``amino_acid_import``, ``amino_acid_export`` is recorded (these
   fire from ``calculate_request`` -> ``_amino_acid_supply``). ``aa_in_media`` is all-True
   here because the medium really contains amino acids, so import/export are non-zero.
-* Build B (``aa_supply_scaling`` only): the shipped baseline config runs with
+* [RETIRED in Task 2 -- the else-path and ``aa_supply_scaling`` were deleted; the committed
+  fixture remains but is not re-captured] Build B (``aa_supply_scaling`` only): the shipped baseline config runs with
   ``aa_supply_in_charging=True`` AND ``mechanistic_translation_supply=True``, which never
   reaches the ``aa_supply_scaling`` else-branch (``_select_aa_supply``) nor the supply
   closure's scaling branch. To observe the ORIGINAL calculator we rebuild the SAME AA-rich
@@ -223,16 +224,14 @@ def _run_capture(cache_dir, names, extra_overrides=None, steps=1):
 
 
 def capture_all_seven(cache_dir) -> dict:
-    """Build A (six calculators) + Build B (aa_supply_scaling); see module docstring."""
+    """Live capture of the six calculators the baseline still has.
+
+    ``aa_supply_scaling`` was deleted from the process in Task 2 (dead in the shipped
+    baseline); its committed fixture is the retired original and is no longer re-captured.
+    """
     six = [n for n in CALCULATORS if n != "aa_supply_scaling"]
     cap, proc = _run_capture(cache_dir, six)
-    assert proc.mechanistic_aa_transport is True and proc.ppgpp_regulation is True
-    cap_b, procb = _run_capture(
-        cache_dir, ["aa_supply_scaling"],
-        {f"{PROC}.aa_supply_in_charging": False, f"{PROC}.mechanistic_translation_supply": False},
-    )
-    assert procb.aa_supply_in_charging is False and procb.mechanistic_translation_supply is False
-    cap.update(cap_b)
+    assert proc.ppgpp_regulation is True
     return cap
 
 

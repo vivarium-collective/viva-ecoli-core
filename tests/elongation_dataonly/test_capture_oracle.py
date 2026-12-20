@@ -52,13 +52,14 @@ def test_oracle_captures_all_seven_in_aa_rich_regime(aa_rich_bundle, tmp_path, m
     import os
 
     captured = capture_all_seven(aa_rich_bundle)
-    assert set(captured) == set(CALCULATORS)
+    live_names = [n for n in CALCULATORS if n != "aa_supply_scaling"]  # retired in Task 2
+    assert set(captured) == set(live_names)
     regen = os.environ.get("ELONGATION_ORACLE_REGEN") == "1"
-    missing = [n for n in CALCULATORS if not (ORACLE_DIR / f"{n}.npz").exists()]
+    missing = [n for n in live_names if not (ORACLE_DIR / f"{n}.npz").exists()]
     if regen or missing:
         write_oracle(captured, aa_rich_bundle)
     # live capture must reproduce the committed fixtures (determinism check)
-    for name in CALCULATORS:
+    for name in live_names:
         committed = load_oracle(name)
         live = captured[name]
         assert set(live) == {k for k in committed if k != "meta_json"}, name

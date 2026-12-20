@@ -527,41 +527,31 @@ def dcdt_jit(
 
 
 def get_charging_supply_function(
-    supply_in_charging: bool,
-    mechanistic_supply: bool,
-    mechanistic_aa_transport: bool,
     amino_acid_synthesis: Callable,
     amino_acid_import: Callable,
     amino_acid_export: Callable,
-    aa_supply_scaling: Callable,
     counts_to_molar: pint.Quantity,
-    aa_supply: npt.NDArray[np.float64],
     fwd_enzyme_counts: npt.NDArray[np.int64],
     rev_enzyme_counts: npt.NDArray[np.int64],
     dry_mass: pint.Quantity,
     importer_counts: npt.NDArray[np.int64],
     exporter_counts: npt.NDArray[np.int64],
     aa_in_media: npt.NDArray[np.bool_],
-) -> Optional[Callable[[npt.NDArray[np.float64]], Tuple[pint.Quantity, pint.Quantity, pint.Quantity]]]:
+) -> Callable[[npt.NDArray[np.float64]], Tuple[pint.Quantity, pint.Quantity, pint.Quantity]]:
     """
     Get a function mapping internal amino acid concentrations to the amount of
-    amino acid supply expected.
+    amino acid supply expected (mechanistic synthesis + import - export, with
+    mechanistic aa transport: the single shipped-baseline behavior).
 
     Args:
-        supply_in_charging: True if using aa_supply_in_charging option
-        mechanistic_supply: True if using mechanistic_translation_supply option
-        mechanistic_aa_transport: True if using mechanistic_aa_transport option
         amino_acid_synthesis: function to provide rates of synthesis for amino
             acids based on the internal state
         amino_acid_import: function to provide import rates for amino
             acids based on the internal and external state
         amino_acid_export: function to provide export rates for amino
             acids based on the internal state
-        aa_supply_scaling: function to scale the amino acid supply based
-            on the internal state
         counts_to_molar: conversion factor for counts to molar
             (:py:data:`~ecoli.processes.polypeptide_elongation.MICROMOLAR_UNITS`)
-        aa_supply: rate of amino acid supply expected
         fwd_enzyme_counts: enzyme counts in forward reactions for each amino acid
         rev_enzyme_counts: enzyme counts in loss reactions for each amino acid
         dry_mass: dry mass of the cell with mass units
@@ -573,64 +563,16 @@ def get_charging_supply_function(
         for each amino acid based on the internal state of the cell
     """
 
-    # Create functions that are only dependent on amino acid concentrations for more stable
-    # charging and amino acid concentrations.  If supply_in_charging is not set, then
-    # setting None will maintain constant amino acid concentrations throughout charging.
-    supply_function = None
-    if supply_in_charging:
-        # Caller passes counts_to_molar as a plain float in MICROMOLAR_UNITS
-        # magnitude already (see calculate_trna_charging refactor); no
-        # per-call pint conversion needed here.
-        zeros = counts_to_molar * np.zeros_like(aa_supply)
-        if mechanistic_supply:
-            if mechanistic_aa_transport:
-
-                def supply_function(aa_conc):
-                    return (
-                        counts_to_molar
-                        * amino_acid_synthesis(
-                            fwd_enzyme_counts, rev_enzyme_counts, aa_conc
-                        )[0],
-                        counts_to_molar
-                        * amino_acid_import(
-                            aa_in_media,
-                            dry_mass,
-                            aa_conc,
-                            importer_counts,
-                            mechanistic_aa_transport,
-                        ),
-                        counts_to_molar
-                        * amino_acid_export(
-                            exporter_counts, aa_conc, mechanistic_aa_transport
-                        ),
-                    )
-            else:
-
-                def supply_function(aa_conc):
-                    return (
-                        counts_to_molar
-                        * amino_acid_synthesis(
-                            fwd_enzyme_counts, rev_enzyme_counts, aa_conc
-                        )[0],
-                        counts_to_molar
-                        * amino_acid_import(
-                            aa_in_media,
-                            dry_mass,
-                            aa_conc,
-                            importer_counts,
-                            mechanistic_aa_transport,
-                        ),
-                        zeros,
-                    )
-        else:
-
-            def supply_function(aa_conc):
-                return (
-                    counts_to_molar
-                    * aa_supply
-                    * aa_supply_scaling(aa_conc, aa_in_media),
-                    zeros,
-                    zeros,
-                )
+    # Caller passes counts_to_molar as a plain float in MICROMOLAR_UNITS
+    # magnitude already (see calculate_trna_charging refactor); no
+    # per-call pint conversion needed here.
+    def supply_function(aa_conc):
+        return (
+            counts_to_molar
+            * amino_acid_synthesis(fwd_enzyme_counts, rev_enzyme_counts, aa_conc)[0],
+            counts_to_molar
+            * amino_acid_import(aa_in_media, dry_mass, aa_conc, importer_counts, True),
+            counts_to_molar * amino_acid_export(exporter_counts, aa_conc, True),
+        )
 
     return supply_function

@@ -1202,9 +1202,6 @@ class LoadSimData:
         polypeptide_elongation_config = {
             "time_step": time_step,
             # simulation options
-            "aa_supply_in_charging": self.aa_supply_in_charging,
-            "mechanistic_translation_supply": self.mechanistic_translation_supply,
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             "ppgpp_regulation": self.ppgpp_regulation,
             "disable_ppgpp_elongation_inhibition": self.disable_ppgpp_elongation_inhibition,
             "variable_elongation": self.variable_elongation_translation,
@@ -1310,7 +1307,6 @@ class LoadSimData:
             "degradation_index": metabolism.ppgpp_reaction_names.index(
                 metabolism.ppgpp_degradation_reaction
             ),
-            "aa_supply_scaling": metabolism.aa_supply_scaling,
             "aa_enzymes": metabolism.aa_enzymes,
             "amino_acid_synthesis": metabolism.amino_acid_synthesis,
             "amino_acid_import": metabolism.amino_acid_import,
