@@ -481,6 +481,7 @@ def _load_param_db_core(db_dir: str):
     _pe = configs.get("ecoli-polypeptide-elongation")
     if isinstance(_pe, dict):
         _unwrap_legacy_function_refs(_pe)
+    _unwrap_legacy_tf_binding(configs.get("ecoli-tf-binding"))
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -548,6 +549,17 @@ def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
     pe_cfg.pop("aa_supply_scaling", None)
 
 
+def _unwrap_legacy_tf_binding(tf_cfg) -> None:
+    """Pre-existing caches carry ``p_promoter_bound_tf`` in the ``ecoli-tf-binding`` config as a
+    ``{"_function": ...}`` registry ref; the process now imports the pure function directly.
+    Drop it (scoped to that key + a ``_function`` dict value). Idempotent."""
+    if not isinstance(tf_cfg, dict):
+        return
+    v = tf_cfg.get("p_promoter_bound_tf")
+    if isinstance(v, dict) and "_function" in v:
+        del tf_cfg["p_promoter_bound_tf"]
+
+
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     """Load the ParCa cache bundle from ``cache_dir``.
 
@@ -595,6 +607,7 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
         pe_cfg.pop("translation_supply", None)
         pe_cfg.pop("trna_charging", None)
         _unwrap_legacy_function_refs(pe_cfg)
+    _unwrap_legacy_tf_binding(cache.get("configs", {}).get("ecoli-tf-binding"))
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 

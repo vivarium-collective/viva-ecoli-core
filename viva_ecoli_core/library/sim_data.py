@@ -839,11 +839,6 @@ class LoadSimData:
             "delta_prob": self.sim_data.process.transcription_regulation.delta_prob,
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
-            # Serializable factory descriptor (replaces the former bound-method
-            # handle) — a pure function of the active/inactive TF counts.
-            "p_promoter_bound_tf": {
-                "_function": "transcription_regulation.p_promoter_bound_tf",
-            },
             "tf_to_tf_type": self.sim_data.process.transcription_regulation.tf_to_tf_type,
             "active_to_bound": self.sim_data.process.transcription_regulation.active_to_bound,
             # Precomputed unbound-TF mapping (tf[c] → unbound species id) for

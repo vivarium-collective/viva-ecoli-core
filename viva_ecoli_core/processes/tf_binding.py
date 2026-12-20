@@ -45,6 +45,7 @@ import numpy as np
 import warnings
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.transcription_regulation import p_promoter_bound_tf
 
 from viva_ecoli_core.library.schema import (
     attrs,
@@ -193,7 +194,6 @@ class TfBinding(Step):
         'delta_prob': {'_type': 'node', '_default': {}},
         'emit_unique': {'_type': 'boolean', '_default': False},
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.022141e+23},
-        'p_promoter_bound_tf': 'method',
         'rna_ids': 'list[string]',
         'seed': {'_type': 'integer', '_default': 0},
         'submass_indices': 'map[integer]',
@@ -266,7 +266,6 @@ class TfBinding(Step):
         self.cell_density = self.parameters["cell_density"]
 
         # Create dictionaries and method
-        self.p_promoter_bound_tf = self.parameters["p_promoter_bound_tf"]
         self.tf_to_tf_type = self.parameters["tf_to_tf_type"]
 
         self.active_to_bound = self.parameters["active_to_bound"]
@@ -413,7 +412,7 @@ class TfBinding(Step):
                 inactive_tf_counts = counts(
                     states["bulk_total"], self.inactive_tf_idx[tf_id]
                 )
-                pPromoterBound = self.p_promoter_bound_tf(
+                pPromoterBound = p_promoter_bound_tf(
                     active_tf_counts, inactive_tf_counts
                 )
 
