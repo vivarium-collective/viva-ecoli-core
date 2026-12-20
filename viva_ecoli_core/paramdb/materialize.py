@@ -48,7 +48,14 @@ def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
     save_initial_state(initial_state, str(out / "initial_state.json"))
 
     configs = {n: loader.get_config_by_name(n) for n in all_cached_config_names()}
-    write_param_db(configs, out)
+    extras = {
+        "unique_names": list(
+            sim_data_obj.internal_state.unique_molecule
+            .unique_molecule_definitions.keys()),
+        "dry_mass_inc_dict": getattr(
+            sim_data_obj, "expectedDryMassIncreaseDict", {}),
+    }
+    write_param_db(configs, out, sim_data_extras=extras)
 
     chassis = out / CHASSIS_FILENAME
     with open(chassis, "wb") as fh:

@@ -694,6 +694,21 @@ class LoadSimData:
         self._raw_loader_instance = None
         return self
 
+    def _db_extras(self):
+        if self._param_db_reader is None:
+            return None
+        return self._param_db_reader.get_sim_data_extras()
+
+    def get_unique_names(self):
+        """Unique-molecule definition names from the DB (None: legacy DB / live)."""
+        e = self._db_extras()
+        return None if e is None else list(e["unique_names"])
+
+    def get_dry_mass_inc_dict(self):
+        """``expectedDryMassIncreaseDict`` (Unum values) from the DB, or None."""
+        e = self._db_extras()
+        return None if e is None else e["dry_mass_inc_dict"]
+
     def _raw_loader(self, name):
         if self._raw_loader_instance is None:
             if self._raw_sim_data_path is None:

@@ -21,6 +21,9 @@ import numpy as np
 SCHEMA_VERSION: int = 1
 
 DB_FILENAME = "parameters.duckdb"
+#: Reserved (non-config) entry in ``params`` holding ``{"unique_names": [...],
+#: "dry_mass_inc_dict": {...}}`` — the two values read off the live sim_data.
+SIM_DATA_EXTRAS_NAME = "__sim_data_extras__"
 ARRAYS_SUBDIR = "arrays"
 ARRAYS_FILENAME = "arrays.parquet"
 
