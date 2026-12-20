@@ -120,11 +120,20 @@ def config_children(name: str, parent: str = "root",
             f"where config_name = ? and {where} order by ord",
             args,
         ).fetchall()
-        parents = {
-            r[0] for r in con.execute(
-                "select distinct parent_id from params "
-                "where config_name = ? and parent_id is not null", [name]).fetchall()
-        }
+        # has_children, scoped to THIS level's ids — never a whole-bundle scan
+        # (a big bundle's full parent set is ~10^5 rows). Placeholders only; the
+        # ids are ints from the DB, never user input.
+        level_ids = [r[0] for r in rows]
+        if level_ids:
+            placeholders = ",".join("?" * len(level_ids))
+            parents = {
+                r[0] for r in con.execute(
+                    f"select distinct parent_id from params "
+                    f"where config_name = ? and parent_id in ({placeholders})",
+                    [name, *level_ids]).fetchall()
+            }
+        else:
+            parents = set()
     finally:
         con.close()
 

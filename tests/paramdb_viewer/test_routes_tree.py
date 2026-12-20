@@ -34,6 +34,35 @@ def test_search_is_bounded_and_matches(client_built):
     assert any("cellDensity" in m["key_path"] for m in body["matches"])
 
 
+def test_children_has_children_probe_is_scoped_not_whole_bundle(
+        client_built, monkeypatch):
+    """The has_children probe must query only the returned ids, never scan the
+    whole bundle (the old impl did `parent_id is not null` over all of it)."""
+    import viva_ecoli_core.paramdb_viewer.router as router_mod
+
+    seen = []
+    real_open = router_mod.open_db
+
+    class Spy:
+        def __init__(self, con):
+            self._con = con
+
+        def execute(self, sql, *a, **k):
+            seen.append(sql)
+            return self._con.execute(sql, *a, **k)
+
+        def close(self):
+            self._con.close()
+
+    monkeypatch.setattr(router_mod, "open_db", lambda db: Spy(real_open(db)))
+    r = client_built.get(f"{METAB}/children?parent=root")
+    assert r.status_code == 200
+    # old code scanned the whole bundle; the fix scopes to the level's ids
+    assert not any("is not null" in s for s in seen), seen
+    # has_children is still correct (metabolism root has expandable children)
+    assert any(n["has_children"] for n in r.json()["nodes"])
+
+
 def test_node_decodes_scalar_value(client_built):
     r = client_built.get(f"{MASS}/search?q=cellDensity")
     nid = r.json()["matches"][0]["node_id"]
