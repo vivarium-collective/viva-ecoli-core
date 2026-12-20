@@ -486,6 +486,8 @@ def _load_param_db_core(db_dir: str):
     _strip_legacy_function_refs(configs.get("ecoli-chromosome-replication"), _CHROM_REP_KEYS)
     _strip_legacy_function_refs(configs.get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
     _strip_legacy_function_refs(configs.get("ecoli-transcript-initiation"), _TX_INIT_KEYS)
+    _strip_legacy_function_refs(configs.get("ecoli-metabolism"), _METAB_KEYS)
+    _drop_legacy_metabolism_object(configs.get("ecoli-metabolism"))
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -569,6 +571,17 @@ _CHROM_REP_KEYS = ("get_dna_critical_mass", "make_elongation_rates")
 _TX_ELONG_KEYS = ("make_elongation_rates", "get_attenuation_stop_probabilities")
 _TX_INIT_KEYS = ("make_elongation_rates", "synth_prob", "copy_number",
                  "get_rnap_active_fraction_from_ppGpp")
+_METAB_KEYS = ("concentration_updates", "get_import_constraints", "get_kinetic_constraints",
+               "get_biomass_as_concentrations", "get_ppGpp_conc",
+               "exchange_data_from_media", "get_masses")
+
+
+def _drop_legacy_metabolism_object(cfg) -> None:
+    """Legacy bundles carry the live ``metabolism`` sim_data object and its bound
+    ``exchange_constraints``; the process now reads only flattened plain data."""
+    if isinstance(cfg, dict):
+        cfg.pop("metabolism", None)
+        cfg.pop("exchange_constraints", None)
 
 
 def _strip_legacy_function_refs(cfg, keys) -> None:
@@ -639,6 +652,9 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
         cache.get("configs", {}).get("ecoli-transcript-elongation"), _TX_ELONG_KEYS)
     _strip_legacy_function_refs(
         cache.get("configs", {}).get("ecoli-transcript-initiation"), _TX_INIT_KEYS)
+    _strip_legacy_function_refs(
+        cache.get("configs", {}).get("ecoli-metabolism"), _METAB_KEYS)
+    _drop_legacy_metabolism_object(cache.get("configs", {}).get("ecoli-metabolism"))
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 

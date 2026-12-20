@@ -14,6 +14,7 @@ from viva_ecoli_core.library.unit_struct_array import UnitStructArray
 from viva_ecoli_core.library.fitting import normalize
 from viva_ecoli_core.library.function_registry import build_biomass_concentrations_data
 from viva_ecoli_core.library.filepath import ROOT_PATH
+from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
 
 from viva_ecoli_core.processes.polypeptide_elongation import MICROMOLAR_UNITS
 from viva_ecoli_core.library.parameters import param_store
@@ -1326,12 +1327,10 @@ class LoadSimData:
                     "atp_reaction_reactant_mask": self.sim_data.process.two_component_system.atp_reaction_reactant_mask.tolist(),
                     "independent_molecules_atp_index": int(self.sim_data.process.two_component_system.independent_molecules_atp_index),
                     "dependency_matrix": self.sim_data.process.two_component_system.dependency_matrix.tolist(),
-                    "rates_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.two_component_system._rates)
-                    ).decode('ascii'),
-                    "rates_jac_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.two_component_system._rates_jacobian)
-                    ).decode('ascii'),
+                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
+                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.two_component_system.symbolic_rates),
+                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
+                        self.sim_data.process.two_component_system.symbolic_rates_jacobian),
                 },
             },
             "moleculeNames": self.sim_data.process.two_component_system.molecule_names,
@@ -1361,12 +1360,10 @@ class LoadSimData:
                     "mets_to_rxn_fluxes": self.sim_data.process.equilibrium.mets_to_rxn_fluxes.tolist(),
                     "Rp": self.sim_data.process.equilibrium.Rp.tolist(),
                     "Pp": self.sim_data.process.equilibrium.Pp.tolist(),
-                    "rates_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.equilibrium._rates)
-                    ).decode('ascii'),
-                    "rates_jac_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.equilibrium._rates_jacobian)
-                    ).decode('ascii'),
+                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
+                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.equilibrium.symbolic_rates),
+                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
+                        self.sim_data.process.equilibrium.symbolic_rates_jacobian),
                     # Names for the negative-steady-state guard's message, so a
                     # failure says WHICH molecule went negative (source-engine#784).
                     "molecule_names": list(self.sim_data.process.equilibrium.molecule_names),
@@ -1611,23 +1608,17 @@ class LoadSimData:
             "stoichiometry": metabolism.reaction_stoich,
             "catalyst_ids": metabolism.catalyst_ids,
             "concentration_updates": {
-                "_function": "metabolism.concentration_updates",
-                "_data": {
-                    "default_concentrations_dict": {k: float(v) for k, v in metabolism.concentration_updates.default_concentrations_dict.items()},
-                    "exchange_fluxes": {k: list(v) if isinstance(v, set) else v for k, v in metabolism.concentration_updates.exchange_fluxes.items()},
-                    "relative_changes": dict(metabolism.concentration_updates.relative_changes),
-                    "molecule_set_amounts": {k: float(unum_to_pint(v).magnitude) if hasattr(unum_to_pint(v), 'magnitude') else float(v) for k, v in metabolism.concentration_updates.molecule_set_amounts.items()},
-                    "molecule_scale_factors": dict(metabolism.concentration_updates.molecule_scale_factors),
-                    "linked_metabolites": dict(metabolism.concentration_updates.linked_metabolites),
-                },
+                "default_concentrations_dict": {k: float(v) for k, v in metabolism.concentration_updates.default_concentrations_dict.items()},
+                "exchange_fluxes": {k: list(v) if isinstance(v, set) else v for k, v in metabolism.concentration_updates.exchange_fluxes.items()},
+                "relative_changes": dict(metabolism.concentration_updates.relative_changes),
+                "molecule_set_amounts": {k: float(unum_to_pint(v).magnitude) if hasattr(unum_to_pint(v), 'magnitude') else float(v) for k, v in metabolism.concentration_updates.molecule_set_amounts.items()},
+                "molecule_scale_factors": dict(metabolism.concentration_updates.molecule_scale_factors),
+                "linked_metabolites": dict(metabolism.concentration_updates.linked_metabolites),
             },
             "maintenance_reaction": metabolism.maintenance_reaction,
             # wcEcoli parameters
             "get_import_constraints": {
-                "_function": "external_state.get_import_constraints",
-                "_data": {
-                    "all_external_exchange_molecules": list(self.sim_data.external_state.all_external_exchange_molecules),
-                },
+                "all_external_exchange_molecules": list(self.sim_data.external_state.all_external_exchange_molecules),
             },
             "nutrientToDoublingTime": self.sim_data.nutrient_to_doubling_time,
             "aa_names": aa_names,
@@ -1644,13 +1635,7 @@ class LoadSimData:
             "current_timeline": current_timeline,
             "media_id": current_timeline[0][1],
             "imports": imports,
-            # Translation layer: vEcoli's FluxBalanceAnalysisModel.__init__ reads
-            # attributes directly off the metabolism instance (reaction_stoich,
-            # maintenance_reaction, exchange_constraints, concentration_updates...).
-            # We supply the instance as well as the extracted fields so either
-            # access pattern works.
-            "metabolism": metabolism,
-            # Extracted from metabolism instance (replaces "metabolism": metabolism)
+            # Plain flattened data read by FluxBalanceAnalysisModel (no live object).
             "reaction_stoich": metabolism.reaction_stoich,
             "reactions_with_catalyst": metabolism.reactions_with_catalyst,
             "catalysis_matrix_I": metabolism.catalysis_matrix_I,
@@ -1666,14 +1651,10 @@ class LoadSimData:
             "kinetic_objective_weight_in_range": metabolism.kinetic_objective_weight_in_range,
             "reaction_catalysts": metabolism.reaction_catalysts,
             "get_kinetic_constraints": {
-                "_function": "metabolism.get_kinetic_constraints",
-                "_data": {
-                    "enzymes_expr": metabolism._enzymes,
-                    "saturations_expr": metabolism._saturations,
-                    "kcats": metabolism._kcats.tolist(),
-                },
+                "enzymes_expr": metabolism._enzymes,
+                "saturations_expr": metabolism._saturations,
+                "kcats": metabolism._kcats.tolist(),
             },
-            "exchange_constraints": metabolism.exchange_constraints,  # TODO: last bound method
             "ngam": unum_to_pint(self.sim_data.constants.non_growth_associated_maintenance),
             "avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
@@ -1687,35 +1668,23 @@ class LoadSimData:
             # submasses (FBA then grew the small-molecule submass ~13% faster
             # than vEcoli over a cell cycle). The factory recomputes with
             # rp_ratio, so that regression cannot recur.
-            "get_biomass_as_concentrations": {
-                "_function": "mass.get_biomass_as_concentrations",
-                "_data": build_biomass_concentrations_data(self.sim_data.mass),
-            },
+            "get_biomass_as_concentrations": build_biomass_concentrations_data(self.sim_data.mass),
             "ppgpp_id": self.sim_data.molecule_ids.ppGpp,
             "get_ppGpp_conc": {
-                "_function": "growth_rate.get_ppGpp_conc",
-                "_data": {
-                    "x_units_str": "min",
-                    "y_units_str": "pmol/L",
-                    "fit_params": list(self.sim_data.growth_rate_parameters._ppGpp_concentration[2]),
-                },
+                "x_units_str": "min",
+                "y_units_str": "pmol/L",
+                "fit_params": list(self.sim_data.growth_rate_parameters._ppGpp_concentration[2]),
             },
             "exchange_data_from_media": {
-                "_function": "external_state.exchange_data_from_media",
-                "_data": {
-                    "saved_media": {k: dict(v) for k, v in self.sim_data.external_state.saved_media.items()},
-                    "env_to_exchange_map": dict(self.sim_data.external_state.env_to_exchange_map),
-                    "secretion_exchange_molecules": list(self.sim_data.external_state.secretion_exchange_molecules),
-                    "import_constraint_threshold": float(self.sim_data.external_state.import_constraint_threshold),
-                    "carbon_sources": list(self.sim_data.external_state.carbon_sources),
-                },
+                "saved_media": {k: dict(v) for k, v in self.sim_data.external_state.saved_media.items()},
+                "env_to_exchange_map": dict(self.sim_data.external_state.env_to_exchange_map),
+                "secretion_exchange_molecules": list(self.sim_data.external_state.secretion_exchange_molecules),
+                "import_constraint_threshold": float(self.sim_data.external_state.import_constraint_threshold),
+                "carbon_sources": list(self.sim_data.external_state.carbon_sources),
             },
             "get_masses": {
-                "_function": "getter.get_masses",
-                "_data": {
-                    "all_total_masses": {k: float(v) for k, v in self.sim_data.getter._all_total_masses.items()},
-                    "mass_units_value": 1.0,
-                },
+                "all_total_masses": {k: float(v) for k, v in self.sim_data.getter._all_total_masses.items()},
+                "mass_units_value": 1.0,
             },
             "doubling_time": self.sim_data.condition_to_doubling_time[
                 self.sim_data.condition
