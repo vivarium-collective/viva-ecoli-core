@@ -1430,11 +1430,10 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         exchange_masses = {}
         try:
             from viva_ecoli_core.library.unit_bridge import unum_to_pint
-            from viva_ecoli_core.library.config_resolver import resolve_config
-            # resolve_config realizes the method specs (get_masses) into callables.
-            met_cfg = resolve_config(loader.get_config_by_name('ecoli-metabolism'))
+            from viva_ecoli_core.library.getter import get_masses
+            met_cfg = loader.get_config_by_name('ecoli-metabolism')
             exchange_molecules = list(met_cfg['exchange_molecules'])
-            mws = unum_to_pint(met_cfg['get_masses'](exchange_molecules))
+            mws = unum_to_pint(get_masses(met_cfg['get_masses'], exchange_molecules))
             n_avogadro = 6.02214076e23  # molecules / mol
             for mol, mw in zip(exchange_molecules, mws):
                 g_per_molecule = mw.to(units.g / units.mol).magnitude / n_avogadro

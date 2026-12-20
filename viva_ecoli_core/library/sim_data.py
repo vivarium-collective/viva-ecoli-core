@@ -1611,23 +1611,17 @@ class LoadSimData:
             "stoichiometry": metabolism.reaction_stoich,
             "catalyst_ids": metabolism.catalyst_ids,
             "concentration_updates": {
-                "_function": "metabolism.concentration_updates",
-                "_data": {
-                    "default_concentrations_dict": {k: float(v) for k, v in metabolism.concentration_updates.default_concentrations_dict.items()},
-                    "exchange_fluxes": {k: list(v) if isinstance(v, set) else v for k, v in metabolism.concentration_updates.exchange_fluxes.items()},
-                    "relative_changes": dict(metabolism.concentration_updates.relative_changes),
-                    "molecule_set_amounts": {k: float(unum_to_pint(v).magnitude) if hasattr(unum_to_pint(v), 'magnitude') else float(v) for k, v in metabolism.concentration_updates.molecule_set_amounts.items()},
-                    "molecule_scale_factors": dict(metabolism.concentration_updates.molecule_scale_factors),
-                    "linked_metabolites": dict(metabolism.concentration_updates.linked_metabolites),
-                },
+                "default_concentrations_dict": {k: float(v) for k, v in metabolism.concentration_updates.default_concentrations_dict.items()},
+                "exchange_fluxes": {k: list(v) if isinstance(v, set) else v for k, v in metabolism.concentration_updates.exchange_fluxes.items()},
+                "relative_changes": dict(metabolism.concentration_updates.relative_changes),
+                "molecule_set_amounts": {k: float(unum_to_pint(v).magnitude) if hasattr(unum_to_pint(v), 'magnitude') else float(v) for k, v in metabolism.concentration_updates.molecule_set_amounts.items()},
+                "molecule_scale_factors": dict(metabolism.concentration_updates.molecule_scale_factors),
+                "linked_metabolites": dict(metabolism.concentration_updates.linked_metabolites),
             },
             "maintenance_reaction": metabolism.maintenance_reaction,
             # wcEcoli parameters
             "get_import_constraints": {
-                "_function": "external_state.get_import_constraints",
-                "_data": {
-                    "all_external_exchange_molecules": list(self.sim_data.external_state.all_external_exchange_molecules),
-                },
+                "all_external_exchange_molecules": list(self.sim_data.external_state.all_external_exchange_molecules),
             },
             "nutrientToDoublingTime": self.sim_data.nutrient_to_doubling_time,
             "aa_names": aa_names,
@@ -1666,12 +1660,9 @@ class LoadSimData:
             "kinetic_objective_weight_in_range": metabolism.kinetic_objective_weight_in_range,
             "reaction_catalysts": metabolism.reaction_catalysts,
             "get_kinetic_constraints": {
-                "_function": "metabolism.get_kinetic_constraints",
-                "_data": {
-                    "enzymes_expr": metabolism._enzymes,
-                    "saturations_expr": metabolism._saturations,
-                    "kcats": metabolism._kcats.tolist(),
-                },
+                "enzymes_expr": metabolism._enzymes,
+                "saturations_expr": metabolism._saturations,
+                "kcats": metabolism._kcats.tolist(),
             },
             "exchange_constraints": metabolism.exchange_constraints,  # TODO: last bound method
             "ngam": unum_to_pint(self.sim_data.constants.non_growth_associated_maintenance),
@@ -1687,35 +1678,23 @@ class LoadSimData:
             # submasses (FBA then grew the small-molecule submass ~13% faster
             # than vEcoli over a cell cycle). The factory recomputes with
             # rp_ratio, so that regression cannot recur.
-            "get_biomass_as_concentrations": {
-                "_function": "mass.get_biomass_as_concentrations",
-                "_data": build_biomass_concentrations_data(self.sim_data.mass),
-            },
+            "get_biomass_as_concentrations": build_biomass_concentrations_data(self.sim_data.mass),
             "ppgpp_id": self.sim_data.molecule_ids.ppGpp,
             "get_ppGpp_conc": {
-                "_function": "growth_rate.get_ppGpp_conc",
-                "_data": {
-                    "x_units_str": "min",
-                    "y_units_str": "pmol/L",
-                    "fit_params": list(self.sim_data.growth_rate_parameters._ppGpp_concentration[2]),
-                },
+                "x_units_str": "min",
+                "y_units_str": "pmol/L",
+                "fit_params": list(self.sim_data.growth_rate_parameters._ppGpp_concentration[2]),
             },
             "exchange_data_from_media": {
-                "_function": "external_state.exchange_data_from_media",
-                "_data": {
-                    "saved_media": {k: dict(v) for k, v in self.sim_data.external_state.saved_media.items()},
-                    "env_to_exchange_map": dict(self.sim_data.external_state.env_to_exchange_map),
-                    "secretion_exchange_molecules": list(self.sim_data.external_state.secretion_exchange_molecules),
-                    "import_constraint_threshold": float(self.sim_data.external_state.import_constraint_threshold),
-                    "carbon_sources": list(self.sim_data.external_state.carbon_sources),
-                },
+                "saved_media": {k: dict(v) for k, v in self.sim_data.external_state.saved_media.items()},
+                "env_to_exchange_map": dict(self.sim_data.external_state.env_to_exchange_map),
+                "secretion_exchange_molecules": list(self.sim_data.external_state.secretion_exchange_molecules),
+                "import_constraint_threshold": float(self.sim_data.external_state.import_constraint_threshold),
+                "carbon_sources": list(self.sim_data.external_state.carbon_sources),
             },
             "get_masses": {
-                "_function": "getter.get_masses",
-                "_data": {
-                    "all_total_masses": {k: float(v) for k, v in self.sim_data.getter._all_total_masses.items()},
-                    "mass_units_value": 1.0,
-                },
+                "all_total_masses": {k: float(v) for k, v in self.sim_data.getter._all_total_masses.items()},
+                "mass_units_value": 1.0,
             },
             "doubling_time": self.sim_data.condition_to_doubling_time[
                 self.sim_data.condition

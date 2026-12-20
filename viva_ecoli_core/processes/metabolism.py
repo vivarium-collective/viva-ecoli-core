@@ -64,6 +64,12 @@ from bigraph_schema.contract import ProcessContract
 import numpy as np
 import numpy.typing as npt
 from scipy.sparse import csr_matrix
+from functools import partial
+
+from viva_ecoli_core.library.external_state import exchange_data_from_media, get_import_constraints
+from viva_ecoli_core.library.getter import get_masses
+from viva_ecoli_core.library.growth_rate import get_ppGpp_conc
+from viva_ecoli_core.library.mass import get_biomass_as_concentrations
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 # topology_registry removed
 from viva_ecoli_core.library.fba_fast import extract_results, precompute_indices
@@ -370,13 +376,13 @@ class Metabolism(Step):
         'cell_dry_mass_fraction': {'_type': 'float', '_default': 0.3},
         'dark_atp': {'_type': 'quantity[float,mmol/g]', '_default': 33.565052868380675},
         'doubling_time': {'_type': 'quantity[float,min]', '_default': 44.0},
-        'exchange_data_from_media': {'_type': 'method', '_default': None},
+        'exchange_data_from_media': {'_type': 'node', '_default': {}},
         'exchange_molecules': {'_type': 'list[string]', '_default': []},
         'fba_reaction_ids_to_base_reaction_ids': {'_type': 'list[string]', '_default': []},
-        'get_biomass_as_concentrations': {'_type': 'method', '_default': None},
-        'get_import_constraints': {'_type': 'method', '_default': None},
-        'get_masses': {'_type': 'method', '_default': None},
-        'get_ppGpp_conc': {'_type': 'method', '_default': None},
+        'get_biomass_as_concentrations': {'_type': 'node', '_default': {}},
+        'get_import_constraints': {'_type': 'node', '_default': {}},
+        'get_masses': {'_type': 'node', '_default': {}},
+        'get_ppGpp_conc': {'_type': 'node', '_default': {}},
         'import_constraint_threshold': {'_type': 'integer', '_default': 0},
         'imports': {'_type': 'map[node]', '_default': {}},
         'include_ppgpp': {'_type': 'boolean', '_default': False},
@@ -508,7 +514,8 @@ class Metabolism(Step):
     def initialize(self, config):
 
         # Use information from the environment and sim
-        self.get_import_constraints = self.parameters["get_import_constraints"]
+        self.get_import_constraints = partial(
+            get_import_constraints, self.parameters["get_import_constraints"])
         self.nutrientToDoublingTime = self.parameters["nutrientToDoublingTime"]
         self.use_trna_charging = self.parameters["use_trna_charging"]
         self.include_ppgpp = self.parameters["include_ppgpp"]
@@ -1194,12 +1201,13 @@ class FluxBalanceAnalysisModel(object):
         self.exchange_constraints = metabolism.exchange_constraints
 
         self._biomass_concentrations = {}  # type: dict
-        self.getBiomassAsConcentrations = parameters["get_biomass_as_concentrations"]
+        self.getBiomassAsConcentrations = partial(
+            get_biomass_as_concentrations, parameters["get_biomass_as_concentrations"])
 
         # Include ppGpp concentration target in objective if not handled
         # kinetically in other processes
         self.ppgpp_id = parameters["ppgpp_id"]
-        self.getppGppConc = parameters["get_ppGpp_conc"]
+        self.getppGppConc = partial(get_ppGpp_conc, parameters["get_ppGpp_conc"])
 
         # go through all media in the timeline and add to metaboliteNames
         metaboliteNamesFromNutrients = set()
@@ -1209,7 +1217,8 @@ class FluxBalanceAnalysisModel(object):
         if include_ppgpp:
             metaboliteNamesFromNutrients.add(self.ppgpp_id)
         for time, media_id in timeline:
-            exchanges = parameters["exchange_data_from_media"](media_id)
+            exchanges = exchange_data_from_media(
+                parameters["exchange_data_from_media"], media_id)
             metaboliteNamesFromNutrients.update(
                 conc_from_nutrients(imports=exchanges["importExchangeMolecules"])
             )
@@ -1218,7 +1227,7 @@ class FluxBalanceAnalysisModel(object):
         molecule_masses = dict(
             zip(
                 exchange_molecules,
-                unum_to_pint(parameters["get_masses"](exchange_molecules)).to(
+                unum_to_pint(get_masses(parameters["get_masses"], exchange_molecules)).to(
                     MASS_UNITS / COUNTS_UNITS
                 ).magnitude,
             )
