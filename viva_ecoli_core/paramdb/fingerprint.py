@@ -311,9 +311,15 @@ def _provenance_identity() -> tuple[tuple[str, str | None], ...]:
     return (("commit", prov.get("commit")),)
 
 
-#: Step-5 finding: the ParCa fit is seed-independent, so the shared base may
-#: neutralize ``seed``. UNVERIFIED empirically (no two-seed cache available when
-#: written); see tests/paramdb/test_seed_invariance_probe.py.
+#: Whether the shared base may neutralize ``seed``. Sound (verified by code
+#: inspection): build_params ``seed`` is consumed ONLY at parca
+#: step_10_write_sim_input (save_sim_input/materialize_param_db ->
+#: initial_conditions.RandomState(seed)), i.e. it parameterizes only
+#: initial_state.json. The fit that produces sim_data (steps 01-09;
+#: step_05_fit_condition uses a LOCAL ``for seed in range(N_SEEDS)`` loop
+#: independent of build_params seed) does not consume it, so parameters.duckdb
+#: and chassis.pkl are seed-invariant. The runtime probe and the downstream
+#: base-match assert are belt-and-suspenders, not the proof.
 NEUTRALIZE_SEED: bool = True
 
 _BASE_SENTINEL = "__BASE__"

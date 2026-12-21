@@ -37,3 +37,18 @@ def test_fit_content_key_unchanged_by_refactor():
     agg.update(b"\ntool_versions\n"); agg.update(json.dumps(tv, sort_keys=True, default=str).encode())
     agg.update(b"\nprovenance\n"); agg.update(json.dumps(dict(fp._provenance_identity()), sort_keys=True, default=str).encode())
     assert fit_content_key(bp, tool_versions=tv, sources_identity=si) == agg.hexdigest()
+
+
+def test_env_n_seeds_not_neutralized(monkeypatch):
+    bp = {"mode": "basal", "condition": "basal", "fixed_media": None, "seed": 0}
+    monkeypatch.setenv("V2PARCA_N_SEEDS", "3")
+    k3 = base_fit_key(bp, neutralize_seed=True)
+    monkeypatch.setenv("V2PARCA_N_SEEDS", "4")
+    assert k3 != base_fit_key(bp, neutralize_seed=True)
+
+
+def test_condition_and_fixed_media_neutralized_independently():
+    b = {"mode": "basal", "seed": 0}
+    ref = base_fit_key({**b, "condition": "basal", "fixed_media": None}, neutralize_seed=True)
+    assert ref == base_fit_key({**b, "condition": "basal", "fixed_media": "minimal_acetate"}, neutralize_seed=True)
+    assert ref == base_fit_key({**b, "condition": "with_aa", "fixed_media": None}, neutralize_seed=True)
