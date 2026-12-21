@@ -15,6 +15,8 @@ typed error on either failure, and returns a :class:`ParamDBReader`.
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
 from viva_ecoli_core.library.cache_version import REQUIRED_CACHE_CONFIG_NAMES
@@ -52,18 +54,37 @@ def _default_store_root() -> str:
 
 
 def resolve_or_build(build_params: dict, build_fn, *, store_root=None) -> Path:
-    """Return the DB directory for ``build_params``, building it only on a miss.
+    """Return the stored dir for ``build_params``, building it only on a miss.
 
-    Computes ``fit_content_key(build_params)``; on a hit returns the stored
-    directory WITHOUT calling ``build_fn``; on a miss calls ``build_fn(target_dir)``
-    exactly once (with a staging directory to write the DB into), stores it
-    atomically, and returns the final directory.
+    The per-(condition, seed) dir ``<fit_content_key>`` is a THIN overlay over a
+    shared base dir ``<base_fit_key>`` (see :mod:`viva_ecoli_core.paramdb.overlay`
+    for the on-disk contract). On a hit (thin dir, or a legacy full dir) the
+    directory is returned WITHOUT calling ``build_fn``. On a miss ``build_fn`` is
+    called exactly once with a staging dir to write the FULL artifact into; the
+    base is landed/validated first, then the thin overlay is landed atomically.
     """
-    store = ParamStore(store_root if store_root is not None else _default_store_root())
+    from viva_ecoli_core.paramdb import overlay
+    from viva_ecoli_core.paramdb.fingerprint import NEUTRALIZE_SEED, base_fit_key
+
+    root = store_root if store_root is not None else _default_store_root()
+    store = ParamStore(root)
     key = fit_content_key(build_params)
-    if store.is_hit(key):
+    if (store.is_hit(key, overlay.BASE_REF_FILENAME) or store.is_hit(key)):
         return store.path_for(key)
-    return store.store_atomic(key, build_fn)
+    base_key = base_fit_key(build_params, neutralize_seed=NEUTRALIZE_SEED)
+
+    def build_thin(thin_tmp):
+        stage = tempfile.mkdtemp(prefix=".stage-", dir=str(store.store_root))
+        try:
+            build_fn(stage)
+            # base-first lock order: the base lands (or is validated) before the
+            # thin dir is renamed into place.
+            overlay.split_to_base_overlay(stage, root, base_key, key,
+                                          overlay_dir=thin_tmp)
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    return store.store_atomic(key, build_thin, marker=overlay.BASE_REF_FILENAME)
 
 
 def open_and_validate(db_dir) -> ParamDBReader:

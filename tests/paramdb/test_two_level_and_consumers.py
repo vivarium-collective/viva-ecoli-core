@@ -31,6 +31,7 @@ from viva_ecoli_core.paramdb import schema
 from viva_ecoli_core.paramdb.equivalence import assert_configs_equal, live_loader
 from viva_ecoli_core.paramdb.materialize import materialize_param_db
 from viva_ecoli_core.paramdb.resolve import resolve_or_build
+from viva_ecoli_core.paramdb.writer import write_param_db
 
 pytestmark = pytest.mark.filterwarnings("ignore:baking from a DIRTY tree")
 
@@ -57,10 +58,11 @@ def test_identical_params_reuse_db(tmp_path):
         calls.append(target_dir)
         # Only the sentinel file ``ParamStore.is_hit`` looks for is needed to
         # make the stored key a "hit"; no real DB build / fit is run.
-        (Path(target_dir) / schema.DB_FILENAME).write_text("stub")
+        write_param_db({"cfg": {"x": 1}}, target_dir)
+        (Path(target_dir) / "chassis.pkl").write_bytes(b"c")
 
     d1 = resolve_or_build(dict(BP), build_fn, store_root=store)
-    assert (d1 / schema.DB_FILENAME).exists()
+    assert (d1 / "base_ref.json").exists()
     assert len(calls) == 1
 
     # Identical build_params -> reuse the stored DB, build_fn NOT called again.
@@ -72,7 +74,7 @@ def test_identical_params_reuse_db(tmp_path):
     d3 = resolve_or_build({**BP, "seed": 1}, build_fn, store_root=store)
     assert d3 != d1
     assert len(calls) == 2
-    assert (d3 / schema.DB_FILENAME).exists()
+    assert (d3 / "base_ref.json").exists()
 
 
 @pytest.fixture(scope="module")
