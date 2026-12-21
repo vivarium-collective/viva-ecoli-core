@@ -34,6 +34,23 @@ def thin_base_dir(db_dir) -> Path:
     return Path(db_dir).parent / ref["base_key"]
 
 
+def _thin_build_params(db_dir) -> dict:
+    """Build params recorded by a thin dir: ``cache_version.json`` ``build_params``
+    if present (legacy/bundle path), else ``meta.json`` ``build`` (always written
+    by ``materialize_param_db``)."""
+    db_dir = Path(db_dir)
+    cv = db_dir / "cache_version.json"
+    if cv.exists():
+        bp = json.loads(cv.read_text()).get("build_params")
+        if bp:
+            return bp
+    meta = db_dir / "meta.json"
+    if meta.exists():
+        b = json.loads(meta.read_text()).get("build")
+        return b if isinstance(b, dict) else {}
+    return {}
+
+
 def resolve_chassis(db_dir):
     """``(chassis_path_or_None, condition_or_None)`` for a legacy/base or thin
     dir. The base chassis is condition-NEUTRAL, so a thin dir's recorded
@@ -44,10 +61,7 @@ def resolve_chassis(db_dir):
         c = db_dir / "chassis.pkl"
         return (str(c) if c.exists() else None), None
     c = thin_base_dir(db_dir) / "chassis.pkl"
-    cond = None
-    cv = db_dir / "cache_version.json"
-    if cv.exists():
-        cond = (json.loads(cv.read_text()).get("build_params") or {}).get("condition")
+    cond = _thin_build_params(db_dir).get("condition")
     return (str(c) if c.exists() else None), cond
 
 
@@ -67,8 +81,7 @@ def thin_raw_loader_kw(db_dir) -> dict:
     db_dir = Path(db_dir)
     if not is_thin_dir(db_dir):
         return {}
-    cv = db_dir / "cache_version.json"
-    bp = (json.loads(cv.read_text()).get("build_params") or {}) if cv.exists() else {}
+    bp = _thin_build_params(db_dir)
     return {k: bp[k] for k in ("condition", "fixed_media") if bp.get(k) is not None}
 
 

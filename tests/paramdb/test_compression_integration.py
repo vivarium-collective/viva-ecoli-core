@@ -151,12 +151,6 @@ def test_real_chassis_neutralization_deterministic(real_store):
           f"base={_du(bases[0])}B total={_du(store)}B")
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "REAL BUG found by Task 4: materialize_param_db never writes cache_version.json, "
-    "but reader.thin_raw_loader_kw/resolve_chassis read the condition ONLY from "
-    "cache_version.json build_params -> thin dirs built by the real materialize path "
-    "lose condition/fixed_media (meta.json['build'] has them). Remove xfail once the "
-    "reader falls back to meta.json['build'] or materialize writes the record."))
 def test_real_nonbasal_condition_reapply(real_store, real_sim_data):
     from viva_ecoli_core.core import load_param_db_loader
     store, d = real_store
