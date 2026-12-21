@@ -130,7 +130,7 @@ def _write_artifact(target_dir):
     """Tiny but REAL full artifact (resolve_or_build now splits it into a shared
     base + thin overlay, which reads the DB)."""
     write_param_db({"cfg": {"x": 1}}, target_dir)
-    Path(target_dir, "chassis.pkl").write_bytes(b"c")
+    Path(target_dir, "chassis.pkl").write_bytes(__import__("pickle").dumps(__import__("types").SimpleNamespace(condition="basal")))
 
 
 def test_resolve_hit_and_miss(tmp_path):

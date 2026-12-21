@@ -59,7 +59,7 @@ def test_identical_params_reuse_db(tmp_path):
         # Only the sentinel file ``ParamStore.is_hit`` looks for is needed to
         # make the stored key a "hit"; no real DB build / fit is run.
         write_param_db({"cfg": {"x": 1}}, target_dir)
-        (Path(target_dir) / "chassis.pkl").write_bytes(b"c")
+        (Path(target_dir) / "chassis.pkl").write_bytes(__import__("pickle").dumps(__import__("types").SimpleNamespace(condition="basal")))
 
     d1 = resolve_or_build(dict(BP), build_fn, store_root=store)
     assert (d1 / "base_ref.json").exists()

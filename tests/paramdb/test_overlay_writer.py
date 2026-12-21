@@ -5,6 +5,8 @@ Synthetic configs go through the REAL writer (write_param_db); no ParCa fit.
 from __future__ import annotations
 
 import json
+import pickle
+import types
 from pathlib import Path
 
 import duckdb
@@ -17,7 +19,14 @@ from viva_ecoli_core.paramdb import schema
 from viva_ecoli_core.paramdb.resolve import resolve_or_build
 from viva_ecoli_core.paramdb.writer import write_param_db
 
-CHASSIS = b"chassis-bytes"
+class FakeSimData:
+    """Stand-in chassis: differs across 'conditions' ONLY in ``.condition``."""
+    def __init__(self, condition="basal"):
+        self.condition = condition
+        self.table = {"a": [1, 2, 3], "b": (4, 5)}
+
+
+CHASSIS = pickle.dumps(FakeSimData("basal"), protocol=pickle.HIGHEST_PROTOCOL)
 
 
 def _basal():
@@ -80,7 +89,7 @@ def test_thin_dir_layout(tmp_path):
     assert sorted(p.name for p in t.iterdir()) == sorted([
         "base_ref.json", "overlay.duckdb", "initial_state.json",
         "cache_version.json", "meta.json"])
-    assert json.loads((t / "base_ref.json").read_text()) == {"base_key": "BASE"}
+    assert json.loads((t / "base_ref.json").read_text())["base_key"] == "BASE"
     assert json.loads((t / "meta.json").read_text()) == {"build": "s1"}
     base = store / "BASE"
     assert {p.name for p in base.iterdir()} == {
@@ -148,7 +157,7 @@ def test_mismatched_chassis_fails_loud(tmp_path):
     store = tmp_path / "store"
     _split(tmp_path, store, _stage(tmp_path, "s0", _basal()), "fit0")
     before = (store / "BASE" / "chassis.pkl").read_bytes()
-    bad = _stage(tmp_path, "s1", _basal(), chassis=b"DIFFERENT")
+    bad = _stage(tmp_path, "s1", _basal(), chassis=pickle.dumps(types.SimpleNamespace(condition="x", d=1)))
     with pytest.raises(ov.BaseArtifactMismatch):
         ov.split_to_base_overlay(bad, store, "BASE", "fit1")
     assert (store / "BASE" / "chassis.pkl").read_bytes() == before   # not overwritten
@@ -209,3 +218,53 @@ def test_resolve_or_build_two_conditions_share_base(tmp_path):
                 and p.is_dir()]
     _, modes = _overlay_rows(d2)
     assert modes == {"cfg-b": "row"}
+
+
+def test_chassis_condition_neutralized_across_conditions(tmp_path):
+    from viva_ecoli_core.paramdb.overlay import _basal_condition_default
+
+    store = tmp_path / "store"
+    mk = lambda c: pickle.dumps(FakeSimData(c), protocol=pickle.HIGHEST_PROTOCOL)
+    assert mk("basal") != mk("with_aa")            # raw chassis differ
+    _split(tmp_path, store, _stage(tmp_path, "s0", _basal(), chassis=mk("with_aa")), "fit0")
+    # a different condition's raw chassis must NOT raise (neutral compare)
+    t = _split(tmp_path, store, _stage(tmp_path, "s1", _basal(), chassis=mk("no_oxygen")), "fit1")
+    stored = pickle.loads((store / "BASE" / "chassis.pkl").read_bytes())
+    assert stored.condition == _basal_condition_default()
+    assert stored.table == {"a": [1, 2, 3], "b": (4, 5)}
+    ref = json.loads((t / "base_ref.json").read_text())
+    assert ref["base_key"] == "BASE"
+    assert ref["base_chassis_sha256"] == ov.file_sha256(store / "BASE" / "chassis.pkl")
+    # genuinely different chassis content still fails loud
+    other = FakeSimData("x"); other.table = {"a": [9]}
+    bad = _stage(tmp_path, "s2", _basal(), chassis=pickle.dumps(other))
+    with pytest.raises(ov.BaseArtifactMismatch):
+        ov.split_to_base_overlay(bad, store, "BASE", "fit2")
+
+
+def _two_builds(tmp_path):
+    store = tmp_path / "store"
+    _split(tmp_path, store, _stage(tmp_path, "s0", _basal()), "fit0")
+    var = _basal()
+    var["cfg-arr"]["w"] = np.arange(5, dtype=np.float64) * 3
+    var["cfg-a"]["p1"] = -1.0
+    s1 = _stage(tmp_path, "s1", var)
+    return store, s1, _split(tmp_path, store, s1, "fit1")
+
+
+def test_roundtrip_check_catches_corrupt_array_id_and_mode(tmp_path):
+    store, s1, t = _two_builds(tmp_path)
+    ov.verify_round_trip(store / "BASE", s1, t)    # sanity: passes untouched
+    db = str(t / ov.OVERLAY_DB_FILENAME)
+    con = duckdb.connect(db)
+    con.execute("UPDATE params SET array_id = 0 WHERE array_id IS NOT NULL")
+    con.close()
+    with pytest.raises(ov.OverlayRoundTripError):
+        ov.verify_round_trip(store / "BASE", s1, t)
+
+    store, s1, t = _two_builds(tmp_path / "again")
+    con = duckdb.connect(str(t / ov.OVERLAY_DB_FILENAME))
+    con.execute("UPDATE overlay_meta SET mode = 'config' WHERE config_name = 'cfg-a'")
+    con.close()
+    with pytest.raises(ov.OverlayRoundTripError):
+        ov.verify_round_trip(store / "BASE", s1, t)
