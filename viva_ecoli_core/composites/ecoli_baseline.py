@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import binascii
 import copy
+import re
 import os
 from typing import Any
 
@@ -707,26 +708,36 @@ FLOW_ORDER = [step for layer in build_execution_layers(DEFAULT_FEATURES) for ste
 STANDALONE_STEP_OVERRIDES: dict = {}
 
 
-def _get_step_config(
-    loader,
-    step_name,
-    core,
-    process_cache=None,
-    master_seed=0,
-    transcript_initiation_mode: str | None = None,
-    polypeptide_initiation_mode: str | None = None,
-):
-    """Get (instance, topology, edge_type[, in_topo, out_topo]) for a step.
+# Step ids that build to nothing, on purpose. 'dna-supercoiling-step' is named
+# by the 'supercoiling' feature but has no builder (the feature currently only
+# adds the dna_supercoiling_listener); it has always been skipped silently.
+_NOOP_STEPS = frozenset({'dna-supercoiling-step'})
 
-    master_seed: investigation-level seed; per-process seeds are derived via
-    _derive_process_seed(master_seed, base_name) so each stochastic process
-    gets a distinct, reproducible seed across an ensemble.
+# Step ids built by ``_get_special_step`` (or the inline allocator / deriver
+# branches above it) rather than from a registry class + ParCa config.
+_SPECIAL_STEPS = frozenset({
+    'counts_deriver', 'cell_geometry_step',
+    'ecoli-mass-conservation', 'exchange_flux_listener', 'global_clock',
+    'emitter', 'ppgpp-initiation', 'trna-attenuation-config',
+    'dnaa_box_binding_listener', 'mark_d_period', 'division',
+}) | frozenset(ALLOCATOR_LAYERS)
 
-    transcript_initiation_mode / polypeptide_initiation_mode: Phase-2 opt-in
-    for the respective Process's jump-process kinetics. ``"discrete"``
-    (default) → legacy multinomial sampling; ``"poisson"`` → per-target
-    Poisson tau-leap. See the respective ``pdmp_initiation_mode`` config
-    on each Process.
+# Flush layers (expanded from FLUSH) are numbered: unique_update_1, _2, ...
+_UNIQUE_UPDATE_RE = re.compile(r'unique_update_\d+')
+
+# Partitioned step id -> the wrapped process (PARTITIONED_PROCESSES key).
+_PARTITIONED_STEP_PROCESS = {
+    f'{base}_{kind}': base
+    for base in PARTITIONED_PROCESSES for kind in ('requester', 'evolver')
+}
+
+
+def _step_registry() -> dict:
+    """The one table of config-built steps: ``{step_id: (cls, kind)}``.
+
+    kind is 'requester' / 'evolver' (generic Requester/Evolver wrapping the
+    PARTITIONED_PROCESSES class for that step) or 'standalone' (the class is the
+    step). Classes import lazily; STANDALONE_STEP_OVERRIDES is applied last.
     """
     from viva_ecoli_core.processes.equilibrium import Equilibrium
     from viva_ecoli_core.processes.two_component_system import TwoComponentSystem
@@ -750,19 +761,153 @@ def _get_step_config(
     from viva_ecoli_core.steps.media_update import MediaUpdate
     from viva_ecoli_core.steps.exchange_data import ExchangeData
 
+    registry = {
+        step_id: (Requester if step_id.endswith('_requester') else Evolver,
+                  'requester' if step_id.endswith('_requester') else 'evolver')
+        for step_id in _PARTITIONED_STEP_PROCESS
+    }
+    registry.update({step_id: (cls, 'standalone') for step_id, cls in {
+        'ecoli-tf-binding': TfBinding,
+        'ecoli-tf-unbinding': TfUnbinding,
+        'ecoli-chromosome-structure': ChromosomeStructure,
+        'ecoli-metabolism': Metabolism,
+        'ecoli-protein-degradation': ProteinDegradation,
+        'ecoli-equilibrium': Equilibrium,
+        'ecoli-two-component-system': TwoComponentSystem,
+        'ecoli-complexation': Complexation,
+        'ecoli-rna-maturation': RnaMaturation,
+        'ecoli-transcript-initiation': TranscriptInitiation,
+        'ecoli-polypeptide-initiation': PolypeptideInitiation,
+        'ecoli-chromosome-replication': ChromosomeReplication,
+        'ecoli-mass-listener': MassDeriver,
+        'post-division-mass-listener': PostDivisionMassDeriver,
+        'rna_synth_prob_listener': RnaSynthProb,
+        'dna_supercoiling_listener': DnaSupercoiling,
+        'replication_data_listener': ReplicationData,
+        'rnap_data_listener': RnapData,
+        'ribosome_data_listener': TranslationDeriver,
+        'media_update': MediaUpdate,
+        'exchange_data': ExchangeData,
+        # Opt-in backend selections (empty unless a caller populated it).
+        **STANDALONE_STEP_OVERRIDES,
+    }.items()})
+    return registry
+
+
+def _special_or_fail(loader, step_name, core, master_seed):
+    """Build a step from ``_get_special_step``; an id it cannot build is an error."""
+    result = _get_special_step(loader, step_name, core, master_seed=master_seed)
+    if result is None:
+        raise KeyError(f"step {step_name!r} has no config and no special builder")
+    return result
+
+
+def _wire_partitioned_step(kind, step_cls, base_name, config, core, process_cache):
+    """Requester / Evolver wiring for one partitioned process (shared process
+    instance per ``base_name`` via ``process_cache``)."""
+    proc_cls = PARTITIONED_PROCESSES[base_name]
+    if base_name in process_cache:
+        process = process_cache[base_name]
+    else:
+        from viva_ecoli_core.library.ecoli_step import set_current_core
+        set_current_core(core)
+        process = proc_cls(config)
+        set_current_core(None)
+        process_cache[base_name] = process
+    topology = dict(config.get('topology', {}) or {})
+    if not topology:
+        topology = getattr(process, 'topology',
+                           getattr(proc_cls, 'topology', {}))
+        if callable(topology):
+            topology = topology()
+        topology = dict(topology)
+
+    instance = step_cls({
+        'time_step': config.get('time_step', 1),
+        'process': process,
+    }, core=core)
+    in_topo = dict(topology)
+    if kind == 'evolver':
+        in_topo['allocate'] = ('allocate', base_name)
+    in_topo['global_time'] = ('global_time',)
+    in_topo.setdefault('timestep', ('timestep',))
+    in_topo['next_update_time'] = ('next_update_time', base_name)
+    in_topo['process'] = ('process', base_name)
+    out_ports = set(instance.outputs().keys())
+    out_topo = {
+        'next_update_time': ('next_update_time', base_name),
+        'process': ('process', base_name),
+    }
+    if kind == 'requester':
+        if 'request' in out_ports:
+            out_topo['request'] = ('request', base_name)
+        if 'listeners' in out_ports:
+            out_topo['listeners'] = topology.get('listeners', ('listeners',))
+        # Wire every other output port the Requester re-exports from the
+        # wrapped process. An unwired port is dropped silently, so a
+        # request-phase write to it never reaches the store (e.g. polypeptide
+        # elongation's aa_exchange_rates).
+        for port in out_ports:
+            if port not in out_topo and port in topology:
+                out_topo[port] = topology[port]
+    else:
+        for port in out_ports:
+            if port in ('next_update_time', 'process', 'allocate',
+                        'global_time', 'timestep'):
+                continue
+            if port in topology:
+                out_topo[port] = topology[port]
+            elif port == 'listeners':
+                out_topo['listeners'] = ('listeners',)
+    return instance, topology, 'step', in_topo, out_topo
+
+
+def _get_step_config(
+    loader,
+    step_name,
+    core,
+    process_cache=None,
+    master_seed=0,
+    transcript_initiation_mode: str | None = None,
+    polypeptide_initiation_mode: str | None = None,
+):
+    """Get (instance, topology, edge_type[, in_topo, out_topo]) for a step.
+
+    master_seed: investigation-level seed; per-process seeds are derived via
+    _derive_process_seed(master_seed, base_name) so each stochastic process
+    gets a distinct, reproducible seed across an ensemble.
+
+    transcript_initiation_mode / polypeptide_initiation_mode: Phase-2 opt-in
+    for the respective Process's jump-process kinetics. ``"discrete"``
+    (default) → legacy multinomial sampling; ``"poisson"`` → per-target
+    Poisson tau-leap. See the respective ``pdmp_initiation_mode`` config
+    on each Process.
+    """
     if process_cache is None:
         process_cache = {}
 
-    base_name = step_name.replace('_requester', '').replace('_evolver', '')
+    # Fail loudly on a step id the registry does not know (a mistyped layer name
+    # must not silently no-op or mis-wire). Only the explicit no-op ids pass.
+    if step_name in _NOOP_STEPS:
+        return None
+    registry = _step_registry()
+    if (step_name not in registry and step_name not in _SPECIAL_STEPS
+            and not _UNIQUE_UPDATE_RE.fullmatch(step_name)):
+        raise KeyError(
+            f"unknown step {step_name!r}: not in the step registry "
+            f"(_step_registry), the special steps, or the allocator layers")
+    kind = registry[step_name][1] if step_name in registry else None
+    # Partitioned (requester/evolver) steps name the wrapped process explicitly.
+    base_name = _PARTITIONED_STEP_PROCESS.get(step_name, step_name)
 
     # Handle allocators
-    if step_name.startswith('allocator'):
+    if step_name in ALLOCATOR_LAYERS:
         from viva_ecoli_core.steps.allocator import Allocator
         try:
             alloc_config = loader.get_config_by_name('allocator')
         except Exception:
             alloc_config = {}
-        layer_procs = ALLOCATOR_LAYERS.get(step_name, ALL_PARTITIONED)
+        layer_procs = ALLOCATOR_LAYERS[step_name]
         if not alloc_config.get('process_names'):
             alloc_config['process_names'] = ALL_PARTITIONED
         alloc_config['layer_processes'] = layer_procs
@@ -807,40 +952,14 @@ def _get_step_config(
         try:
             config = loader.get_config_by_name(step_name)
         except (KeyError, AttributeError):
-            return _get_special_step(loader, step_name, core, master_seed=master_seed)
+            return _special_or_fail(loader, step_name, core, master_seed)
 
     if config is None:
-        return _get_special_step(loader, step_name, core, master_seed=master_seed)
+        return _special_or_fail(loader, step_name, core, master_seed)
 
-    # _instantiate_step inlined here (baseline/partitioned version)
-    STANDALONE_STEPS = {
-        'ecoli-tf-binding': TfBinding,
-        'ecoli-tf-unbinding': TfUnbinding,
-        'ecoli-chromosome-structure': ChromosomeStructure,
-        'ecoli-metabolism': Metabolism,
-        'ecoli-protein-degradation': ProteinDegradation,
-        'ecoli-equilibrium': Equilibrium,
-        'ecoli-two-component-system': TwoComponentSystem,
-        'ecoli-complexation': Complexation,
-        'ecoli-rna-maturation': RnaMaturation,
-        'ecoli-transcript-initiation': TranscriptInitiation,
-        'ecoli-polypeptide-initiation': PolypeptideInitiation,
-        'ecoli-chromosome-replication': ChromosomeReplication,
-    }
-    # Apply opt-in backend selections (no-op unless a caller populated it).
-    STANDALONE_STEPS.update(STANDALONE_STEP_OVERRIDES)
-
-    SIMPLE_STEPS = {
-        'ecoli-mass-listener': MassDeriver,
-        'post-division-mass-listener': PostDivisionMassDeriver,
-        'rna_synth_prob_listener': RnaSynthProb,
-        'dna_supercoiling_listener': DnaSupercoiling,
-        'replication_data_listener': ReplicationData,
-        'rnap_data_listener': RnapData,
-        'ribosome_data_listener': TranslationDeriver,
-        'media_update': MediaUpdate,
-        'exchange_data': ExchangeData,
-    }
+    if step_name not in registry:
+        raise KeyError(f"step {step_name!r} has a config but no registry entry")
+    step_cls = registry[step_name][0]
 
     from viva_ecoli_core.library.config_resolver import resolve_config
     config = resolve_config(config) if config else config
@@ -864,97 +983,15 @@ def _get_step_config(
     ):
         config["pdmp_initiation_mode"] = polypeptide_initiation_mode
 
-    # Partitioned processes: wrap with generic Requester/Evolver
-    if base_name in PARTITIONED_PROCESSES:
-        proc_cls = PARTITIONED_PROCESSES[base_name]
-        if base_name in process_cache:
-            process = process_cache[base_name]
-        else:
-            from viva_ecoli_core.library.ecoli_step import set_current_core
-            set_current_core(core)
-            process = proc_cls(config)
-            set_current_core(None)
-            process_cache[base_name] = process
-        topology = dict(config.get('topology', {}) or {})
-        if not topology:
-            topology = getattr(process, 'topology',
-                               getattr(proc_cls, 'topology', {}))
-            if callable(topology):
-                topology = topology()
-            topology = dict(topology)
+    if kind in ('requester', 'evolver'):
+        return _wire_partitioned_step(
+            kind, step_cls, base_name, config, core, process_cache)
 
-        if step_name.endswith('_requester'):
-            instance = Requester({
-                'time_step': config.get('time_step', 1),
-                'process': process,
-            }, core=core)
-            in_topo = dict(topology)
-            in_topo['global_time'] = ('global_time',)
-            in_topo.setdefault('timestep', ('timestep',))
-            in_topo['next_update_time'] = ('next_update_time', base_name)
-            in_topo['process'] = ('process', base_name)
-            out_ports = set(instance.outputs().keys())
-            out_topo = {
-                'next_update_time': ('next_update_time', base_name),
-                'process': ('process', base_name),
-            }
-            if 'request' in out_ports:
-                out_topo['request'] = ('request', base_name)
-            if 'listeners' in out_ports:
-                out_topo['listeners'] = topology.get('listeners', ('listeners',))
-            # Wire every other output port the Requester re-exports from the
-            # wrapped process (mirrors the evolver branch). An unwired port is
-            # dropped silently, so a request-phase write to it never reaches
-            # the store (e.g. polypeptide elongation's aa_exchange_rates).
-            for port in out_ports:
-                if port not in out_topo and port in topology:
-                    out_topo[port] = topology[port]
-            return instance, topology, 'step', in_topo, out_topo
-
-        elif step_name.endswith('_evolver'):
-            instance = Evolver({
-                'time_step': config.get('time_step', 1),
-                'process': process,
-            }, core=core)
-            in_topo = dict(topology)
-            in_topo['allocate'] = ('allocate', base_name)
-            in_topo['global_time'] = ('global_time',)
-            in_topo.setdefault('timestep', ('timestep',))
-            in_topo['next_update_time'] = ('next_update_time', base_name)
-            in_topo['process'] = ('process', base_name)
-            out_ports = set(instance.outputs().keys())
-            out_topo = {
-                'next_update_time': ('next_update_time', base_name),
-                'process': ('process', base_name),
-            }
-            for port in out_ports:
-                if port in ('next_update_time', 'process', 'allocate',
-                            'global_time', 'timestep'):
-                    continue
-                if port in topology:
-                    out_topo[port] = topology[port]
-                elif port == 'listeners':
-                    out_topo['listeners'] = ('listeners',)
-            return instance, topology, 'step', in_topo, out_topo
-
-    # Standalone steps
-    if step_name in STANDALONE_STEPS:
-        step_cls = STANDALONE_STEPS[step_name]
-        instance = _make_instance(step_cls, config, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    elif step_name in SIMPLE_STEPS:
-        cls = SIMPLE_STEPS[step_name]
-        instance = _make_instance(cls, config, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    return None
+    instance = _make_instance(step_cls, config, core)
+    topology = getattr(instance, 'topology', {})
+    if callable(topology):
+        topology = topology()
+    return instance, topology, 'step'
 
 
 def _build_batch_document(
