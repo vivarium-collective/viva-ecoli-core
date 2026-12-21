@@ -860,7 +860,8 @@ class TranscriptInitiation(Step):
                               actual_TU_synth_probs, max_p, tu_is_overcrowded):
         """observe: derived/logged diagnostics - synthesis-probability targets vs
         actuals + crowding, rRNA initiation counts, and rnap_data (did_initialize,
-        per-TU init events, and the Poisson log-likelihood of the draw). Pure
+        per-TU init events, and a constant 0.0 log_likelihood sentinel kept for port
+        compatibility). Pure
         function of the tick's results - the Phase 2 externalization target."""
         rna_init_event = TU_to_promoter.dot(n_initiations)
         rRNA_initiations = rna_init_event[self.idx_rRNA]

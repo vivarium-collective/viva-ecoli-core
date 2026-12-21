@@ -548,13 +548,6 @@ BASE_EXECUTION_LAYERS = [
     # Layer 2: standalone (no partitioning needed)
     ['ecoli-equilibrium', 'ecoli-two-component-system', 'ecoli-rna-maturation'], FLUSH,
 
-    # NOTE: the dnaA-investigation mechanism steps — dnaa-3 (dnaa-box-binding +
-    # dnaa_box_binding_listener), dnaa-4 (autoregulation in transcript_initiation),
-    # and dnaa-5 (rida / ddah / dars + library/locus_copy_number) — remain in the
-    # tree as DORMANT infrastructure but are NOT wired into the default baseline.
-    # Main's default model is the pre-investigation WCM; these are activated only
-    # by the dnaa-replication investigation (draft PR), which re-adds the layers.
-
     # Layer 3: TF binding
 
     # Layer 3: TF binding
@@ -719,7 +712,7 @@ _SPECIAL_STEPS = frozenset({
     'counts_deriver', 'cell_geometry_step',
     'ecoli-mass-conservation', 'exchange_flux_listener', 'global_clock',
     'emitter', 'ppgpp-initiation', 'trna-attenuation-config',
-    'dnaa_box_binding_listener', 'mark_d_period', 'division',
+    'mark_d_period', 'division',
 }) | frozenset(ALLOCATOR_LAYERS)
 
 # Flush layers (expanded from FLUSH) are numbered: unique_update_1, _2, ...

@@ -21,7 +21,7 @@ Each amino acid incorporation also consumes GTP for EF-Tu/EF-G cycling:
 
     GTP_consumed = n_elongations * gtpPerElongation  (default 4.2 GTP/aa)
 
-**ppGpp regulation** (optional, via ``include_ppgpp``)
+**ppGpp regulation**
 
 ppGpp inhibits elongation rate through a fitted relationship:
 
