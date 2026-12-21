@@ -21,7 +21,7 @@ Each amino acid incorporation also consumes GTP for EF-Tu/EF-G cycling:
 
     GTP_consumed = n_elongations * gtpPerElongation  (default 4.2 GTP/aa)
 
-**ppGpp regulation** (optional, via ``include_ppgpp``)
+**ppGpp regulation**
 
 ppGpp inhibits elongation rate through a fitted relationship:
 
@@ -250,7 +250,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'KI_SpoT': {'_type': 'float', '_default': 20.0},
         'KMaa': {'_type': 'float', '_default': 100.0},
         'KMtf': {'_type': 'float', '_default': 1.0},
-        'aaNames': {'_type': 'list[string]', '_default': []},
         'aaWeightsIncorporated': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'aa_enzymes': {'_type': 'list[string]', '_default': []},
         'aa_exchange_names': {'_type': 'list[string]', '_default': []},
@@ -276,7 +275,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'get_pathway_enzyme_counts_per_aa': {'_type': 'node', '_default': {}},
         'gtpPerElongation': {'_type': 'float', '_default': 4.2},
         'import_constraint_threshold': {'_type': 'float', '_default': 0},
-        'import_threshold': {'_type': 'float', '_default': 1e-05},
         'kS': {'_type': 'float', '_default': 100.0},
         'k_RelA': {'_type': 'float', '_default': 75.0},
         'k_SpoT_deg': {'_type': 'float', '_default': 0.23},
@@ -287,9 +285,7 @@ class BasePolypeptideElongation(PartitionedProcess):
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'next_aa_pad': {'_type': 'integer', '_default': 1},
         'ppgpp': {'_type': 'string', '_default': 'ppGpp'},
-        'ppgpp_degradation_reaction': {'_type': 'string', '_default': 'PPGPPSYN-RXN'},
         'ppgpp_reaction_metabolites': {'_type': 'list[string]', '_default': []},
-        'ppgpp_reaction_names': {'_type': 'list[string]', '_default': []},
         'ppgpp_reaction_stoich': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         # ppgpp_gtp_brake toggle (grc-05/06): scale k_RelA by (KI/(KI+[ppGpp]))^H to emulate
         # the missing GTP-depletion brake. Default OFF -> prior behavior. See
@@ -298,7 +294,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'ppgpp_gtp_brake': {'_type': 'boolean', '_default': False},
         'gtp_brake_ki': {'_type': 'float', '_default': 90.0},
         'gtp_brake_h': {'_type': 'float', '_default': 1.0},
-        'ppgpp_synthesis_reaction': {'_type': 'string', '_default': 'GDPPYPHOSKIN-RXN'},
         'proteinIds': {'_type': 'array[string]', '_default': np.array([], dtype=float)},
         'proteinLengths': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'proteinSequences': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
@@ -350,7 +345,6 @@ class BasePolypeptideElongation(PartitionedProcess):
 
         # Amino acid supply calculations
         self.translation_aa_supply = self.parameters["translation_aa_supply"]
-        self.import_threshold = self.parameters["import_threshold"]
 
         # Pre-strip the per-media supply rates to plain numpy arrays in
         # mol/(fg·s). The original schema declares them as Quantities in
@@ -385,7 +379,6 @@ class BasePolypeptideElongation(PartitionedProcess):
 
         # Elongation-model parameters (formerly BaseElongationModel.__init__)
         self.basal_elongation_rate = self.parameters["basal_elongation_rate"]
-        self.ribosomeElongationRateDict = self.parameters["ribosomeElongationRateDict"]
 
         # Growth associated maintenance energy requirements for elongations.
         # Base/Supply do NOT model charging, so they add +2 to account for ATP
@@ -806,112 +799,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         )
 
         return update
-
-    # ------------------------------------------------------------------
-    # Elongation-model hooks (Base Model: request amino acids according to
-    # upcoming sequence, assuming max ribosome elongation).
-    # ------------------------------------------------------------------
-
-    def elongation_rate(self, states):
-        """Media-set ribosome elongation rate (Base/Supply model).
-
-        Governing relation::
-
-            v_elong = min(basal_elongation_rate,
-                          elngRateFactor * rate(media_id))   [aa/s]
-
-        Looks up the per-media basal rate and scales it by ``elngRateFactor``,
-        then caps it at the model's ``basal_elongation_rate`` (~22 aa/s).
-        """
-        current_media_id = states["environment"]["media_id"]
-        rate = (
-            self.elngRateFactor
-            * self.ribosomeElongationRateDict[current_media_id]
-            .to(units.aa / units.s).magnitude
-        )
-        return np.min([self.basal_elongation_rate, rate])
-
-    def amino_acid_counts(self, aasInSequences):
-        """Amino acids to request for translation (Base model).
-
-        ``aa = aasInSequences`` — request exactly the amino acids implied by
-        the upcoming sequence at the max ribosome elongation rate. (Supply and
-        SteadyState subclasses override to cap this by the synthesis supply.)
-        """
-        return aasInSequences
-
-    def request(
-        self, states: dict, aasInSequences: npt.NDArray[np.int64]
-    ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], dict]:
-        """Request side (Base model): ask for the amino acids + water needed.
-
-        Requests ``aa_counts_for_translation = amino_acid_counts(aasInSequences)``
-        from the bulk store (cast to int, as wcEcoli does). Not modelling
-        charging here, so ``fraction_charged`` is zero for every tRNA. Returns
-        ``(fraction_charged, aa_counts_for_translation, requests)``.
-        """
-        aa_counts_for_translation = self.amino_acid_counts(aasInSequences)
-
-        # Bulk requests have to be integers (wcEcoli implicitly casts floats to ints)
-        requests = {
-            "bulk": [
-                (
-                    self.amino_acid_idx,
-                    aa_counts_for_translation.astype(np.int64),
-                )
-            ]
-        }
-
-        # Not modeling charging so set fraction charged to 0 for all tRNA
-        fraction_charged = np.zeros(len(self.amino_acid_idx))
-
-        return fraction_charged, aa_counts_for_translation.astype(float), requests
-
-    def final_amino_acids(self, total_aa_counts, charged_trna_counts):
-        """Amino acids available to elongate (Base model).
-
-        ``final_aa = total_aa_counts`` — without charging, the allocated free
-        amino acid counts are exactly what is available for polymerization.
-        (SteadyState overrides to add charged-tRNA-bound amino acids.)
-        """
-        return total_aa_counts
-
-    def evolve(
-        self,
-        states,
-        total_aa_counts,
-        aas_used,
-        next_amino_acid_count,
-        nElongations,
-        nInitialized,
-    ):
-        """Evolve side (Base model): apply polymerization mass balance.
-
-        Consumes the amino acids actually used and adjusts water for peptide
-        bonds::
-
-            d[aa]   = -aas_used
-            d[H2O]  =  nElongations - nInitialized
-
-        (One water released per peptide bond formed; none for the first residue
-        of each newly initialized polypeptide.) No charging here, so
-        ``net_charged`` is all zeros.
-        """
-        # Update counts of amino acids and water to reflect polymerization
-        # reactions
-        net_charged = np.zeros(
-            len(self.parameters["uncharged_trna_names"]), dtype=np.int64
-        )
-        return (
-            net_charged,
-            np.zeros(len(self.amino_acids), dtype=np.float64),
-            {
-                "bulk": [
-                    (self.amino_acid_idx, -aas_used),
-                    (self.water_idx, nElongations - nInitialized),
-                ]
-            },
-        )
 
 
 class SteadyStatePolypeptideElongation(BasePolypeptideElongation):

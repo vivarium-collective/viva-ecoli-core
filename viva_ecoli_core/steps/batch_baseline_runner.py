@@ -278,8 +278,6 @@ def build_workflow_config(
     mass_conservation: bool = False,
     exchange_fluxes: "dict | None" = None,
     exchange_flux_basis: str = "",
-    transcript_initiation_mode: str = "discrete",
-    polypeptide_initiation_mode: str = "discrete",
     initial_carry_state_path: str = "",
     initial_generation_index: int = 0,
     daughter_state_out_path: str = "",
@@ -361,10 +359,6 @@ def build_workflow_config(
         config["exchange_fluxes"] = dict(exchange_fluxes)
     if exchange_flux_basis:
         config["exchange_flux_basis"] = exchange_flux_basis
-    if transcript_initiation_mode and transcript_initiation_mode != "discrete":
-        config["transcript_initiation_mode"] = transcript_initiation_mode
-    if polypeptide_initiation_mode and polypeptide_initiation_mode != "discrete":
-        config["polypeptide_initiation_mode"] = polypeptide_initiation_mode
     if initial_carry_state_path:
         # Per-generation checkpoint/resume (backlog item 34): a wave
         # orchestrator's own resume hand-off. initial_generation_index is only
@@ -476,8 +470,6 @@ def dispatch_batch(
     mass_conservation: bool = False,
     exchange_fluxes: "dict | None" = None,
     exchange_flux_basis: str = "",
-    transcript_initiation_mode: str = "discrete",
-    polypeptide_initiation_mode: str = "discrete",
     initial_carry_state_path: str = "",
     initial_generation_index: int = 0,
     daughter_state_out_path: str = "",
@@ -504,8 +496,6 @@ def dispatch_batch(
         injected_processes=injected_processes, features=features,
         supercoiling=supercoiling, mass_conservation=mass_conservation,
         exchange_fluxes=exchange_fluxes, exchange_flux_basis=exchange_flux_basis,
-        transcript_initiation_mode=transcript_initiation_mode,
-        polypeptide_initiation_mode=polypeptide_initiation_mode,
         initial_carry_state_path=initial_carry_state_path,
         initial_generation_index=initial_generation_index,
         daughter_state_out_path=daughter_state_out_path)
@@ -623,8 +613,6 @@ class BatchBaselineRunner(Step):
         "mass_conservation": {"_type": "boolean", "_default": False},
         "exchange_fluxes": {"_default": {}},
         "exchange_flux_basis": {"_type": "string", "_default": ""},
-        "transcript_initiation_mode": {"_type": "string", "_default": "discrete"},
-        "polypeptide_initiation_mode": {"_type": "string", "_default": "discrete"},
         # Per-generation checkpoint/resume (backlog item 34): a wave
         # orchestrator's own per-seed-per-generation override keys, threaded
         # unrenamed to meta_composite.py's per-branch LineageProcess config.
@@ -672,10 +660,6 @@ class BatchBaselineRunner(Step):
         self.mass_conservation = bool(cfg.get("mass_conservation") or False)
         self.exchange_fluxes = dict(cfg.get("exchange_fluxes") or {})
         self.exchange_flux_basis = cfg.get("exchange_flux_basis") or ""
-        self.transcript_initiation_mode = (
-            cfg.get("transcript_initiation_mode") or "discrete")
-        self.polypeptide_initiation_mode = (
-            cfg.get("polypeptide_initiation_mode") or "discrete")
         self.initial_carry_state_path = cfg.get("initial_carry_state_path") or ""
         self.initial_generation_index = int(cfg.get("initial_generation_index") or 0)
         self.daughter_state_out_path = cfg.get("daughter_state_out_path") or ""
@@ -773,8 +757,6 @@ class BatchBaselineRunner(Step):
                 mass_conservation=self.mass_conservation,
                 exchange_fluxes=self.exchange_fluxes,
                 exchange_flux_basis=self.exchange_flux_basis,
-                transcript_initiation_mode=self.transcript_initiation_mode,
-                polypeptide_initiation_mode=self.polypeptide_initiation_mode,
                 config_overrides=self.base_config_overrides,
                 injected_processes=(self.injected_processes or None),
                 n_seeds=1, n_generations=1, emitter="null")
@@ -853,8 +835,6 @@ class BatchBaselineRunner(Step):
             mass_conservation=self.mass_conservation,
             exchange_fluxes=self.exchange_fluxes,
             exchange_flux_basis=self.exchange_flux_basis,
-            transcript_initiation_mode=self.transcript_initiation_mode,
-            polypeptide_initiation_mode=self.polypeptide_initiation_mode,
             initial_carry_state_path=self.initial_carry_state_path,
             initial_generation_index=self.initial_generation_index,
             daughter_state_out_path=self.daughter_state_out_path,

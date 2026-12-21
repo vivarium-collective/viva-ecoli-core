@@ -2,7 +2,8 @@
 
 Reads `listeners.rnap_data.log_likelihood` and
 `listeners.ribosome_data.log_likelihood` (emitted by TranscriptInitiation
-and PolypeptideInitiation in poisson mode), writes per-process values
+and PolypeptideInitiation as a constant 0.0 sentinel; the Poisson
+log-likelihood path was removed), writes per-process values
 and their sum to `listeners.likelihood`.
 
 Serves two purposes:

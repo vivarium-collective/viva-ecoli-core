@@ -5,9 +5,4 @@ ParCa stack or any Cython extensions, so ``bigraph_schema.discover_packages``
 can register them even in environments that only have ``process-bigraph`` and
 ``bigraph-schema`` installed.
 """
-from viva_ecoli_core.processes.chromosome_initiation import DnaABinder, ChromosomePartition
-
-__all__ = [
-    "DnaABinder",
-    "ChromosomePartition",
-]
+__all__: list[str] = []

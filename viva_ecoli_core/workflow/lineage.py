@@ -409,8 +409,6 @@ class LineageProcess(Process):
         "mass_conservation": {"_type": "boolean", "_default": False},
         "exchange_fluxes": {"_default": {}},
         "exchange_flux_basis": {"_type": "string", "_default": ""},
-        "transcript_initiation_mode": {"_type": "string", "_default": "discrete"},
-        "polypeptide_initiation_mode": {"_type": "string", "_default": "discrete"},
     }
 
     def initialize(self, config):
@@ -561,12 +559,6 @@ class LineageProcess(Process):
             mass_conservation=bool(_feature_flag("mass_conservation", False)),
             exchange_fluxes=_feature_flag("exchange_fluxes", None) or None,
             exchange_flux_basis=_feature_flag("exchange_flux_basis", None) or None,
-            transcript_initiation_mode=(
-                _feature_flag("transcript_initiation_mode", "discrete") or "discrete"
-            ),
-            polypeptide_initiation_mode=(
-                _feature_flag("polypeptide_initiation_mode", "discrete") or "discrete"
-            ),
             # The inner cell's tick. Declared in this process's config_schema
             # (default 1.0) and honoured by baseline(), but it was never forwarded
             # here, so the inner composite always ran at baseline()'s own default

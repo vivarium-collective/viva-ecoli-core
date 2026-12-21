@@ -289,7 +289,8 @@ ALLOCATOR_LAYERS = {
 #   'name': 'baseline-steady-state'}``) BEFORE building the composite.
 # When set, the special 'emitter' step in baseline /
 # baseline_millard swaps RAMEmitter for SQLiteEmitter and expands the emit
-# schema to cover the per-listener fields the dnaa investigation reads.
+# schema to cover the per-listener fields study runs read (mass, counts, synthesis
+# probabilities, rnap/ribosome data, likelihood, replication).
 #
 # Use the ``sqlite_emitter()`` context manager below for safety —
 # ensures the override is cleared even on exceptions.
@@ -833,8 +834,8 @@ def sqlite_emitter(*, file_path: str | None = None,
     Usage::
 
         with sqlite_emitter(name='baseline-seed0',
-                            study_slug='dnaa-01-expression-dynamics',
-                            investigation_slug='dnaa-replication'):
+                            study_slug='my-study',
+                            investigation_slug='my-investigation'):
             doc = baseline(cache_dir='out/cache')
             comp = Composite(doc, core=core)
             comp.update({}, 60.0 * 60)
@@ -952,7 +953,7 @@ def parquet_emitter(*, out_dir: str | None = None,
     Usage (auto-flush — recommended, since 2026-05-28)::
 
         with parquet_emitter(experiment_id='baseline-seed0',
-                             study_slug='dnaa-01-expression-dynamics') as emit:
+                             study_slug='my-study') as emit:
             doc = baseline(cache_dir='out/cache')
             comp = Composite(doc, core=core)
             emit.bind(comp)             # <- enables auto-flush on exit
@@ -1511,7 +1512,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
 
         # When a caller-set override is active (typical for study runs that
         # need persistent SQLite history), expand the emit schema to capture
-        # the dnaa-investigation readouts: monomer_counts / rna_counts /
+        # the study readouts: monomer_counts / rna_counts /
         # rna_synth_prob / rnap_data. Cheap to add — they're already in the
         # per-step state tree.
         # Parquet override wins over SQLite — see set_parquet_emitter_override.
@@ -1520,7 +1521,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         default_decl = _DEFAULT_EMITTER_DECL
         if (parquet_override is not None or override is not None
                 or default_decl is not None):
-            # Only the leaves the dnaa-investigation readouts actually consume.
+            # Only the leaves the study readouts actually consume.
             # NB: ``monomer_counts`` is a flat array store (not nested under
             # a ``monomerCounts`` key) — confirmed at runtime via the
             # composite-emitted state shape.
@@ -1553,46 +1554,11 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
                 },
                 'replication_data': {
                     'number_of_oric': 'overwrite[integer]',
-                    'free_DnaA_boxes': 'overwrite[integer]',
-                    'total_DnaA_boxes': 'overwrite[integer]',
                     # Per-tick replication-fork genomic positions (variable length:
                     # 0 before initiation, 2/4/… after). Emitted as a ragged list
                     # so the chromosome-state GIF can place the replisomes; the
                     # listener default is [] so pre-initiation ticks are empty.
                     'fork_coordinates': 'overwrite[array[integer]]',
-                },
-                # dnaa-3 in-sim DnaA-box occupancy observer (dnaa_box_binding
-                # listener). Mirrors DnaaBoxBinding.outputs() leaf-for-leaf so
-                # the parquet emitter captures the occupancy columns.
-                #
-                # CRITICAL: these MUST be overwrite[...] (not plain float/integer).
-                # The dnaA_binding store leaves do NOT exist in the resume dill
-                # (unlike replication_data, whose leaves the parent emits), so
-                # the leaf type is established by this emit-schema declaration.
-                # A plain `float` apply ACCUMULATES (state += delta) — the listener
-                # would report a running SUM over every tick (free DnaA-ATP grew
-                # 27k->57k nM, occupancy >1) instead of the per-tick value. The
-                # `overwrite[...]` apply replaces, matching the step's outputs().
-                'dnaA_binding': {
-                    'free_DnaA_ATP_nM': 'overwrite[float]',
-                    'free_DnaA_ADP_nM': 'overwrite[float]',
-                    'oric': {
-                        'high_affinity_occupied': 'overwrite[float]',
-                        'low_affinity_occupied': 'overwrite[float]',
-                        'n_bound': 'overwrite[integer]',
-                        'n_total': 'overwrite[integer]',
-                    },
-                    'dnaap': {
-                        'occupied': 'overwrite[float]',
-                        'n_bound': 'overwrite[integer]',
-                        'n_total': 'overwrite[integer]',
-                    },
-                    'chromosome': {
-                        'occupied': 'overwrite[float]',
-                        'occupied_count': 'overwrite[integer]',
-                        'n_total': 'overwrite[integer]',
-                    },
-                    'total_DnaA_bound': 'overwrite[integer]',
                 },
                 # Phase-3 sprint-3: aggregate likelihood listener
                 # written by LikelihoodCollector. Single-scalar per-tick
@@ -1783,38 +1749,6 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         instance = ReplicationData(config=config, core=core)
         topology = getattr(instance, 'topology', {})
         return instance, topology, 'step'
-
-    if step_name == 'dnaa_box_binding_listener':
-        # dnaa-3 read-only DnaA-box occupancy observer (the PROVIDED model).
-        # Config defaults (K_d / pool sizes) live in the step's config_schema;
-        # an empty config uses them. Placed in an early layer (see baseline.py)
-        # so its listeners.mass read resolves to the prior tick.
-        #
-        # CRITICAL: this is a READ-ONLY listener. The step reads ``bulk`` (a
-        # structured-array store), the ``DnaA_box`` unique store, and
-        # ``listeners.mass`` — but writes ONLY ``listeners.dnaA_binding``. If we
-        # returned a 3-tuple, make_edge() would mirror the FULL topology onto
-        # both the input AND output wires, wiring ``bulk`` as an updatable
-        # output. The engine then tries to apply an (absent) delta onto the
-        # bulk structured array → ``ufunc 'add' did not contain a loop`` crash.
-        # So we split the topology: ALL ports are inputs; the ONLY output wire
-        # is ``listeners`` (where dnaA_binding lives). Mirrors the partitioned-
-        # step pattern above (in_topo/out_topo split).
-        from viva_ecoli_core.steps.derivers.dnaa_box_binding import DnaaBoxBinding
-        instance = _make_instance(
-            DnaaBoxBinding, {'time_step': 1}, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        # Wire exactly the ports the schema declares: in_topo from inputs()
-        # keys, out_topo from outputs() keys. This keeps ``bulk`` /
-        # ``mass_listener`` / ``DnaA_boxes`` as pure reads and ``listeners`` as
-        # the sole write target.
-        in_keys = set(instance.inputs().keys())
-        out_keys = set(instance.outputs().keys())
-        in_topo = {k: v for k, v in topology.items() if k in in_keys}
-        out_topo = {k: v for k, v in topology.items() if k in out_keys}
-        return instance, topology, 'step', in_topo, out_topo
 
     if step_name == 'mark_d_period':
         from viva_ecoli_core.steps.division import MarkDPeriod
