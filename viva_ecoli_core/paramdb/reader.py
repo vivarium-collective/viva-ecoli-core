@@ -51,6 +51,27 @@ def resolve_chassis(db_dir):
     return (str(c) if c.exists() else None), cond
 
 
+def thin_raw_loader_kw(db_dir) -> dict:
+    """Raw-loader kwargs (``condition`` / ``fixed_media``, each only when non-None)
+    recorded by a thin dir's ``cache_version.json`` ``build_params``; ``{}`` for a
+    legacy/base dir.
+
+    SCOPE: the compression's bit-identity guarantee is for CACHED configs +
+    initial_state (stored/composed). Non-cached configs are served live from the
+    condition-neutral base chassis with condition/fixed_media re-applied, which is
+    MORE correct than the legacy full-copy path (``LoadSimData`` defaults
+    condition="basal" and overwrites a baked non-basal chassis). Thin vs legacy
+    may therefore differ for non-cached configs of non-basal conditions; that is
+    a pre-existing legacy quirk, out of parity scope (the parity gate is basal).
+    """
+    db_dir = Path(db_dir)
+    if not is_thin_dir(db_dir):
+        return {}
+    cv = db_dir / "cache_version.json"
+    bp = (json.loads(cv.read_text()).get("build_params") or {}) if cv.exists() else {}
+    return {k: bp[k] for k in ("condition", "fixed_media") if bp.get(k) is not None}
+
+
 class ParamDBReader:
     def __init__(self, db_dir):
         self.db_dir = Path(db_dir)
@@ -141,7 +162,10 @@ class ParamDBReader:
                 out.append(rep if rep is not None else r)
             # 'config' / 'drop': base rows ignored
         for name, nodes in ov_by_cfg.items():
-            if modes.get(name) in (MODE_CONFIG, None):
+            if name not in modes:
+                continue  # stray overlay rows for a config absent from
+                # overlay_meta: base only (never duplicate)
+            if modes[name] == MODE_CONFIG:
                 out.extend(nodes.values())
             elif modes.get(name) == MODE_ROW:
                 # overlay rows with no base counterpart (not expected) are kept

@@ -121,3 +121,47 @@ def test_is_hit_thin_marker(tmp_path):
     s = ParamStore(store)
     assert s.is_hit("fit1", ov.BASE_REF_FILENAME)
     assert not s.is_hit("fit1")
+
+
+def test_load_param_db_loader_threads_condition_and_fixed_media(tmp_path, monkeypatch):
+    import viva_ecoli_core.paramdb.resolve as rs
+    # synthetic DB lacks the required cache configs; the structural gate is
+    # covered elsewhere, this test pins only the raw-loader plumbing.
+    monkeypatch.setattr(rs, "open_and_validate", lambda d: None)
+    from viva_ecoli_core.core import load_param_db_loader
+    store, _ = _build(tmp_path, _variant())
+    t = store / "fit1"
+    (t / "cache_version.json").write_text(json.dumps(
+        {"build_params": {"condition": "with_aa", "fixed_media": "M9"}}))
+    loader = load_param_db_loader(str(t))
+    assert loader._raw_sim_data_path == str(store / "BASE" / "chassis.pkl")
+    assert loader._raw_loader_kw["condition"] == "with_aa"
+    assert loader._raw_loader_kw["fixed_media"] == "M9"
+    (t / "cache_version.json").write_text(json.dumps({"build_params": {}}))
+    kw = load_param_db_loader(str(t))._raw_loader_kw
+    assert "condition" not in kw and "fixed_media" not in kw
+
+
+def test_missing_base_chassis_only_raises(tmp_path):
+    store, _ = _build(tmp_path, _variant())
+    (store / "BASE" / "chassis.pkl").unlink()
+    with pytest.raises(ParamDBMissingBase):
+        open_and_validate(store / "fit1")
+
+
+def test_stray_overlay_rows_not_duplicated(tmp_path):
+    import duckdb
+    store, full = _build(tmp_path, _variant())
+    con = duckdb.connect(str(store / "fit1" / "overlay.duckdb"))
+    con.execute("DELETE FROM overlay_meta WHERE config_name='cfg-a'")  # rows stay
+    con.close()
+    got = ParamDBReader(store / "fit1").get_config("cfg-a")
+    base = ParamDBReader(store / "BASE").get_config("cfg-a")
+    assert_configs_equal(base, got, name="cfg-a")
+
+
+def test_verify_cache_version_rejects_thin_dir(tmp_path):
+    from viva_ecoli_core.library.cache_version import verify_cache_version
+    store, _ = _build(tmp_path, _variant())
+    with pytest.raises(ValueError):
+        verify_cache_version(str(store / "fit1"))

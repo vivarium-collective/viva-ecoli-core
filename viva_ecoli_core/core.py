@@ -479,10 +479,10 @@ def load_param_db_loader(db_dir: str):
 
     # Thin dir: chassis lives in the (condition-neutral) base dir; re-apply the
     # thin dir's recorded condition on the raw loader. Legacy dir: unchanged.
-    chassis, condition = resolve_chassis(db_dir)
-    kw = {}
-    if condition is not None:
-        kw['condition'] = condition
+    from viva_ecoli_core.paramdb.reader import thin_raw_loader_kw
+
+    chassis, _ = resolve_chassis(db_dir)
+    kw = thin_raw_loader_kw(db_dir)  # condition / fixed_media (see its SCOPE note)
     return LoadSimData.from_param_db(db_dir, raw_sim_data_path=chassis, **kw)
 
 

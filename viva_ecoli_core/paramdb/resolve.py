@@ -139,7 +139,11 @@ def _validate_thin_base(db_dir: Path) -> None:
             f"but {absent} are missing. Rebuild the DB.")
     want = ref.get("base_chassis_sha256")
     chassis = base / "chassis.pkl"
-    if want and chassis.exists() and overlay.file_sha256(chassis) != want:
+    if want and not chassis.exists():
+        raise ParamDBMissingBase(
+            f"thin DB {db_dir} records a base chassis sha but {chassis} is missing. "
+            "Rebuild the DB.")
+    if want and overlay.file_sha256(chassis) != want:
         raise ParamDBMissingBase(
             f"base chassis {chassis} does not match the sha256 recorded by "
             f"thin DB {db_dir}. Rebuild the DB.")
