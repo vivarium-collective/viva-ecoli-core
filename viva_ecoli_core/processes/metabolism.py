@@ -507,6 +507,10 @@ class Metabolism(Step):
 
 
     def initialize(self, config):
+        if self.parameters.get("include_ppgpp"):
+            raise NotImplementedError(
+                "include_ppgpp coupling was removed in the baseline compaction; "
+                "emitting include_ppgpp=True is unsupported")
 
         # Use information from the environment and sim
         self.get_import_constraints = partial(
