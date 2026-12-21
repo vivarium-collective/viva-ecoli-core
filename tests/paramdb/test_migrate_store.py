@@ -134,3 +134,43 @@ def test_cli_returns_1_on_failure(tmp_path, capsys):
 def test_cli_missing_store_returns_2(tmp_path, capsys):
     assert migrate.main([str(tmp_path / "nope")]) == 2
     assert "not a directory" in capsys.readouterr().err
+
+
+def test_migrate_store_refuses_when_locked(tmp_path):
+    import fcntl
+    store = _store(tmp_path)
+    a = _full(store, "fitA", "basal")
+    lockf = open(store / ".migrate.lock", "w")
+    try:
+        fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            migrate.migrate_store(store)
+        except migrate.MigrationLockedError:
+            pass
+        else:
+            raise AssertionError("expected MigrationLockedError")
+        assert migrate.main([str(store)]) == 3
+        assert migrate.classify_dir(a) == migrate.FULL
+    finally:
+        lockf.close()
+
+
+def test_cli_single_condition_reports_no_saving(tmp_path, capsys):
+    store = _store(tmp_path)
+    _full(store, "fitA", "basal")
+    assert migrate.main([str(store)]) == 0
+    out = capsys.readouterr().out
+    assert "No space saved now" in out and "FUTURE" in out
+
+
+def test_migrate_one_warns_on_env_mismatch(tmp_path):
+    store = _store(tmp_path)
+    d = _full(store, "not-a-content-key", "basal")
+    r = migrate.migrate_one(d, store)
+    assert r["env_mismatch"] is True
+    assert migrate.classify_dir(d) == migrate.THIN
+    store3 = tmp_path / "s3"
+    store3.mkdir()
+    _full(store3, "alsonot", "basal")
+    rep = migrate.migrate_store(store3)
+    assert rep.migrated == 1 and len(rep.warnings) == 1

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import shutil
@@ -10,7 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from viva_ecoli_core.paramdb import overlay, schema
-from viva_ecoli_core.paramdb.fingerprint import NEUTRALIZE_SEED, base_fit_key
+from viva_ecoli_core.paramdb.fingerprint import (NEUTRALIZE_SEED, base_fit_key,
+                                                 fit_content_key)
 from viva_ecoli_core.paramdb.overlay import BASE_REF_FILENAME
 
 # DirKind constants
@@ -56,7 +58,8 @@ def migrate_one(full_dir, store_root, *, keep_backup: bool = False) -> dict:
     """Convert one FULL cache dir to base + thin overlay with a crash-safe swap.
 
     Verification errors from ``split_to_base_overlay`` propagate; the original
-    is untouched in that case.
+    is untouched in that case. ``env_mismatch`` is True when the dir name is not
+    this env's ``fit_content_key`` (future builds here won't reuse the base).
     """
     full_dir = Path(full_dir)
     store_root = Path(store_root)
@@ -66,6 +69,7 @@ def migrate_one(full_dir, store_root, *, keep_backup: bool = False) -> dict:
     with open(full_dir / overlay.META_FILENAME, encoding="utf-8") as fh:
         build_params = json.load(fh)["build"]
     base_key = base_fit_key(build_params, neutralize_seed=NEUTRALIZE_SEED)
+    env_mismatch = fit_content_key(build_params) != fit_key
 
     tmp = store_root / TMP_DIRNAME / fit_key
     if tmp.exists():
@@ -91,10 +95,11 @@ def migrate_one(full_dir, store_root, *, keep_backup: bool = False) -> dict:
             os.rename(backup, full_dir)
         raise
     if not keep_backup:
-        shutil.rmtree(backup)
+        shutil.rmtree(backup, ignore_errors=True)
     return {"fit_key": fit_key, "base_key": base_key,
             "bytes_before": bytes_before, "bytes_after": bytes_after,
-            "freed": bytes_before - bytes_after}
+            "freed": bytes_before - bytes_after,
+            "env_mismatch": env_mismatch}
 
 
 def recover_interrupted(store_root) -> list[str]:
@@ -128,6 +133,14 @@ class MigrationReport:
     base_bytes: int = 0       # bytes of the distinct shared base dirs
     net_freed: int = 0        # total_freed - base_bytes
     failures: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+
+
+class MigrationLockedError(RuntimeError):
+    """Another migrator holds ``<store_root>/.migrate.lock``."""
+
+
+LOCK_FILENAME = ".migrate.lock"
 
 
 def _heavy_bytes(d: Path) -> int:
@@ -142,8 +155,8 @@ def _heavy_bytes(d: Path) -> int:
     return total
 
 
-def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = False,
-                  verbose: bool = False) -> MigrationReport:
+def _migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = False,
+                   verbose: bool = False) -> MigrationReport:
     """Migrate every FULL dir directly under ``store_root`` (fail-closed per dir).
 
     ``net_freed`` is approximate: a real run counts pre-existing bases in
@@ -197,6 +210,10 @@ def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = Fals
             rep.migrated += 1
             rep.total_freed += r["freed"]
             base_keys[r["base_key"]] = None
+            if r["env_mismatch"]:
+                rep.warnings.append(
+                    f"{child.name}: dir name != fit_content_key in this env; "
+                    f"future builds here will not reuse its migrated base")
             if verbose:
                 print(f"migrated {child.name} -> base {r['base_key']} (freed {r['freed']})")
     if not dry_run:
@@ -209,9 +226,33 @@ def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = Fals
     return rep
 
 
+def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = False,
+                  verbose: bool = False) -> MigrationReport:
+    """Run :func:`_migrate_store` under an exclusive non-blocking store lock.
+
+    Raises :class:`MigrationLockedError` if another migrator holds the lock.
+    Dry-run is read-only and takes no lock.
+    """
+    kw = dict(dry_run=dry_run, keep_backup=keep_backup, verbose=verbose)
+    if dry_run:
+        return _migrate_store(store_root, **kw)
+    lockf = open(Path(store_root) / LOCK_FILENAME, "a")  # "a": no mtime churn
+    try:
+        try:
+            fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise MigrationLockedError(
+                f"another migrator holds {Path(store_root) / LOCK_FILENAME}") from exc
+        return _migrate_store(store_root, **kw)
+    finally:
+        lockf.close()   # closing the fd releases the flock
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
-        description="Migrate full param-DB cache dirs to shared base + thin overlay.")
+        description="Migrate full param-DB cache dirs to shared base + thin overlay. "
+                    "Run only when no simulation build is writing this store "
+                    "(single-process; not safe against concurrent builds).")
     ap.add_argument("store_root")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--keep-backup", action="store_true")
@@ -220,8 +261,12 @@ def main(argv=None) -> int:
     if not Path(a.store_root).is_dir():
         print(f"error: store_root is not a directory: {a.store_root}", file=sys.stderr)
         return 2
-    rep = migrate_store(a.store_root, dry_run=a.dry_run,
-                        keep_backup=a.keep_backup, verbose=a.verbose)
+    try:
+        rep = migrate_store(a.store_root, dry_run=a.dry_run,
+                            keep_backup=a.keep_backup, verbose=a.verbose)
+    except MigrationLockedError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
     mb = 1024 * 1024
     print(f"{'DRY-RUN ' if a.dry_run else ''}migrated={rep.migrated} "
           f"skipped_thin={rep.skipped_thin} skipped_base={rep.skipped_base} "
@@ -230,6 +275,11 @@ def main(argv=None) -> int:
           f"net_freed={rep.net_freed / mb:.2f}MB")
     for name, why in rep.failures:
         print(f"  FAILED {name}: {why}")
+    for w in rep.warnings:
+        print(f"  WARNING {w}")
+    if not a.dry_run and rep.migrated > 0 and rep.net_freed <= 0:
+        print("No space saved now: a lone condition can't share a base; dirs were "
+              "converted to base+thin so FUTURE conditions/seeds reuse the shared base.")
     return 0 if rep.failed == 0 else 1
 
 
