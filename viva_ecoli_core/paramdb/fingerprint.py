@@ -311,16 +311,23 @@ def _provenance_identity() -> tuple[tuple[str, str | None], ...]:
     return (("commit", prov.get("commit")),)
 
 
-def fit_content_key(build_params: dict, *,
-                    tool_versions: dict | None = None,
-                    sources_identity: dict | None = None) -> str:
-    """Stable content key over everything that determines the fit numbers.
+#: Whether the shared base may neutralize ``seed``. Sound (verified by code
+#: inspection): build_params ``seed`` is consumed ONLY at parca
+#: step_10_write_sim_input (save_sim_input/materialize_param_db ->
+#: initial_conditions.RandomState(seed)), i.e. it parameterizes only
+#: initial_state.json. The fit that produces sim_data (steps 01-09;
+#: step_05_fit_condition uses a LOCAL ``for seed in range(N_SEEDS)`` loop
+#: independent of build_params seed) does not consume it, so parameters.duckdb
+#: and chassis.pkl are seed-invariant. The runtime probe and the downstream
+#: base-match assert are belt-and-suspenders, not the proof.
+NEUTRALIZE_SEED: bool = True
 
-    See the module docstring for the five composed components. ``tool_versions``
-    defaults to :func:`cache_version.probe_context`; ``sources_identity``
-    defaults to the installed ecoli-sources version. The returned hex digest is
-    deterministic and independent of dict key order.
-    """
+_BASE_SENTINEL = "__BASE__"
+
+
+def _content_key(fit_params: dict, tool_versions: dict | None,
+                 sources_identity: dict | None) -> str:
+    """Shared hashing for :func:`fit_content_key` and :func:`base_fit_key`."""
     if tool_versions is None:
         tool_versions = probe_context()
     if sources_identity is None:
@@ -334,11 +341,43 @@ def fit_content_key(build_params: dict, *,
     agg.update(b"\nsources_identity\n")
     agg.update(json.dumps(src_identity, sort_keys=True, default=str).encode())
     agg.update(b"\nfit_params\n")
-    agg.update(json.dumps(_extract_fit_params(build_params),
-                          sort_keys=True, default=str).encode())
+    agg.update(json.dumps(fit_params, sort_keys=True, default=str).encode())
     agg.update(b"\ntool_versions\n")
     agg.update(json.dumps(tool_versions, sort_keys=True, default=str).encode())
     agg.update(b"\nprovenance\n")
     agg.update(json.dumps(dict(_provenance_identity()),
                           sort_keys=True, default=str).encode())
     return agg.hexdigest()
+
+
+def fit_content_key(build_params: dict, *,
+                    tool_versions: dict | None = None,
+                    sources_identity: dict | None = None) -> str:
+    """Stable content key over everything that determines the fit numbers.
+
+    See the module docstring for the five composed components. ``tool_versions``
+    defaults to :func:`cache_version.probe_context`; ``sources_identity``
+    defaults to the installed ecoli-sources version. The returned hex digest is
+    deterministic and independent of dict key order.
+    """
+    return _content_key(_extract_fit_params(build_params),
+                        tool_versions, sources_identity)
+
+
+def base_fit_key(build_params: dict, *,
+                 tool_versions: dict | None = None,
+                 sources_identity: dict | None = None,
+                 neutralize_seed: bool = NEUTRALIZE_SEED) -> str:
+    """Neutralized content key naming the base directory shared by conditions
+    (and seeds, if ``neutralize_seed``) of one fit.
+
+    ``condition`` and ``fixed_media`` are always neutralized; ``seed`` only when
+    ``neutralize_seed``. ``n_seeds``/``env_n_seeds`` define the fit population
+    and are kept.
+    """
+    fp = _extract_fit_params(build_params)
+    fp["condition"] = _BASE_SENTINEL
+    fp["fixed_media"] = _BASE_SENTINEL
+    if neutralize_seed:
+        fp["seed"] = 0
+    return _content_key(fp, tool_versions, sources_identity)
