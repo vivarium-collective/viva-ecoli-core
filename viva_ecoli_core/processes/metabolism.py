@@ -41,11 +41,6 @@ The conversion constants defined at module level:
     - CONC_UNITS = mmol/L  (concentration)
     - GDCW_BASIS = mmol/g/h  (FBA flux basis)
 
-**ppGpp regulation** (optional)
-
-When include_ppgpp=True, ppGpp concentration reduces the growth rate
-objective, coupling transcriptional regulation to metabolic capacity.
-
 **Kinetic constraints** (optional)
 
 When USE_KINETICS=True, amino acid supply rates from polypeptide
@@ -68,7 +63,6 @@ from functools import partial
 
 from viva_ecoli_core.library.external_state import exchange_data_from_media, get_import_constraints
 from viva_ecoli_core.library.getter import get_masses
-from viva_ecoli_core.library.growth_rate import get_ppGpp_conc
 from viva_ecoli_core.library.mass import get_biomass_as_concentrations
 from viva_ecoli_core.library.metabolism import (
     concentrations_based_on_nutrients,
@@ -326,7 +320,6 @@ class Metabolism(Step):
             "next_update_time": "Writes global_time + timestep for the next scheduled solve.",
         },
         config={
-            "include_ppgpp": "If True, add ppGpp as a homeostatic concentration target coupling regulation to the growth objective.",
             "use_trna_charging": "If True, update amino-acid concentration targets from tRNA-charging supply/demand each step.",
             "ngam": "Non-growth-associated maintenance ATP flux (mmol/g/h), pinned as the maintenance reaction bound.",
             "dark_atp": "Growth-associated maintenance ATP (mmol/g); GAM = dark_atp × cell_dry_mass_fraction.",
@@ -389,7 +382,6 @@ class Metabolism(Step):
         'get_ppGpp_conc': {'_type': 'node', '_default': {}},
         'import_constraint_threshold': {'_type': 'integer', '_default': 0},
         'imports': {'_type': 'map[node]', '_default': {}},
-        'include_ppgpp': {'_type': 'boolean', '_default': False},
         'media_id': {'_type': 'string', '_default': 'minimal'},
         'metabolism': {'_type': 'node', '_default': None},
         'ngam': {'_type': 'quantity[float,mmol/g/h]', '_default': 8.39},
@@ -521,7 +513,6 @@ class Metabolism(Step):
             get_import_constraints, self.parameters["get_import_constraints"])
         self.nutrientToDoublingTime = self.parameters["nutrientToDoublingTime"]
         self.use_trna_charging = self.parameters["use_trna_charging"]
-        self.include_ppgpp = self.parameters["include_ppgpp"]
         self.current_timeline = self.parameters["current_timeline"]
         self.media_id = self.parameters["media_id"]
         self.exchange_molecules = self.parameters["exchange_molecules"]
@@ -533,7 +524,6 @@ class Metabolism(Step):
         self.model = FluxBalanceAnalysisModel(
             self.parameters,
             timeline=self.current_timeline,
-            include_ppgpp=self.include_ppgpp,
         )
 
         self.nAvogadro = self.parameters["avogadro"]
@@ -583,8 +573,6 @@ class Metabolism(Step):
                 aa for aa in self.aa_names if aa not in self.aa_targets_not_updated
             ]
             update_molecules += list(self.linked_metabolites.keys())
-        if self.include_ppgpp:
-            update_molecules += [self.model.ppgpp_id]
         self.conc_update_molecules = sorted(update_molecules)
 
         self.aa_exchange_names = self.parameters["aa_exchange_names"]
@@ -920,22 +908,17 @@ class Metabolism(Step):
         doubling_time = self.nutrientToDoublingTime.get(
             current_media_id, self.nutrientToDoublingTime[self.media_id]
         )
-        # getBiomassAsConcentrations / getppGppConc are upstream Unum-native;
+        # getBiomassAsConcentrations is upstream Unum-native;
         # they accept and return Unum quantities. Keep them Unum through the
         # merge below; a single fused conversion at the end goes Unum →
         # magnitude without building 60+ transient pint.Quantity objects.
-        if self.include_ppgpp:
-            conc_updates = self.model.getBiomassAsConcentrations(doubling_time)
-            conc_updates[self.model.ppgpp_id] = self.model.getppGppConc(
-                doubling_time)
-        else:
-            rp_ratio = (
-                states["listeners"]["mass"]["rna_mass"]
-                / states["listeners"]["mass"]["protein_mass"]
-            )
-            conc_updates = self.model.getBiomassAsConcentrations(
-                doubling_time, rp_ratio=rp_ratio
-            )
+        rp_ratio = (
+            states["listeners"]["mass"]["rna_mass"]
+            / states["listeners"]["mass"]["protein_mass"]
+        )
+        conc_updates = self.model.getBiomassAsConcentrations(
+            doubling_time, rp_ratio=rp_ratio
+        )
 
         if self.use_trna_charging:
             conc_updates.update(
@@ -1178,14 +1161,12 @@ class FluxBalanceAnalysisModel(object):
         self,
         parameters: dict[str, Any],
         timeline: tuple[tuple[int, str], ...],
-        include_ppgpp: bool = True,
     ):
         """
         Args:
             parameters: parameters from simulation data
             timeline: timeline for nutrient changes during simulation
                 (time of change, media ID), by default [(0.0, 'minimal')]
-            include_ppgpp: if True, ppGpp is included as a concentration target
         """
         nutrients = timeline[0][1]
 
@@ -1206,17 +1187,10 @@ class FluxBalanceAnalysisModel(object):
         self.getBiomassAsConcentrations = partial(
             get_biomass_as_concentrations, parameters["get_biomass_as_concentrations"])
 
-        # Include ppGpp concentration target in objective if not handled
-        # kinetically in other processes
-        self.ppgpp_id = parameters["ppgpp_id"]
-        self.getppGppConc = partial(get_ppGpp_conc, parameters["get_ppGpp_conc"])
-
         # go through all media in the timeline and add to metaboliteNames
         metaboliteNamesFromNutrients = set()
         conc_from_nutrients = partial(
             concentrations_based_on_nutrients, parameters["concentration_updates"])
-        if include_ppgpp:
-            metaboliteNamesFromNutrients.add(self.ppgpp_id)
         for time, media_id in timeline:
             exchanges = exchange_data_from_media(
                 parameters["exchange_data_from_media"], media_id)
@@ -1241,8 +1215,6 @@ class FluxBalanceAnalysisModel(object):
         )
         doubling_time = parameters["doubling_time"]
         conc_dict.update(self.getBiomassAsConcentrations(doubling_time))
-        if include_ppgpp:
-            conc_dict[self.ppgpp_id] = self.getppGppConc(doubling_time)
         self.homeostatic_objective = dict(
             (key, unum_to_pint(conc_dict[key]).to(CONC_UNITS).magnitude)
             for key in conc_dict
