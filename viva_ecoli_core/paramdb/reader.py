@@ -35,20 +35,23 @@ def thin_base_dir(db_dir) -> Path:
 
 
 def _thin_build_params(db_dir) -> dict:
-    """Build params recorded by a thin dir: ``cache_version.json`` ``build_params``
-    if present (legacy/bundle path), else ``meta.json`` ``build`` (always written
-    by ``materialize_param_db``)."""
+    """Build params recorded by a thin dir, merged from BOTH sources so a field
+    (e.g. ``condition``) present in either is never lost: ``meta.json`` ``build``
+    (always written by ``materialize_param_db``) as the base, overlaid by any
+    non-None ``cache_version.json`` ``build_params`` (legacy/bundle path)."""
     db_dir = Path(db_dir)
-    cv = db_dir / "cache_version.json"
-    if cv.exists():
-        bp = json.loads(cv.read_text()).get("build_params")
-        if bp:
-            return bp
+    out: dict = {}
     meta = db_dir / "meta.json"
     if meta.exists():
         b = json.loads(meta.read_text()).get("build")
-        return b if isinstance(b, dict) else {}
-    return {}
+        if isinstance(b, dict):
+            out.update(b)
+    cv = db_dir / "cache_version.json"
+    if cv.exists():
+        bp = json.loads(cv.read_text()).get("build_params")
+        if isinstance(bp, dict):
+            out.update({k: v for k, v in bp.items() if v is not None})
+    return out
 
 
 def resolve_chassis(db_dir):
@@ -165,7 +168,6 @@ class ParamDBReader:
         for r in ov_rows:
             ov_by_cfg.setdefault(r[ci], {})[r[ni]] = r
         out = []
-        seen: dict[str, set] = {}
         for r in base_rows:
             mode = modes.get(r[ci])
             if mode is None:
