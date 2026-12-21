@@ -868,20 +868,12 @@ def _get_step_config(
     core,
     process_cache=None,
     master_seed=0,
-    transcript_initiation_mode: str | None = None,
-    polypeptide_initiation_mode: str | None = None,
 ):
     """Get (instance, topology, edge_type[, in_topo, out_topo]) for a step.
 
     master_seed: investigation-level seed; per-process seeds are derived via
     _derive_process_seed(master_seed, base_name) so each stochastic process
     gets a distinct, reproducible seed across an ensemble.
-
-    transcript_initiation_mode / polypeptide_initiation_mode: Phase-2 opt-in
-    for the respective Process's jump-process kinetics. ``"discrete"``
-    (default) → legacy multinomial sampling; ``"poisson"`` → per-target
-    Poisson tau-leap. See the respective ``pdmp_initiation_mode`` config
-    on each Process.
     """
     if process_cache is None:
         process_cache = {}
@@ -967,22 +959,6 @@ def _get_step_config(
     if isinstance(config, dict) and "seed" in config:
         config["seed"] = _derive_process_seed(master_seed, base_name)
 
-    # Phase-2: thread {transcript,polypeptide}_initiation_mode overrides
-    # into the ParCa-generated config so each Process's initialize()
-    # picks up the jump-process mode.
-    if (
-        transcript_initiation_mode
-        and isinstance(config, dict)
-        and base_name == 'ecoli-transcript-initiation'
-    ):
-        config["pdmp_initiation_mode"] = transcript_initiation_mode
-    if (
-        polypeptide_initiation_mode
-        and isinstance(config, dict)
-        and base_name == 'ecoli-polypeptide-initiation'
-    ):
-        config["pdmp_initiation_mode"] = polypeptide_initiation_mode
-
     if kind in ('requester', 'evolver'):
         return _wire_partitioned_step(
             kind, step_cls, base_name, config, core, process_cache)
@@ -1024,8 +1000,6 @@ def _build_batch_document(
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
     exchange_flux_basis: str | None = None,
-    transcript_initiation_mode: str = "discrete",
-    polypeptide_initiation_mode: str = "discrete",
     initial_carry_state_path: str = "",
     initial_generation_index: int = 0,
     daughter_state_out_path: str = "",
@@ -1118,8 +1092,6 @@ def _build_batch_document(
         "mass_conservation": bool(mass_conservation),
         "exchange_fluxes": dict(exchange_fluxes or {}),
         "exchange_flux_basis": exchange_flux_basis or "",
-        "transcript_initiation_mode": transcript_initiation_mode or "discrete",
-        "polypeptide_initiation_mode": polypeptide_initiation_mode or "discrete",
         "initial_carry_state_path": initial_carry_state_path,
         "initial_generation_index": int(initial_generation_index),
         "daughter_state_out_path": daughter_state_out_path,
@@ -1310,25 +1282,6 @@ WCM_PARAMETERS = {
                            "the wrong reference condition. Default 'basal' "
                            "for back-compat with match_simdata callers that "
                            "predate per-config condition threading (Task 4).",
-        },
-        "transcript_initiation_mode": {
-            "type": "string", "default": "discrete",
-            "description": (
-                "Phase-2 jump-process opt-in for transcription initiation. "
-                "'discrete' (default, legacy): multinomial event distribution "
-                "with exact Σ N_i = n_target. 'poisson': per-promoter "
-                "Poisson(n_target · p_i) tau-leap."
-            ),
-        },
-        "polypeptide_initiation_mode": {
-            "type": "string", "default": "discrete",
-            "description": (
-                "Phase-2 jump-process opt-in for translation initiation. "
-                "Same dispatch as transcript_initiation_mode but for "
-                "PolypeptideInitiation; ribosome activation per protein "
-                "becomes per-protein Poisson(n_target · p_i) tau-leap "
-                "instead of one global multinomial draw."
-            ),
         },
         "config_overrides": {
             "type": "map",
@@ -1637,7 +1590,6 @@ _BATCH_FORWARDED_PARAMETERS = frozenset({
     # with the same biology as the single-cell path (audit fix).
     "injected_processes", "features",
     "supercoiling", "mass_conservation", "exchange_fluxes", "exchange_flux_basis",
-    "transcript_initiation_mode", "polypeptide_initiation_mode",
     # cmp-04: per-cell build kwarg, forwarded so every generation of a multigen
     # comparison lineage emits the trigger quantities consistently.
     "emit_replication_trigger",
@@ -1743,8 +1695,6 @@ def baseline(
     carbon_exhaustion_arrest: bool = False,
     match_simdata: str | None = None,
     match_condition: str = "basal",
-    transcript_initiation_mode: str = "discrete",
-    polypeptide_initiation_mode: str = "discrete",
     config_overrides: dict | None = None,
     knockouts: list[str] | None = None,
     media: str = "minimal",
@@ -1810,11 +1760,6 @@ def baseline(
             (Task 4's materializer sets this to the same condition it drives
             on the reference `vecoli` composite); defaults to "basal" for
             back-compat.
-        transcript_initiation_mode: Phase-2 opt-in for the PDMP transcript
-            initiation dispatch — ``discrete`` (default) or the piecewise-
-            deterministic mode.
-        polypeptide_initiation_mode: same dispatch as
-            ``transcript_initiation_mode`` but for polypeptide initiation.
         config_overrides: declarative '<process>.<key>': value config patches
             (variants), applied on top of any knockout patch.
         knockouts: genes to knock out at the translation level (EcoCyc gene ids
@@ -2003,8 +1948,6 @@ def baseline(
             supercoiling=supercoiling, mass_conservation=mass_conservation,
             exchange_fluxes=exchange_fluxes,
             exchange_flux_basis=exchange_flux_basis,
-            transcript_initiation_mode=transcript_initiation_mode,
-            polypeptide_initiation_mode=polypeptide_initiation_mode,
             initial_carry_state_path=initial_carry_state_path,
             initial_generation_index=initial_generation_index,
             daughter_state_out_path=daughter_state_out_path)
@@ -2404,8 +2347,6 @@ def baseline(
         for step_name in flow_order:
             config = _get_step_config(
                 loader, step_name, core, _process_cache, master_seed=seed,
-                transcript_initiation_mode=transcript_initiation_mode,
-                polypeptide_initiation_mode=polypeptide_initiation_mode,
             )
             if config is not None:
                 if len(config) == 5:
