@@ -732,10 +732,6 @@ def _get_step_config(
     from viva_ecoli_core.processes.two_component_system import TwoComponentSystem
     from viva_ecoli_core.processes.rna_maturation import RnaMaturation
     from viva_ecoli_core.processes.complexation import Complexation
-    from viva_ecoli_core.steps.dnaa_box_binding import DnaABoxBinding
-    from viva_ecoli_core.steps.rida import Rida
-    from viva_ecoli_core.steps.ddah import Ddah
-    from viva_ecoli_core.steps.dars import Dars
     from viva_ecoli_core.processes.protein_degradation import ProteinDegradation
     from viva_ecoli_core.processes.transcript_initiation import TranscriptInitiation
     from viva_ecoli_core.processes.polypeptide_initiation import PolypeptideInitiation
@@ -789,76 +785,6 @@ def _get_step_config(
             except (KeyError, AttributeError):
                 pass
         instance = _make_instance(CountsDeriver, merged_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-3 Phase 2: DnaA-box binding step. No ParCa-generated config — built
-    # from class defaults + cell_density / n_avogadro from the equilibrium
-    # config + bulk_mass_data / submass_indices from tf_binding (used to
-    # update DnaA_box.massDiff_* when DnaA moves bulk → bound).
-    if step_name == 'dnaa-box-binding':
-        try:
-            eq_cfg = loader.get_config_by_name('ecoli-equilibrium') or {}
-        except (KeyError, AttributeError):
-            eq_cfg = {}
-        try:
-            tf_cfg = loader.get_config_by_name('ecoli-tf-binding') or {}
-        except (KeyError, AttributeError):
-            tf_cfg = {}
-        dnaa_cfg = {
-            'cell_density': eq_cfg.get('cell_density', 1100.0),
-            'n_avogadro': eq_cfg.get('n_avogadro', 6.02214076e23),
-            'seed': _derive_process_seed(master_seed, 'dnaa-box-binding'),
-            'time_step': 1,
-            'bulk_mass_data': tf_cfg.get('bulk_mass_data'),
-            'bulk_molecule_ids': tf_cfg.get('bulk_molecule_ids'),
-            'submass_indices': tf_cfg.get('submass_indices'),
-        }
-        instance = _make_instance(DnaABoxBinding, dnaa_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-5: RIDA — replisome-coupled DnaA-ATP inactivation. No ParCa config;
-    # built from class defaults. rate_multiplier=0.0 gives the rida-knockout
-    # variant (set via env RIDA_RATE_MULTIPLIER for the knockout sweep).
-    if step_name == 'rida':
-        rida_cfg = {
-            'rate_multiplier': float(os.environ.get('RIDA_RATE_MULTIPLIER', '1.0')),
-            'seed': _derive_process_seed(master_seed, 'rida'),
-            'time_step': 1,
-        }
-        instance = _make_instance(Rida, rida_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-5: DDAH — datA-locus-coupled DnaA-ATP hydrolysis.
-    if step_name == 'ddah':
-        ddah_cfg = {
-            'rate_multiplier': float(os.environ.get('DDAH_RATE_MULTIPLIER', '1.0')),
-            'seed': _derive_process_seed(master_seed, 'ddah'),
-            'time_step': 1,
-        }
-        instance = _make_instance(Ddah, ddah_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-5: DARS1/DARS2 — locus-copy-number-coupled DnaA reactivation.
-    if step_name == 'dars':
-        dars_cfg = {
-            'dars1_multiplier': float(os.environ.get('DARS1_RATE_MULTIPLIER', '1.0')),
-            'dars2_multiplier': float(os.environ.get('DARS2_RATE_MULTIPLIER', '1.0')),
-            'seed': _derive_process_seed(master_seed, 'dars'),
-            'time_step': 1,
-        }
-        instance = _make_instance(Dars, dars_cfg, core)
         topology = getattr(instance, 'topology', {})
         if callable(topology):
             topology = topology()

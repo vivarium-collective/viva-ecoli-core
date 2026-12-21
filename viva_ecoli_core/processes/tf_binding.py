@@ -197,7 +197,6 @@ class TfBinding(Step):
         'rna_ids': 'list[string]',
         'seed': {'_type': 'integer', '_default': 0},
         'submass_indices': 'map[integer]',
-        'submass_to_idx': {'_type': 'map[integer]', '_default': {}},
         'tf_ids': 'list[string]',
         'tf_to_tf_type': 'map[string]',
         'tf_to_unbound': {'_type': 'map[string]', '_default': {}},

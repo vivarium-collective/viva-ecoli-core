@@ -250,7 +250,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'KI_SpoT': {'_type': 'float', '_default': 20.0},
         'KMaa': {'_type': 'float', '_default': 100.0},
         'KMtf': {'_type': 'float', '_default': 1.0},
-        'aaNames': {'_type': 'list[string]', '_default': []},
         'aaWeightsIncorporated': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'aa_enzymes': {'_type': 'list[string]', '_default': []},
         'aa_exchange_names': {'_type': 'list[string]', '_default': []},
@@ -276,7 +275,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'get_pathway_enzyme_counts_per_aa': {'_type': 'node', '_default': {}},
         'gtpPerElongation': {'_type': 'float', '_default': 4.2},
         'import_constraint_threshold': {'_type': 'float', '_default': 0},
-        'import_threshold': {'_type': 'float', '_default': 1e-05},
         'kS': {'_type': 'float', '_default': 100.0},
         'k_RelA': {'_type': 'float', '_default': 75.0},
         'k_SpoT_deg': {'_type': 'float', '_default': 0.23},
@@ -287,9 +285,7 @@ class BasePolypeptideElongation(PartitionedProcess):
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'next_aa_pad': {'_type': 'integer', '_default': 1},
         'ppgpp': {'_type': 'string', '_default': 'ppGpp'},
-        'ppgpp_degradation_reaction': {'_type': 'string', '_default': 'PPGPPSYN-RXN'},
         'ppgpp_reaction_metabolites': {'_type': 'list[string]', '_default': []},
-        'ppgpp_reaction_names': {'_type': 'list[string]', '_default': []},
         'ppgpp_reaction_stoich': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         # ppgpp_gtp_brake toggle (grc-05/06): scale k_RelA by (KI/(KI+[ppGpp]))^H to emulate
         # the missing GTP-depletion brake. Default OFF -> prior behavior. See
@@ -298,7 +294,6 @@ class BasePolypeptideElongation(PartitionedProcess):
         'ppgpp_gtp_brake': {'_type': 'boolean', '_default': False},
         'gtp_brake_ki': {'_type': 'float', '_default': 90.0},
         'gtp_brake_h': {'_type': 'float', '_default': 1.0},
-        'ppgpp_synthesis_reaction': {'_type': 'string', '_default': 'GDPPYPHOSKIN-RXN'},
         'proteinIds': {'_type': 'array[string]', '_default': np.array([], dtype=float)},
         'proteinLengths': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'proteinSequences': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
@@ -350,7 +345,6 @@ class BasePolypeptideElongation(PartitionedProcess):
 
         # Amino acid supply calculations
         self.translation_aa_supply = self.parameters["translation_aa_supply"]
-        self.import_threshold = self.parameters["import_threshold"]
 
         # Pre-strip the per-media supply rates to plain numpy arrays in
         # mol/(fg·s). The original schema declares them as Quantities in
@@ -385,7 +379,6 @@ class BasePolypeptideElongation(PartitionedProcess):
 
         # Elongation-model parameters (formerly BaseElongationModel.__init__)
         self.basal_elongation_rate = self.parameters["basal_elongation_rate"]
-        self.ribosomeElongationRateDict = self.parameters["ribosomeElongationRateDict"]
 
         # Growth associated maintenance energy requirements for elongations.
         # Base/Supply do NOT model charging, so they add +2 to account for ATP

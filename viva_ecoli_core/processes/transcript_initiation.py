@@ -47,7 +47,6 @@ import os
 
 import numpy as np
 import scipy.sparse
-import matplotlib.pyplot as plt
 from typing import cast
 
 # simulate_process removed
@@ -347,7 +346,6 @@ class TranscriptInitiation(Step):
     topology = TOPOLOGY
 
     config_schema = {
-        'active_rnap_foorprint_size': {'_type': 'integer', '_default': 1},
         'active_rnap_footprint_size': {'_type': 'quantity[nt]', '_default': 24.0},
         'attenuated_rna_indices': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'attenuation_adjustments': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
