@@ -49,6 +49,9 @@ __all__ = [
     "save_cache",
     "save_sim_input",
     "StaleCacheError",
+    "cache_fixed_media",
+    "resolve_media",
+    "assert_media_applied",
 ]
 
 
@@ -82,6 +85,35 @@ def cache_fixed_media(cache_dir: str) -> str | None:
     except (OSError, ValueError):
         pass
     return None
+
+
+DEFAULT_MEDIA = "minimal"
+
+
+def resolve_media(cache_dir: str, media: str | None = DEFAULT_MEDIA) -> str | None:
+    """The medium a build should run on: explicit caller medium > cache's own > default.
+
+    ``media`` of ``None``/``""``/the ``"minimal"`` default means "caller did not
+    choose", so the cache's recorded medium (:func:`cache_fixed_media`) applies; a
+    generic cache (None) leaves ``media`` unchanged. Any other value is an explicit
+    caller choice and wins. Ports v2ecoli #1034 (which always passed the cache's
+    medium); here the explicit-override path is preserved.
+    """
+    if media and media != DEFAULT_MEDIA:
+        return media
+    return cache_fixed_media(cache_dir) or media
+
+
+def assert_media_applied(built_media, expected_media) -> None:
+    """Post-build guard: raise if the built composite's media_id != the intended one.
+
+    ``expected_media`` of None/"" (nothing intended) is a no-op. Makes the
+    all-glucose-minimal confound (#1034) impossible to regress silently.
+    """
+    if expected_media and built_media != expected_media:
+        raise ValueError(
+            f"media guard: intended media={expected_media!r} but built composite "
+            f"media_id={built_media!r} - media not applied")
 
 
 def register_ecoli_core(core):

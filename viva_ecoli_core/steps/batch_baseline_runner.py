@@ -29,6 +29,7 @@ import os
 import re
 from typing import Any, Callable
 
+from viva_ecoli_core.core import resolve_media
 from viva_ecoli_core.steps.base import V2Step as Step
 from viva_ecoli_core.workflow.lineage import DEFAULT_MAX_DURATION_PER_GEN, _warn_static
 
@@ -323,6 +324,7 @@ def build_workflow_config(
             analyses, n_seeds=n_seeds, n_generations=n_generations,
             single_daughters=single_daughters, variants=variants),
     }
+    media = resolve_media(cache_dir, media)
     if media and media != "minimal":
         # Threaded to every per-seed baseline() build (see LineageProcess); a
         # lightweight in-cache media shift applied panel-wide across the sweep.
