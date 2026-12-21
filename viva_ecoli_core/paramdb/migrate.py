@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -143,7 +144,11 @@ def _heavy_bytes(d: Path) -> int:
 
 def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = False,
                   verbose: bool = False) -> MigrationReport:
-    """Migrate every FULL dir directly under ``store_root`` (fail-closed per dir)."""
+    """Migrate every FULL dir directly under ``store_root`` (fail-closed per dir).
+
+    ``net_freed`` is approximate: a real run counts pre-existing bases in
+    ``base_bytes``; dry-run assumes a new base per key and cannot detect collisions.
+    """
     store_root = Path(store_root)
     rep = MigrationReport()
     if not dry_run:
@@ -154,7 +159,12 @@ def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = Fals
         if (not child.is_dir() or child.name == TMP_DIRNAME
                 or child.name.endswith(BACKUP_SUFFIX)):
             continue
-        kind = classify_dir(child)
+        try:
+            kind = classify_dir(child)
+        except Exception as exc:
+            rep.failed += 1
+            rep.failures.append((child.name, repr(exc)))
+            continue
         if kind == THIN:
             rep.skipped_thin += 1
         elif kind == BASE:
@@ -189,6 +199,8 @@ def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = Fals
             base_keys[r["base_key"]] = None
             if verbose:
                 print(f"migrated {child.name} -> base {r['base_key']} (freed {r['freed']})")
+    if not dry_run:
+        shutil.rmtree(store_root / TMP_DIRNAME, ignore_errors=True)
     if dry_run:
         rep.base_bytes = sum(dry_base_sizes.values())
     else:
@@ -205,6 +217,9 @@ def main(argv=None) -> int:
     ap.add_argument("--keep-backup", action="store_true")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args(argv)
+    if not Path(a.store_root).is_dir():
+        print(f"error: store_root is not a directory: {a.store_root}", file=sys.stderr)
+        return 2
     rep = migrate_store(a.store_root, dry_run=a.dry_run,
                         keep_backup=a.keep_backup, verbose=a.verbose)
     mb = 1024 * 1024

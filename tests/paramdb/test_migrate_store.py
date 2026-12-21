@@ -23,6 +23,15 @@ def _store(tmp_path):
     return store
 
 
+def _snap(store):
+    out = {}
+    for p in store.rglob("*"):
+        if p.is_file():
+            st = p.stat()
+            out[str(p.relative_to(store))] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
 def test_two_conditions_share_one_base(tmp_path):
     store = _store(tmp_path)
     a = _full(store, "fitA", "basal")
@@ -36,7 +45,7 @@ def test_two_conditions_share_one_base(tmp_path):
     for d in (a, b):
         ref = json.loads((d / BASE_REF_FILENAME).read_text())
         assert bases[0].name in json.dumps(ref)
-    assert rep.base_bytes > 0
+    assert rep.base_bytes == migrate._dir_bytes(bases[0]) > 0
     assert rep.net_freed == rep.total_freed - rep.base_bytes
 
 
@@ -46,7 +55,9 @@ def test_idempotent_rerun_is_noop(tmp_path):
     b = _full(store, "fitB", "glucose")
     migrate.migrate_store(store)
     m = {d: d.stat().st_mtime_ns for d in (a, b)}
+    snap = _snap(store)
     rep = migrate.migrate_store(store)
+    assert _snap(store) == snap
     assert rep.migrated == 0 and rep.failed == 0
     assert rep.skipped_thin == 2
     assert {d: d.stat().st_mtime_ns for d in (a, b)} == m
@@ -62,16 +73,47 @@ def test_dry_run_changes_nothing(tmp_path):
     assert sorted(p.name for p in store.iterdir()) == ["fitA", "fitB"]
     assert rep.total_freed > 0 and rep.net_freed < rep.total_freed
     assert rep.migrated == 0
+    # two conditions share ONE projected base: counted once, not twice
+    assert rep.net_freed == rep.total_freed - migrate._heavy_bytes(a)
+    assert rep.base_bytes == migrate._heavy_bytes(a)
 
 
-def test_collision_fails_loud(tmp_path):
+def test_dry_run_leaves_scratch_untouched(tmp_path):
+    store = _store(tmp_path)
+    a = _full(store, "fitA", "basal")
+    b = _full(store, "fitB", "glucose")
+    stale = _full(store, "zzz.migrating", "basal")
+    tmpk = store / ".migrate-tmp" / "k"
+    tmpk.mkdir(parents=True)
+    (tmpk / "x").write_text("x")
+    before = _snap(store)
+    expected = migrate._heavy_bytes(a) + migrate._heavy_bytes(b)
+    rep = migrate.migrate_store(store, dry_run=True)
+    assert _snap(store) == before
+    assert stale.is_dir() and tmpk.is_dir()
+    assert sorted(p.name for p in store.iterdir()) == [".migrate-tmp", "fitA", "fitB", "zzz.migrating"]
+    assert migrate.classify_dir(a) == migrate.FULL == migrate.classify_dir(b)
+    assert rep.skipped_other == 0 and rep.failed == 0
+    assert rep.total_freed == expected
+
+
+def _collision_store(tmp_path):
     store = _store(tmp_path)
     a = _full(store, "fitA", "basal")
     bad = pickle.dumps(types.SimpleNamespace(condition="x", d=1))
     b = _full(store, "fitB", "glucose", chassis=bad)
+    c = _full(store, "fitC", "acetate")
+    return store, a, b, c
+
+
+def test_collision_fails_loud(tmp_path):
+    store, a, b, c = _collision_store(tmp_path)
     rep = migrate.migrate_store(store)
-    assert rep.failed == 1 and rep.migrated == 1
+    assert rep.failed == 1 and rep.migrated == 2
     assert rep.failures[0][0] == "fitB"
+    assert "BaseArtifactMismatch" in rep.failures[0][1]
+    assert migrate.classify_dir(c) == migrate.THIN
+    assert not (store / ".migrate-tmp").exists()
     assert migrate.classify_dir(a) == migrate.THIN
     assert migrate.classify_dir(b) == migrate.FULL
 
@@ -81,3 +123,14 @@ def test_cli_dry_run_exit_zero(tmp_path, capsys):
     _full(store, "fitA")
     assert migrate.main([str(store), "--dry-run"]) == 0
     assert "net_freed" in capsys.readouterr().out
+
+
+def test_cli_returns_1_on_failure(tmp_path, capsys):
+    store, *_ = _collision_store(tmp_path)
+    assert migrate.main([str(store)]) == 1
+    assert "fitB" in capsys.readouterr().out
+
+
+def test_cli_missing_store_returns_2(tmp_path, capsys):
+    assert migrate.main([str(tmp_path / "nope")]) == 2
+    assert "not a directory" in capsys.readouterr().err
