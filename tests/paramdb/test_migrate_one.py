@@ -83,3 +83,49 @@ def test_recover_before_second_rename(tmp_path):
     assert migrate.classify_dir(d) == migrate.FULL
     assert rec == ["fitC"]
     assert not (store / ".migrate-tmp").exists()
+
+
+def test_c_rename_failure_rolls_back(tmp_path, monkeypatch):
+    import pytest
+    store = tmp_path / "store"
+    store.mkdir()
+    d = _full(store, "fitR")
+    real = os.rename
+
+    def flaky(src, dst, *a, **k):
+        if Path(dst) == d and ".migrate-tmp" in str(src):   # step (c)
+            raise OSError("boom")
+        return real(src, dst, *a, **k)
+
+    monkeypatch.setattr(os, "rename", flaky)
+    with pytest.raises(OSError):
+        migrate.migrate_one(d, store)
+    monkeypatch.setattr(os, "rename", real)
+    assert d.is_dir() and migrate.classify_dir(d) == migrate.FULL
+    assert not Path(str(d) + ".migrating").exists()
+    migrate.migrate_one(d, store)                            # plain retry works
+    assert migrate.classify_dir(d) == migrate.THIN
+
+
+def test_migrate_one_rejects_non_full(tmp_path):
+    import pytest
+    store = tmp_path / "store"
+    store.mkdir()
+    d = _full(store, "fitT")
+    migrate.migrate_one(d, store)
+    with pytest.raises(ValueError):
+        migrate.migrate_one(d, store)
+
+
+def test_recovery_keeps_valid_full_primary(tmp_path):
+    import shutil
+    store = tmp_path / "store"
+    store.mkdir()
+    d = _full(store, "fitK")
+    shutil.copytree(d, str(d) + ".migrating")
+    (d / "initial_state.json").write_text('{"rebuilt": true}')   # primary differs
+    snap = (d / "initial_state.json").read_bytes()
+    migrate.recover_interrupted(store)
+    assert migrate.classify_dir(d) == migrate.FULL
+    assert (d / "initial_state.json").read_bytes() == snap
+    assert not Path(str(d) + ".migrating").exists()

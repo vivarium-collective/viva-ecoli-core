@@ -57,6 +57,8 @@ def migrate_one(full_dir, store_root, *, keep_backup: bool = False) -> dict:
     """
     full_dir = Path(full_dir)
     store_root = Path(store_root)
+    if classify_dir(full_dir) != FULL:
+        raise ValueError(f"not a FULL param-DB dir: {full_dir}")
     fit_key = full_dir.name
     with open(full_dir / overlay.META_FILENAME, encoding="utf-8") as fh:
         build_params = json.load(fh)["build"]
@@ -75,8 +77,16 @@ def migrate_one(full_dir, store_root, *, keep_backup: bool = False) -> dict:
     bytes_after = _dir_bytes(tmp)
 
     backup = Path(str(full_dir) + BACKUP_SUFFIX)
+    # Process-crash-safe, NOT power-loss-safe (no fsync); assumes a single
+    # process (no concurrent migrate/recover). A keep_backup backup is cleaned
+    # by the next run's recover_interrupted.
     os.rename(full_dir, backup)
-    os.rename(tmp, full_dir)
+    try:
+        os.rename(tmp, full_dir)
+    except BaseException:
+        if not full_dir.exists():
+            os.rename(backup, full_dir)
+        raise
     if not keep_backup:
         shutil.rmtree(backup)
     return {"fit_key": fit_key, "base_key": base_key,
@@ -92,9 +102,9 @@ def recover_interrupted(store_root) -> list[str]:
         for backup in sorted(store_root.glob("*" + BACKUP_SUFFIX)):
             if not backup.is_dir():
                 continue
-            primary = backup.with_name(backup.name[: -len(BACKUP_SUFFIX)])
-            if primary.exists() and classify_dir(primary) == THIN:
-                shutil.rmtree(backup)               # crash between (c) and (d)
+            primary = store_root / backup.name[: -len(BACKUP_SUFFIX)]
+            if primary.exists() and classify_dir(primary) in (THIN, FULL):
+                shutil.rmtree(backup)               # primary is good; never delete it
             else:
                 if primary.exists():                # partial/invalid primary
                     shutil.rmtree(primary)
