@@ -43,6 +43,11 @@ class ParamDBMissingConfigs(ParamDBStale):
     """The stored DB is missing a required cache config."""
 
 
+class ParamDBMissingBase(ParamDBStale):
+    """A thin overlay dir references a base dir that is absent/incomplete (or whose
+    chassis no longer matches the recorded sha)."""
+
+
 #: Env override + fallback for the default store root (used when ``store_root``
 #: is not passed to :func:`resolve_or_build`).
 _STORE_ROOT_ENV = "VIVA_ECOLI_CORE_PARAMDB_STORE"
@@ -96,6 +101,10 @@ def open_and_validate(db_dir) -> ParamDBReader:
     :data:`REQUIRED_CACHE_CONFIG_NAMES` is absent. Returns the validated reader.
     """
     db_dir = Path(db_dir)
+    from viva_ecoli_core.paramdb import reader as _rd
+
+    if _rd.is_thin_dir(db_dir):
+        _validate_thin_base(db_dir)
     reader = ParamDBReader(db_dir)  # raises FileNotFoundError if no DB present
 
     stored_version = reader.schema_version
@@ -113,3 +122,27 @@ def open_and_validate(db_dir) -> ParamDBReader:
             f"(present: {sorted(present)}). Rebuild the DB."
         )
     return reader
+
+
+def _validate_thin_base(db_dir: Path) -> None:
+    import json
+
+    from viva_ecoli_core.paramdb import overlay, reader as _rd
+
+    ref = json.loads((db_dir / overlay.BASE_REF_FILENAME).read_text())
+    base = _rd.thin_base_dir(db_dir)
+    need = [base / SCHEMA_DB, base / "arrays" / "arrays.parquet"]
+    absent = [str(p) for p in need if not p.exists()]
+    if absent:
+        raise ParamDBMissingBase(
+            f"thin parameter DB {db_dir} references base {ref.get('base_key')!r} "
+            f"but {absent} are missing. Rebuild the DB.")
+    want = ref.get("base_chassis_sha256")
+    chassis = base / "chassis.pkl"
+    if want and chassis.exists() and overlay.file_sha256(chassis) != want:
+        raise ParamDBMissingBase(
+            f"base chassis {chassis} does not match the sha256 recorded by "
+            f"thin DB {db_dir}. Rebuild the DB.")
+
+
+SCHEMA_DB = "parameters.duckdb"

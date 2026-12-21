@@ -463,7 +463,8 @@ def _is_param_db_dir(cache_dir) -> bool:
 
     Additive detection: a legacy bundle dir keeps its existing path untouched.
     """
-    return (os.path.exists(os.path.join(cache_dir, 'parameters.duckdb'))
+    return ((os.path.exists(os.path.join(cache_dir, 'parameters.duckdb'))
+             or os.path.exists(os.path.join(cache_dir, 'base_ref.json')))
             and not os.path.exists(os.path.join(cache_dir, 'sim_data_cache.dill')))
 
 
@@ -474,9 +475,15 @@ def load_param_db_loader(db_dir: str):
     from viva_ecoli_core.paramdb.resolve import open_and_validate
 
     open_and_validate(db_dir)  # structural gate (schema version, required configs)
-    chassis = os.path.join(db_dir, 'chassis.pkl')
-    return LoadSimData.from_param_db(
-        db_dir, raw_sim_data_path=chassis if os.path.exists(chassis) else None)
+    from viva_ecoli_core.paramdb.reader import resolve_chassis
+
+    # Thin dir: chassis lives in the (condition-neutral) base dir; re-apply the
+    # thin dir's recorded condition on the raw loader. Legacy dir: unchanged.
+    chassis, condition = resolve_chassis(db_dir)
+    kw = {}
+    if condition is not None:
+        kw['condition'] = condition
+    return LoadSimData.from_param_db(db_dir, raw_sim_data_path=chassis, **kw)
 
 
 @functools.lru_cache(maxsize=2)
