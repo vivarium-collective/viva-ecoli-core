@@ -1,9 +1,11 @@
 """One-time migrator for param-DB cache dirs (full copy -> base + thin overlay)."""
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from viva_ecoli_core.paramdb import overlay, schema
@@ -112,3 +114,109 @@ def recover_interrupted(store_root) -> list[str]:
             recovered.append(primary.name)
     shutil.rmtree(store_root / TMP_DIRNAME, ignore_errors=True)
     return recovered
+
+
+@dataclass
+class MigrationReport:
+    migrated: int = 0
+    skipped_thin: int = 0
+    skipped_base: int = 0
+    skipped_other: int = 0
+    failed: int = 0
+    total_freed: int = 0      # gross heavy bytes removed from thin dirs
+    base_bytes: int = 0       # bytes of the distinct shared base dirs
+    net_freed: int = 0        # total_freed - base_bytes
+    failures: list = field(default_factory=list)
+
+
+def _heavy_bytes(d: Path) -> int:
+    total = 0
+    db = d / schema.DB_FILENAME
+    if db.exists():
+        total += db.stat().st_size
+    total += _dir_bytes(d / schema.ARRAYS_SUBDIR)
+    ch = d / overlay.CHASSIS_FILENAME
+    if ch.exists():
+        total += ch.stat().st_size
+    return total
+
+
+def migrate_store(store_root, *, dry_run: bool = False, keep_backup: bool = False,
+                  verbose: bool = False) -> MigrationReport:
+    """Migrate every FULL dir directly under ``store_root`` (fail-closed per dir)."""
+    store_root = Path(store_root)
+    rep = MigrationReport()
+    if not dry_run:
+        recover_interrupted(store_root)
+    base_keys: dict[str, None] = {}          # ordered distinct set
+    dry_base_sizes: dict[str, int] = {}
+    for child in sorted(store_root.iterdir()):
+        if (not child.is_dir() or child.name == TMP_DIRNAME
+                or child.name.endswith(BACKUP_SUFFIX)):
+            continue
+        kind = classify_dir(child)
+        if kind == THIN:
+            rep.skipped_thin += 1
+        elif kind == BASE:
+            rep.skipped_base += 1
+        elif kind == OTHER:
+            rep.skipped_other += 1
+        elif dry_run:
+            try:
+                with open(child / overlay.META_FILENAME, encoding="utf-8") as fh:
+                    bk = base_fit_key(json.load(fh)["build"],
+                                      neutralize_seed=NEUTRALIZE_SEED)
+                size = _heavy_bytes(child)
+            except Exception as exc:
+                rep.failed += 1
+                rep.failures.append((child.name, repr(exc)))
+                continue
+            rep.total_freed += size
+            dry_base_sizes.setdefault(bk, size)
+            if verbose:
+                print(f"would migrate {child.name} -> base {bk} ({size} bytes)")
+        else:
+            try:
+                r = migrate_one(child, store_root, keep_backup=keep_backup)
+            except Exception as exc:
+                rep.failed += 1
+                rep.failures.append((child.name, repr(exc)))
+                if verbose:
+                    print(f"FAILED {child.name}: {exc!r}")
+                continue
+            rep.migrated += 1
+            rep.total_freed += r["freed"]
+            base_keys[r["base_key"]] = None
+            if verbose:
+                print(f"migrated {child.name} -> base {r['base_key']} (freed {r['freed']})")
+    if dry_run:
+        rep.base_bytes = sum(dry_base_sizes.values())
+    else:
+        rep.base_bytes = sum(_dir_bytes(store_root / k) for k in base_keys)
+    rep.net_freed = rep.total_freed - rep.base_bytes
+    return rep
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Migrate full param-DB cache dirs to shared base + thin overlay.")
+    ap.add_argument("store_root")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--keep-backup", action="store_true")
+    ap.add_argument("--verbose", action="store_true")
+    a = ap.parse_args(argv)
+    rep = migrate_store(a.store_root, dry_run=a.dry_run,
+                        keep_backup=a.keep_backup, verbose=a.verbose)
+    mb = 1024 * 1024
+    print(f"{'DRY-RUN ' if a.dry_run else ''}migrated={rep.migrated} "
+          f"skipped_thin={rep.skipped_thin} skipped_base={rep.skipped_base} "
+          f"skipped_other={rep.skipped_other} failed={rep.failed} "
+          f"gross_freed={rep.total_freed / mb:.2f}MB base={rep.base_bytes / mb:.2f}MB "
+          f"net_freed={rep.net_freed / mb:.2f}MB")
+    for name, why in rep.failures:
+        print(f"  FAILED {name}: {why}")
+    return 0 if rep.failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
