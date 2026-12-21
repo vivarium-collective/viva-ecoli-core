@@ -289,7 +289,8 @@ ALLOCATOR_LAYERS = {
 #   'name': 'baseline-steady-state'}``) BEFORE building the composite.
 # When set, the special 'emitter' step in baseline /
 # baseline_millard swaps RAMEmitter for SQLiteEmitter and expands the emit
-# schema to cover the per-listener fields the dnaa investigation reads.
+# schema to cover the per-listener fields study runs read (mass, counts, synthesis
+# probabilities, rnap/ribosome data, likelihood, replication).
 #
 # Use the ``sqlite_emitter()`` context manager below for safety —
 # ensures the override is cleared even on exceptions.
@@ -833,8 +834,8 @@ def sqlite_emitter(*, file_path: str | None = None,
     Usage::
 
         with sqlite_emitter(name='baseline-seed0',
-                            study_slug='dnaa-01-expression-dynamics',
-                            investigation_slug='dnaa-replication'):
+                            study_slug='my-study',
+                            investigation_slug='my-investigation'):
             doc = baseline(cache_dir='out/cache')
             comp = Composite(doc, core=core)
             comp.update({}, 60.0 * 60)
@@ -952,7 +953,7 @@ def parquet_emitter(*, out_dir: str | None = None,
     Usage (auto-flush — recommended, since 2026-05-28)::
 
         with parquet_emitter(experiment_id='baseline-seed0',
-                             study_slug='dnaa-01-expression-dynamics') as emit:
+                             study_slug='my-study') as emit:
             doc = baseline(cache_dir='out/cache')
             comp = Composite(doc, core=core)
             emit.bind(comp)             # <- enables auto-flush on exit
@@ -1511,7 +1512,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
 
         # When a caller-set override is active (typical for study runs that
         # need persistent SQLite history), expand the emit schema to capture
-        # the dnaa-investigation readouts: monomer_counts / rna_counts /
+        # the study readouts: monomer_counts / rna_counts /
         # rna_synth_prob / rnap_data. Cheap to add — they're already in the
         # per-step state tree.
         # Parquet override wins over SQLite — see set_parquet_emitter_override.
@@ -1520,7 +1521,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         default_decl = _DEFAULT_EMITTER_DECL
         if (parquet_override is not None or override is not None
                 or default_decl is not None):
-            # Only the leaves the dnaa-investigation readouts actually consume.
+            # Only the leaves the study readouts actually consume.
             # NB: ``monomer_counts`` is a flat array store (not nested under
             # a ``monomerCounts`` key) — confirmed at runtime via the
             # composite-emitted state shape.
@@ -1553,8 +1554,6 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
                 },
                 'replication_data': {
                     'number_of_oric': 'overwrite[integer]',
-                    'free_DnaA_boxes': 'overwrite[integer]',
-                    'total_DnaA_boxes': 'overwrite[integer]',
                     # Per-tick replication-fork genomic positions (variable length:
                     # 0 before initiation, 2/4/… after). Emitted as a ragged list
                     # so the chromosome-state GIF can place the replisomes; the
