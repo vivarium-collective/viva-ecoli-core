@@ -8,10 +8,10 @@ store state.
 
 Usage::
 
-    # Fast run (reduced TF conditions via debug=True, ~30 min)
+    # Fast run (reduced TF conditions via debug=True)
     viva-ecoli-core-parca --mode fast
 
-    # Full production run (several hours)
+    # Full production run (~2.5 min at -c 10; minutes, not hours)
     viva-ecoli-core-parca --mode full
 
     # Custom output directory and Km-fitting cache
@@ -51,14 +51,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--mode", choices=["fast", "full"], default="fast",
-        help="fast: debug=True (reduced TF conditions, ~30 min); "
-             "full: all conditions (several hours).",
+        help="fast: debug=True (reduced TF conditions); "
+             "full: all conditions (~2.5 min at -c 10).",
     )
     parser.add_argument("-c", "--cpus", type=int, default=_default_cpus(),
                         help=f"Parallelism for Steps 4 and 5 "
                              f"(default {_default_cpus()}, from os.cpu_count). "
-                             "Step 5 runs ~9 conditions each ~6 min serially, "
-                             "so cpus=8 keeps them mostly in parallel.")
+                             "Step 5 fits the conditions in parallel (~50 s total "
+                             "at -c 10), so more cpus shortens it.")
     parser.add_argument("-o", "--outdir", type=str, default="out/sim_data",
                         help="Output directory for pickled state.")
     parser.add_argument("--cache-dir", type=str, default=None,
@@ -101,7 +101,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--resume-from-step", type=int, default=1,
                         help="Skip steps 1..N-1; load --resume-pickle as the "
                              "initial composite state.  Use to debug late steps "
-                             "without re-running step 5 (~60 min).")
+                             "without re-running the earlier steps (full "
+                             "pipeline is ~2.5 min at -c 10).")
     parser.add_argument("--resume-pickle", type=str, default=None,
                         help="Pickle of composite.state from an earlier run.")
     parser.add_argument(
