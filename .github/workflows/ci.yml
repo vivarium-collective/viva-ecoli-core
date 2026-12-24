@@ -1,0 +1,21 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # uv manages Python: requires-python is the exact patch ==3.12.12 (parity-gate
+      # determinism) and the hosted setup-python toolcache does not carry that patch.
+      # uv sync (not pip) honors [tool.uv.sources] git deps and override-dependencies.
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12.12
+      - run: uv venv --python 3.12.12
+      - run: uv sync --python 3.12.12 --extra dev
+      - run: uv run python -c "import viva_ecoli_core"
+      # Fast suite. Bundle-dependent tests (parity gate, sim_data build tests)
+      # skip when VIVA_ECOLI_SIMDATA_CACHE is unset; see docs/parity-gate.md.
+      - run: uv run pytest tests

@@ -1,0 +1,191 @@
+[build-system]
+requires = ["setuptools>=68", "cython", "numpy>=2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "viva-ecoli-core"
+version = "0.1.0"
+description = "Pure E. coli whole-cell simulator engine on process-bigraph"
+readme = "README.md"
+requires-python = "==3.12.12"
+dependencies = [
+    "viva-discovery-engine>=0.9.8,<0.10",
+    "bigraph-schema>=1.8.4",
+    "process-bigraph>=1.11.0",
+    "viva-superpowers>=0.28.0",
+    # Shared source of truth for workspace-layout logic (WorkspacePaths,
+    # find_workspace_root, study_dir, package_slug). Replaces viva_ecoli_core's own
+    # divergent study-dir resolvers + root-walkers. Git source pinned below.
+    "viva-workspace",
+    "viva-copasi",
+    # Renamed to viva-* upstream, and the PACKAGE metadata rename has now landed,
+    # so the dependency name matches the new metadata (uv rejects a name that
+    # mismatches package metadata). Git sources in [tool.uv.sources] below.
+    # viva_ecoli_core.core.register_ecoli_core composes these repos' build_core(core)
+    # rather than hardcoding their register_link calls (upstream de-hardcode).
+    "viva-bioreactordesign",
+    "viva-ketchup",
+    # Transitive dep of viva-superpowers (the Actionable Investigation Graph
+    # types); declared directly so [tool.uv.sources] below resolves its git
+    # source (uv applies sources to direct deps, not arbitrary transitive ones).
+    "investigation-contracts",
+    "vEcoli>=1.1.0",
+    "viva-munk>=0.0.1",
+    # viva-munk's __init__.py imports from spatio_flux.processes.particles
+    # AND spatio_flux.visualizations at module-import time. We pin via
+    # [tool.uv.sources] below to the git main, which carries the
+    # visualizations submodule (the PyPI release surface drifts).
+    "spatio-flux",
+    "plum-dispatch>=2.5",
+    "dill>=0.3",
+    # Ceiling <2.5: the frozen parity goldens (tests/goldens) are bit-sensitive to the numpy
+    # version -- numpy 2.5.x changes the stochastic trajectory within the first sim-second
+    # (verified: only numpy differs between a matching and non-matching env). Golden
+    # captured on numpy 2.4.6 + scipy 1.16.3.
+    "numpy>=2,<2.5",
+    # Ceiling: SciPy 1.18 refactored ``scipy.interpolate`` to delegate through a
+    # new ``_delegate_to`` attribute, which breaks unpickling the ``CubicSpline``
+    # objects embedded in the shipped ParCa blob (``models/parca/parca_state.pkl.gz``);
+    # pickled interpolators are not portable across that boundary. Cap at <1.18
+    # until the blob migrates off pickle (bigraph-schema ``.pbg``; see
+    # ``viva_ecoli_core/processes/parca/data_loader.py`` + ``models/parca/README.md``).
+    # Floor: 1.14 predates BOTH breaking changes this repo already carries
+    # compat shims for — the array-API ``PPoly``/``CubicSpline`` refactor at
+    # 1.15 (``_scipy_compat.py``) and the vendored
+    # ``scipy._lib.array_api_compat`` removal at 1.16 (``data_loader.py``).
+    # Below 1.14 is untested here and unpinned before this change (see
+    # PARCA_REVIEW A9).
+    # BINDING CEILING <1.17 (the <1.18 pickle cap above still applies): SciPy
+    # >=1.17 leaks LSODA's work arrays (rwork/iwork) on EVERY ``solve_ivp(method=
+    # "LSODA")`` / ``ode``-lsoda solve (upstream scipy/scipy#26373). The WCM calls
+    # LSODA every tick (reconstruction/ecoli/.../two_component_system.py +
+    # equilibrium.py), so this is a native/C leak (invisible to tracemalloc) that
+    # climbs ~1.9 MB/tick per cell and OOM-kills multi-generation colonies — the
+    # "dominant native leak" colonies-03 could not attribute. 1.16.x has LSODA
+    # WITHOUT the leak (refcount constant; confirmed on sms-ecoli#463) and is
+    # numerically identical, so pin below 1.17 until a SciPy release fixes it.
+    "scipy>=1.14,<1.17",
+    "pymunk",
+    # ParCa (viva_ecoli_core/processes/parca/) runtime dependencies
+    "cvxpy",
+    "biopython",
+    "sympy",
+    "pandas",
+    "altair",
+    "plotly>=5.0",
+    "ecoli-sources",
+    "unum",
+    "requests",
+    # Emitters are now BASE/default deps (no longer optional extras): viva_ecoli_core
+    # always imports & registers BOTH the Parquet and XArray emitters so they
+    # appear in the vivarium-workbench emitters list. Parquet remains the
+    # default (workspace.yaml runtime.default_emitter = parquet); XArray is
+    # merely available. [parquet] pulls in duckdb/polars/pyarrow/fsspec/tqdm;
+    # [xarray] pulls in xarray/zarr/zarrs. The implementations live in
+    # viva-emitters (the renamed pbg-emitters); viva_ecoli_core.library.{parquet,xarray}_emitter
+    # are shims. viva-emitters ships on PyPI (0.2.3+), so a plain PEP 508 dep — no
+    # git source, no `pbg-emitters` name-check trap (the renamed repo builds as
+    # viva-emitters). [parquet] pulls duckdb/polars/pyarrow/fsspec/tqdm; [xarray]
+    # pulls xarray/zarr/zarrs.
+    # >=0.4.0 for the lineage-scoped XArrayEmitter.advance_generation() the
+    # multigen drivers below now use (viva-emitters PR #38). Until 0.4.0 is
+    # released this pin does not resolve — this viva_ecoli_core change is blocked on
+    # that release.
+    "viva-emitters[parquet,xarray]>=0.4.0",
+    # S3 backend for fsspec (a viva-emitters[parquet] dep). Both ParquetEmitter
+    # (url_to_fs) and the XArray/zarr store (zarr.open_group) already accept an
+    # s3:// out_uri/store natively — s3fs is the one missing piece that lets an
+    # s3:// URI actually resolve instead of failing with "unknown protocol"
+    # (backlog item 33/35: per-generation chain-dispatch jobs write directly to
+    # a per-seed S3 prefix rather than relying solely on the container
+    # entrypoint's end-of-job `aws s3 sync`).
+    "s3fs>=2024.1",
+    # NeuralProcess surrogate of the baseline (investigations/surrogate-modeling).
+    # Pulls torch; surfaced in the dashboard Registry via build_core() + the
+    # dashboard.registry.include allow-list in workspace.yaml.
+    "viva-torch @ git+https://github.com/vivarium-collective/viva-torch.git@main",
+    # Phase-2 parameter DB (viva_ecoli_core.paramdb): the DuckDB + Parquet store that
+    # replaces the pickled sim_data bundle behind the frozen LoadSimData.get_*_config()
+    # seam. Core to the engine, so base deps (previously only pulled in transitively
+    # via viva-emitters[parquet]).
+    "duckdb>=1.0",
+    "pyarrow>=16",
+]
+
+[project.optional-dependencies]
+dev = ["pytest-timeout>=2.3", "pytest-xdist>=3.6"]
+# 3D structural packing engine; optional, never imported eagerly.
+structural = ["pbg-parsimony"]
+# Parallel multiseed runs: one Ray worker process per seed.
+ray = ["ray>=2.10"]
+# numba JIT for hot polymerize kernels; falls back to numpy when absent.
+perf = ["numba>=0.59"]
+
+[project.scripts]
+viva-ecoli-core-parca = "viva_ecoli_core.cli.parca:main"
+viva-ecoli-core-colony = "viva_ecoli_core.cli.colony:main"
+
+[project.entry-points."vivarium_workbench.plugins"]
+param-db-viewer = "viva_ecoli_core.paramdb_viewer:ParamDBViewerPlugin"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 120
+timeout_method = "thread"
+
+[tool.setuptools.package-data]
+# Ship the ParCa override files; bulk KB data is provided by the ecoli-sources bundle.
+"viva_ecoli_core.processes.parca.reconstruction.ecoli" = ["flat_overrides/*", "parca_overrides.tsv"]
+# Cython sources + pickled library defaults the engine loads at runtime.
+"viva_ecoli_core.processes.parca.wholecell.utils" = ["*.pyx", "*.pxd"]
+"viva_ecoli_core.library" = ["*.pickle"]
+
+[tool.setuptools]
+packages = { find = { where = ["."], include = ["viva_ecoli_core*"] } }
+
+[tool.uv]
+override-dependencies = [
+    "process-bigraph @ git+https://github.com/vivarium-collective/process-bigraph.git@8c422be8a68ecbbc0511479498190dbc6c6bd403",
+    "bigraph-schema>=1.8.4",
+    "viva-superpowers>=0.28.0",
+    "pbg-superpowers>=0.28.0",
+]
+
+[tool.uv.sources]
+# process-bigraph `main` at 55b70676 = #209 merged (2026-09-12): the events
+# module (`process_bigraph.events`: sinks, spans, opaque baggage, rate-limited
+# run.start/run.end, public `add_sink`). UNRELEASED -- that commit still says
+# 1.8.4 in its pyproject and PyPI is 1.8.4; Eran cuts the next public version,
+# so this stays a SHA pin, not a version. Also carries #205 (renderer fixes:
+# `nextflow_script()` override wrapped as Groovy, `cache = 'lenient'`) and #206
+# (`analyses` on GeneratorEntry), as before.
+# Tracks process-bigraph main. The Ray SPREAD placement that colony-build-2 had
+# SHA-pinned (v1.8.4-spread.1 = #247/#249) is now merged upstream (both PRs merged
+# 2026-10-19), so the pre-release pin is retired: main is >=1.8.5 (required by
+# viva-munk 0.0.8) AND carries SPREAD. Keep in sync with sms-ecoli's pb source.
+process-bigraph = { git = "https://github.com/vivarium-collective/process-bigraph.git", branch = "main" }
+bigraph-schema = { git = "https://github.com/vivarium-collective/bigraph-schema.git", branch = "main" }
+viva-superpowers = { git = "https://github.com/vivarium-collective/viva-superpowers.git", branch = "main" }
+viva-workspace = { git = "https://github.com/vivarium-collective/viva-workspace.git", branch = "main" }
+# Some transitive consumers (viva-munk, spatio-flux) may still require the legacy
+# "pbg-superpowers" name. The shim/ subdir was removed from viva-superpowers main
+# (pbg_* shim retirement), so there is no git subdir to redirect to anymore. The
+# deprecation shim now ships on PyPI (0.31.0+, re-exports viva_superpowers), so
+# pbg-superpowers resolves from PyPI via the [tool.uv] override-dependencies pin
+# (>=0.28.0) with no [tool.uv.sources] entry.
+viva-copasi = { git = "https://github.com/vivarium-collective/viva-copasi.git", branch = "main" }
+# SHA-pinned (not branch): this is the commit viva_ecoli_core/structural/ (migrated from the
+# 3d-ecoli workspace) was built against — it provides the compartment/envelope/
+# multi-chromosome Chromosome(...) packing API. A branch pin would drift and re-break it.
+pbg-parsimony = { git = "https://github.com/vivarium-collective/pbg-parsimony.git", rev = "a1a99014c0a8bae0962a493828b03eb09ac117f5" }
+# Repos renamed to viva-* upstream with their package metadata also flipped to
+# viva-*; the dependency name matches the new metadata and the lock pins each to
+# a post-rename commit.
+viva-openmm = { git = "https://github.com/vivarium-collective/viva-openmm.git", branch = "main" }
+viva-bioreactordesign = { git = "https://github.com/vivarium-collective/viva-bioreactordesign.git", branch = "main" }
+viva-ketchup = { git = "https://github.com/vivarium-collective/viva-ketchup.git", branch = "main" }
+viva-torch = { git = "https://github.com/vivarium-collective/viva-torch.git", branch = "main" }
+investigation-contracts = { git = "https://github.com/vivarium-collective/investigation-contracts.git", branch = "main" }
+viva-munk = { git = "https://github.com/vivarium-collective/Viva-munk.git", branch = "main" }
+spatio-flux = { git = "https://github.com/vivarium-collective/spatio-flux.git", branch = "main" }
+ecoli-sources = { git = "https://github.com/vivarium-collective/ecoli-sources.git", rev = "86607c4dff73f56a33844bf4941804827d14a190" }

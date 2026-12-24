@@ -1,0 +1,14 @@
+{
+  "css": ["viewer.css"],
+  "js": ["viewer.js"],
+  "panels": [
+    {
+      "id": "param-db",
+      "title": "Parameters",
+      "icon": "database",
+      "group": "explore",
+      "side": "left",
+      "entry": "mountParamDbViewer"
+    }
+  ]
+}
