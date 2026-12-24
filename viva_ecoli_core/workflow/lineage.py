@@ -19,6 +19,7 @@ import copy
 import os
 import time
 import warnings
+from viva_ecoli_core.core import resolve_media
 from viva_ecoli_core.library.quantity_helpers import fg_magnitude
 from viva_ecoli_core.workflow import events as _events
 
@@ -404,14 +405,10 @@ class LineageProcess(Process):
         # and the toggles also ride inside injected_processes for the injected-arm
         # convention; _build_generation resolves both via _feature_flag.
         "features": {"_default": []},
-        "ppgpp_regulation": {"_type": "boolean", "_default": True},
-        "trna_attenuation": {"_type": "boolean", "_default": False},
         "supercoiling": {"_type": "boolean", "_default": False},
         "mass_conservation": {"_type": "boolean", "_default": False},
         "exchange_fluxes": {"_default": {}},
         "exchange_flux_basis": {"_type": "string", "_default": ""},
-        "transcript_initiation_mode": {"_type": "string", "_default": "discrete"},
-        "polypeptide_initiation_mode": {"_type": "string", "_default": "discrete"},
     }
 
     def initialize(self, config):
@@ -553,23 +550,15 @@ class LineageProcess(Process):
         _bio_kwargs = dict(
             cache_dir=self.config["cache_dir"],
             config_overrides=overrides,
-            media=self.config.get("media", "minimal"),
+            media=resolve_media(self.config["cache_dir"], self.config.get("media", "minimal")),
             independent_founders=bool(self.config.get("independent_founders", False)),
             founder_sim_data=str(self.config.get("founder_sim_data", "") or ""),
             features=_features,
             injected_processes=_injected_for_build,
-            ppgpp_regulation=bool(_feature_flag("ppgpp_regulation", True)),
-            trna_attenuation=bool(_feature_flag("trna_attenuation", False)),
             supercoiling=bool(_feature_flag("supercoiling", False)),
             mass_conservation=bool(_feature_flag("mass_conservation", False)),
             exchange_fluxes=_feature_flag("exchange_fluxes", None) or None,
             exchange_flux_basis=_feature_flag("exchange_flux_basis", None) or None,
-            transcript_initiation_mode=(
-                _feature_flag("transcript_initiation_mode", "discrete") or "discrete"
-            ),
-            polypeptide_initiation_mode=(
-                _feature_flag("polypeptide_initiation_mode", "discrete") or "discrete"
-            ),
             # The inner cell's tick. Declared in this process's config_schema
             # (default 1.0) and honoured by baseline(), but it was never forwarded
             # here, so the inner composite always ran at baseline()'s own default

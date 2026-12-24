@@ -8,11 +8,13 @@ import os
 from typing import Any, Optional, TYPE_CHECKING
 from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.unit_bridge import unum_to_pint, pint_to_unum
+from viva_ecoli_core.library.aa_supply import aa_supply_data_from_metabolism
 vivunits = units
 from viva_ecoli_core.library.unit_struct_array import UnitStructArray
 from viva_ecoli_core.library.fitting import normalize
 from viva_ecoli_core.library.function_registry import build_biomass_concentrations_data
 from viva_ecoli_core.library.filepath import ROOT_PATH
+from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
 
 from viva_ecoli_core.processes.polypeptide_elongation import MICROMOLAR_UNITS
 from viva_ecoli_core.library.parameters import param_store
@@ -194,9 +196,8 @@ class LoadSimData:
             mechanistic_aa_transport: Constrain amino acid uptake based on
                 external concentrations and exchange rates in
                 :py:class:`~ecoli.processes.metabolism.Metabolism`
-            translation_supply: Use :py:class:`~ecoli.processes.polypeptide_elongation.TranslationSupplyPolypeptideElongation`
-                instead of :py:class:`~ecoli.processes.polypeptide_elongation.SteadyStatePolypeptideElongation`.
-                Superseded by ``trna_charging``
+            translation_supply: Removed flag (the former translation-supply elongation
+                class no longer exists; superseded by ``trna_charging``)
             aa_supply_in_charging: Calculate charged tRNA supply from each sub
                 time step while solving the charging steady state in
                 :py:class:`~ecoli.processes.polypeptide_elongation.SteadyStatePolypeptideElongation`
@@ -693,6 +694,21 @@ class LoadSimData:
         self._raw_loader_instance = None
         return self
 
+    def _db_extras(self):
+        if self._param_db_reader is None:
+            return None
+        return self._param_db_reader.get_sim_data_extras()
+
+    def get_unique_names(self):
+        """Unique-molecule definition names from the DB (None: legacy DB / live)."""
+        e = self._db_extras()
+        return None if e is None else list(e["unique_names"])
+
+    def get_dry_mass_inc_dict(self):
+        """``expectedDryMassIncreaseDict`` (Unum values) from the DB, or None."""
+        e = self._db_extras()
+        return None if e is None else e["dry_mass_inc_dict"]
+
     def _raw_loader(self, name):
         if self._raw_loader_instance is None:
             if self._raw_sim_data_path is None:
@@ -791,11 +807,8 @@ class LoadSimData:
         chromosome_replication_config = {
             "time_step": time_step,
             "get_dna_critical_mass": {
-                "_function": "mass.get_dna_critical_mass",
-                "_data": {
-                    "dry_mass_params": [float(x) for x in self.sim_data.mass._dryMassParams],
-                    "cell_dry_mass_fraction": float(self.sim_data.mass.cell_dry_mass_fraction),
-                },
+                "dry_mass_params": [float(x) for x in self.sim_data.mass._dryMassParams],
+                "cell_dry_mass_fraction": float(self.sim_data.mass.cell_dry_mass_fraction),
             },
             "criticalInitiationMass": unum_to_pint(get_dna_critical_mass(doubling_time)),
             "nutrientToDoublingTime": {
@@ -814,11 +827,7 @@ class LoadSimData:
             "replisome_protein_mass": replisome_mass_array.sum(),
             "no_child_place_holder": self.sim_data.process.replication.no_child_place_holder,
             "basal_elongation_rate": self.sim_data.process.replication.basal_elongation_rate,
-            "make_elongation_rates": {
-                "_function": "replication.make_elongation_rates",
-            },
-            # sim options
-            "mechanistic_replisome": self.mechanistic_replisome,
+            "make_elongation_rates": {},  # no closure data (library.replication)
             # molecules
             "replisome_trimers_subunits": self.sim_data.molecule_groups.replisome_trimer_subunits,
             "replisome_monomers_subunits": self.sim_data.molecule_groups.replisome_monomer_subunits,
@@ -839,11 +848,6 @@ class LoadSimData:
             "delta_prob": self.sim_data.process.transcription_regulation.delta_prob,
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
-            # Serializable factory descriptor (replaces the former bound-method
-            # handle) — a pure function of the active/inactive TF counts.
-            "p_promoter_bound_tf": {
-                "_function": "transcription_regulation.p_promoter_bound_tf",
-            },
             "tf_to_tf_type": self.sim_data.process.transcription_regulation.tf_to_tf_type,
             "active_to_bound": self.sim_data.process.transcription_regulation.active_to_bound,
             # Precomputed unbound-TF mapping (tf[c] → unbound species id) for
@@ -880,12 +884,9 @@ class LoadSimData:
             },
             "variable_elongation": self.variable_elongation_transcription,
             "make_elongation_rates": {
-                "_function": "transcription.make_elongation_rates",
-                "_data": {
-                    "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
-                    "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
-                    "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
-                },
+                "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
+                "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
+                "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
             },
             "active_rnap_footprint_size": unum_to_pint(self.sim_data.process.transcription.active_rnap_footprint_size),
             "basal_prob": self.sim_data.process.transcription_regulation.basal_prob,
@@ -928,36 +929,25 @@ class LoadSimData:
             "inactive_RNAP": "APORNAP-CPLX[c]",
             "ppgpp": self.sim_data.molecule_ids.ppGpp,
             "synth_prob": {
-                "_function": "transcription.synth_prob_from_ppgpp",
-                "_data": {
-                    "exp_free": self.sim_data.process.transcription.exp_free.tolist(),
-                    "exp_ppgpp": self.sim_data.process.transcription.exp_ppgpp.tolist(),
-                    "ppgpp_growth_parameters": list(self.sim_data.process.transcription._ppgpp_growth_parameters),
-                    "rna_deg_rates": unum_to_pint(self.sim_data.process.transcription.rna_data["deg_rate"]).to(1 / units.s).magnitude.tolist(),
-                    "wt_replication_coordinates": self.sim_data.process.transcription.rna_data["wt_replication_coordinate"].tolist(),
-                    "is_rRNA": self.sim_data.process.transcription.rna_data["is_rRNA"].tolist(),
-                    "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
-                },
+                "exp_free": self.sim_data.process.transcription.exp_free.tolist(),
+                "exp_ppgpp": self.sim_data.process.transcription.exp_ppgpp.tolist(),
+                "ppgpp_growth_parameters": list(self.sim_data.process.transcription._ppgpp_growth_parameters),
+                "rna_deg_rates": unum_to_pint(self.sim_data.process.transcription.rna_data["deg_rate"]).to(1 / units.s).magnitude.tolist(),
+                "wt_replication_coordinates": self.sim_data.process.transcription.rna_data["wt_replication_coordinate"].tolist(),
+                "is_rRNA": self.sim_data.process.transcription.rna_data["is_rRNA"].tolist(),
+                "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
             },
             "copy_number": {
-                "_function": "replication.get_average_copy_number",
-                "_data": {
-                    "replichore_lengths": self.sim_data.process.replication.replichore_lengths.tolist(),
-                    "c_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.c_period).to(units.min).magnitude),
-                    "d_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.d_period).to(units.min).magnitude),
-                },
+                "replichore_lengths": self.sim_data.process.replication.replichore_lengths.tolist(),
+                "c_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.c_period).to(units.min).magnitude),
+                "d_period_in_mins": float(unum_to_pint(self.sim_data.process.replication.d_period).to(units.min).magnitude),
             },
-            "ppgpp_regulation": self.ppgpp_regulation,
             "get_rnap_active_fraction_from_ppGpp": {
-                "_function": "transcription.get_rnap_active_fraction_from_ppGpp",
-                "_data": {
-                    "fraction_active_rnap_bound": float(self.sim_data.process.transcription.fraction_active_rnap_bound),
-                    "fraction_active_rnap_free": float(self.sim_data.process.transcription.fraction_active_rnap_free),
-                    "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
-                },
+                "fraction_active_rnap_bound": float(self.sim_data.process.transcription.fraction_active_rnap_bound),
+                "fraction_active_rnap_free": float(self.sim_data.process.transcription.fraction_active_rnap_free),
+                "ppgpp_km_squared": float(self.sim_data.process.transcription._ppgpp_km_squared),
             },
             # attenuation
-            "trna_attenuation": self.trna_attenuation,
             "attenuated_rna_indices": self.sim_data.process.transcription.attenuated_rna_indices,
             "attenuation_adjustments": self.sim_data.process.transcription.attenuation_basal_prob_adjustments,
             # random seed
@@ -988,28 +978,21 @@ class LoadSimData:
             "ntp_ids": ["ATP[c]", "CTP[c]", "GTP[c]", "UTP[c]"],
             "variable_elongation": self.variable_elongation_transcription,
             "make_elongation_rates": {
-                "_function": "transcription.make_elongation_rates",
-                "_data": {
-                    "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
-                    "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
-                    "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
-                },
+                "n_TUs": self.sim_data.process.transcription.rna_data["id"].shape[0],
+                "rRNA_indexes": self.sim_data.process.transcription.rRNA_indexes.tolist(),
+                "stable_RNA_elongation_rate": int(self.sim_data.process.transcription.stable_RNA_elongation_rate),
             },
             "fragmentBases": self.sim_data.molecule_groups.polymerized_ntps,
             "charged_trnas": self.sim_data.process.transcription.charged_trna_names,
             # attenuation
-            "trna_attenuation": self.trna_attenuation,
             "polymerized_ntps": self.sim_data.molecule_groups.polymerized_ntps,
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "get_attenuation_stop_probabilities": {
-                "_function": "transcription.get_attenuation_stop_probabilities",
-                "_data": {
-                    "aa_from_trna": self.sim_data.process.transcription.aa_from_trna.tolist(),
-                    "attenuation_k": unum_to_pint(self.sim_data.process.transcription.attenuation_k).magnitude.tolist()
-                        if hasattr(self.sim_data.process.transcription, 'attenuation_k')
-                        else [],
-                },
+                "aa_from_trna": self.sim_data.process.transcription.aa_from_trna.tolist(),
+                "attenuation_k": unum_to_pint(self.sim_data.process.transcription.attenuation_k).magnitude.tolist()
+                    if hasattr(self.sim_data.process.transcription, 'attenuation_k')
+                    else [],
             },
             "attenuated_rna_indices": self.sim_data.process.transcription.attenuated_rna_indices,
             "location_lookup": self.sim_data.process.transcription.attenuation_location,
@@ -1149,24 +1132,17 @@ class LoadSimData:
             },
             "variable_elongation": self.variable_elongation_translation,
             "make_elongation_rates": {
-                "_function": "translation.make_elongation_rates",
-                "_data": {
-                    "n_monomers": self.sim_data.process.translation.n_monomers,
-                    "ribosomal_protein_indexes": self.sim_data.process.translation.ribosomal_protein_indexes.tolist(),
-                    "max_elongation_rate": int(self.sim_data.process.translation.max_elongation_rate),
-                },
+                "n_monomers": self.sim_data.process.translation.n_monomers,
+                "ribosomal_protein_indexes": self.sim_data.process.translation.ribosomal_protein_indexes.tolist(),
+                "max_elongation_rate": int(self.sim_data.process.translation.max_elongation_rate),
             },
-            # Serializable factory descriptor (replaces the former bound-method
-            # handle) — precomputes the static TU-id → cistron-index map.
+            # Static TU-id -> cistron-index map (plain data; fed to library.transcription).
             "rna_id_to_cistron_indexes": {
-                "_function": "transcription.rna_id_to_cistron_indexes",
-                "_data": {
-                    "mapping": {
-                        str(rna_id): self.sim_data.process.transcription.rna_id_to_cistron_indexes(
-                            rna_id
-                        ).tolist()
-                        for rna_id in self.sim_data.process.transcription.rna_data["id"]
-                    },
+                "mapping": {
+                    str(rna_id): self.sim_data.process.transcription.rna_id_to_cistron_indexes(
+                        rna_id
+                    ).tolist()
+                    for rna_id in self.sim_data.process.transcription.rna_data["id"]
                 },
             },
             "cistron_start_end_pos_in_tu": self.sim_data.process.transcription.cistron_start_end_pos_in_tu,
@@ -1202,10 +1178,6 @@ class LoadSimData:
         polypeptide_elongation_config = {
             "time_step": time_step,
             # simulation options
-            "aa_supply_in_charging": self.aa_supply_in_charging,
-            "mechanistic_translation_supply": self.mechanistic_translation_supply,
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
-            "ppgpp_regulation": self.ppgpp_regulation,
             "disable_ppgpp_elongation_inhibition": self.disable_ppgpp_elongation_inhibition,
             "variable_elongation": self.variable_elongation_translation,
             # base parameters
@@ -1215,13 +1187,11 @@ class LoadSimData:
             "proteinSequences": translation.translation_sequences,
             "aaWeightsIncorporated": translation.translation_monomer_weights,
             "endWeight": translation.translation_end_weight,
+            # Plain data block consumed by library.elongation_rates.make_elongation_rates
             "make_elongation_rates": {
-                "_function": "translation.make_elongation_rates",
-                "_data": {
-                    "n_monomers": translation.n_monomers,
-                    "ribosomal_protein_indexes": translation.ribosomal_protein_indexes.tolist(),
-                    "max_elongation_rate": int(translation.max_elongation_rate),
-                },
+                "n_monomers": translation.n_monomers,
+                "ribosomal_protein_indexes": translation.ribosomal_protein_indexes.tolist(),
+                "max_elongation_rate": int(translation.max_elongation_rate),
             },
             "next_aa_pad": translation.next_aa_pad,
             "ribosomeElongationRate": float(
@@ -1268,16 +1238,14 @@ class LoadSimData:
             "charging_molecule_names": transcription.charging_molecules,
             "synthetase_names": transcription.synthetase_names,
             "ppgpp_reaction_metabolites": metabolism.ppgpp_reaction_metabolites,
+            # Plain data block consumed by library.elongation_rates.elong_rate_by_ppgpp
             "elong_rate_by_ppgpp": {
-                "_function": "growth_rate.get_ribosome_elongation_rate_by_ppgpp",
-                "_data": {
-                    "ppgpp_units_str": "umol/L",
-                    "rate_units_str": "aa/s",
-                    "fit_vmax": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[2]),
-                    "KI": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[3]),
-                    "H": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[4]),
-                    "charging_fraction_of_max_elong_rate": float(self.sim_data.growth_rate_parameters._charging_fraction_of_max_elong_rate),
-                },
+                "ppgpp_units_str": "umol/L",
+                "rate_units_str": "aa/s",
+                "fit_vmax": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[2]),
+                "KI": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[3]),
+                "H": float(self.sim_data.growth_rate_parameters._ribosome_elongation_rate_by_ppgpp[4]),
+                "charging_fraction_of_max_elong_rate": float(self.sim_data.growth_rate_parameters._charging_fraction_of_max_elong_rate),
             },
             "rela": molecule_ids.RelA,
             "spot": molecule_ids.SpoT,
@@ -1310,19 +1278,21 @@ class LoadSimData:
             "degradation_index": metabolism.ppgpp_reaction_names.index(
                 metabolism.ppgpp_degradation_reaction
             ),
-            "aa_supply_scaling": metabolism.aa_supply_scaling,
             "aa_enzymes": metabolism.aa_enzymes,
-            "amino_acid_synthesis": metabolism.amino_acid_synthesis,
-            "amino_acid_import": metabolism.amino_acid_import,
-            "amino_acid_export": metabolism.amino_acid_export,
+            # Plain data blocks (mol/L-magnitude params) consumed by the pure
+            # library.aa_supply.amino_acid_{synthesis,import,export} kernel wrappers.
+            "amino_acid_synthesis": aa_supply_data_from_metabolism(
+                metabolism, "amino_acid_synthesis"),
+            "amino_acid_import": aa_supply_data_from_metabolism(
+                metabolism, "amino_acid_import"),
+            "amino_acid_export": aa_supply_data_from_metabolism(
+                metabolism, "amino_acid_export"),
             "aa_importers": metabolism.aa_importer_names,
             "aa_exporters": metabolism.aa_exporter_names,
+            # Plain data block consumed by library.aa_supply.get_pathway_enzyme_counts_per_aa
             "get_pathway_enzyme_counts_per_aa": {
-                "_function": "metabolism.get_pathway_enzyme_counts_per_aa",
-                "_data": {
-                    "enzyme_to_amino_acid_fwd": metabolism.enzyme_to_amino_acid_fwd.tolist(),
-                    "enzyme_to_amino_acid_rev": metabolism.enzyme_to_amino_acid_rev.tolist(),
-                },
+                "enzyme_to_amino_acid_fwd": metabolism.enzyme_to_amino_acid_fwd.tolist(),
+                "enzyme_to_amino_acid_rev": metabolism.enzyme_to_amino_acid_rev.tolist(),
             },
             "import_constraint_threshold": self.sim_data.external_state.import_constraint_threshold,
             "seed": self._seedFromName("PolypeptideElongation"),
@@ -1366,12 +1336,10 @@ class LoadSimData:
                     "atp_reaction_reactant_mask": self.sim_data.process.two_component_system.atp_reaction_reactant_mask.tolist(),
                     "independent_molecules_atp_index": int(self.sim_data.process.two_component_system.independent_molecules_atp_index),
                     "dependency_matrix": self.sim_data.process.two_component_system.dependency_matrix.tolist(),
-                    "rates_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.two_component_system._rates)
-                    ).decode('ascii'),
-                    "rates_jac_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.two_component_system._rates_jacobian)
-                    ).decode('ascii'),
+                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
+                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.two_component_system.symbolic_rates),
+                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
+                        self.sim_data.process.two_component_system.symbolic_rates_jacobian),
                 },
             },
             "moleculeNames": self.sim_data.process.two_component_system.molecule_names,
@@ -1401,12 +1369,10 @@ class LoadSimData:
                     "mets_to_rxn_fluxes": self.sim_data.process.equilibrium.mets_to_rxn_fluxes.tolist(),
                     "Rp": self.sim_data.process.equilibrium.Rp.tolist(),
                     "Pp": self.sim_data.process.equilibrium.Pp.tolist(),
-                    "rates_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.equilibrium._rates)
-                    ).decode('ascii'),
-                    "rates_jac_fn_dill": __import__('base64').b64encode(
-                        __import__('dill').dumps(self.sim_data.process.equilibrium._rates_jacobian)
-                    ).decode('ascii'),
+                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
+                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.equilibrium.symbolic_rates),
+                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
+                        self.sim_data.process.equilibrium.symbolic_rates_jacobian),
                     # Names for the negative-steady-state guard's message, so a
                     # failure says WHICH molecule went negative (source-engine#784).
                     "molecule_names": list(self.sim_data.process.equilibrium.molecule_names),
@@ -1505,7 +1471,6 @@ class LoadSimData:
             "include_ppgpp": (not self.ppgpp_regulation)
             or (not self.trna_charging)
             or getattr(metabolism, "force_constant_ppgpp", False),
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             # variables
             "avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
@@ -1651,23 +1616,17 @@ class LoadSimData:
             "stoichiometry": metabolism.reaction_stoich,
             "catalyst_ids": metabolism.catalyst_ids,
             "concentration_updates": {
-                "_function": "metabolism.concentration_updates",
-                "_data": {
-                    "default_concentrations_dict": {k: float(v) for k, v in metabolism.concentration_updates.default_concentrations_dict.items()},
-                    "exchange_fluxes": {k: list(v) if isinstance(v, set) else v for k, v in metabolism.concentration_updates.exchange_fluxes.items()},
-                    "relative_changes": dict(metabolism.concentration_updates.relative_changes),
-                    "molecule_set_amounts": {k: float(unum_to_pint(v).magnitude) if hasattr(unum_to_pint(v), 'magnitude') else float(v) for k, v in metabolism.concentration_updates.molecule_set_amounts.items()},
-                    "molecule_scale_factors": dict(metabolism.concentration_updates.molecule_scale_factors),
-                    "linked_metabolites": dict(metabolism.concentration_updates.linked_metabolites),
-                },
+                "default_concentrations_dict": {k: float(v) for k, v in metabolism.concentration_updates.default_concentrations_dict.items()},
+                "exchange_fluxes": {k: list(v) if isinstance(v, set) else v for k, v in metabolism.concentration_updates.exchange_fluxes.items()},
+                "relative_changes": dict(metabolism.concentration_updates.relative_changes),
+                "molecule_set_amounts": {k: float(unum_to_pint(v).magnitude) if hasattr(unum_to_pint(v), 'magnitude') else float(v) for k, v in metabolism.concentration_updates.molecule_set_amounts.items()},
+                "molecule_scale_factors": dict(metabolism.concentration_updates.molecule_scale_factors),
+                "linked_metabolites": dict(metabolism.concentration_updates.linked_metabolites),
             },
             "maintenance_reaction": metabolism.maintenance_reaction,
             # wcEcoli parameters
             "get_import_constraints": {
-                "_function": "external_state.get_import_constraints",
-                "_data": {
-                    "all_external_exchange_molecules": list(self.sim_data.external_state.all_external_exchange_molecules),
-                },
+                "all_external_exchange_molecules": list(self.sim_data.external_state.all_external_exchange_molecules),
             },
             "nutrientToDoublingTime": self.sim_data.nutrient_to_doubling_time,
             "aa_names": aa_names,
@@ -1679,18 +1638,11 @@ class LoadSimData:
             "include_ppgpp": (not self.ppgpp_regulation)
             or (not self.trna_charging)
             or getattr(metabolism, "force_constant_ppgpp", False),
-            "mechanistic_aa_transport": self.mechanistic_aa_transport,
             # these values came from the initialized environment state
             "current_timeline": current_timeline,
             "media_id": current_timeline[0][1],
             "imports": imports,
-            # Translation layer: vEcoli's FluxBalanceAnalysisModel.__init__ reads
-            # attributes directly off the metabolism instance (reaction_stoich,
-            # maintenance_reaction, exchange_constraints, concentration_updates...).
-            # We supply the instance as well as the extracted fields so either
-            # access pattern works.
-            "metabolism": metabolism,
-            # Extracted from metabolism instance (replaces "metabolism": metabolism)
+            # Plain flattened data read by FluxBalanceAnalysisModel (no live object).
             "reaction_stoich": metabolism.reaction_stoich,
             "reactions_with_catalyst": metabolism.reactions_with_catalyst,
             "catalysis_matrix_I": metabolism.catalysis_matrix_I,
@@ -1706,14 +1658,10 @@ class LoadSimData:
             "kinetic_objective_weight_in_range": metabolism.kinetic_objective_weight_in_range,
             "reaction_catalysts": metabolism.reaction_catalysts,
             "get_kinetic_constraints": {
-                "_function": "metabolism.get_kinetic_constraints",
-                "_data": {
-                    "enzymes_expr": metabolism._enzymes,
-                    "saturations_expr": metabolism._saturations,
-                    "kcats": metabolism._kcats.tolist(),
-                },
+                "enzymes_expr": metabolism._enzymes,
+                "saturations_expr": metabolism._saturations,
+                "kcats": metabolism._kcats.tolist(),
             },
-            "exchange_constraints": metabolism.exchange_constraints,  # TODO: last bound method
             "ngam": unum_to_pint(self.sim_data.constants.non_growth_associated_maintenance),
             "avogadro": unum_to_pint(self.sim_data.constants.n_avogadro),
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density),
@@ -1727,35 +1675,23 @@ class LoadSimData:
             # submasses (FBA then grew the small-molecule submass ~13% faster
             # than vEcoli over a cell cycle). The factory recomputes with
             # rp_ratio, so that regression cannot recur.
-            "get_biomass_as_concentrations": {
-                "_function": "mass.get_biomass_as_concentrations",
-                "_data": build_biomass_concentrations_data(self.sim_data.mass),
-            },
+            "get_biomass_as_concentrations": build_biomass_concentrations_data(self.sim_data.mass),
             "ppgpp_id": self.sim_data.molecule_ids.ppGpp,
             "get_ppGpp_conc": {
-                "_function": "growth_rate.get_ppGpp_conc",
-                "_data": {
-                    "x_units_str": "min",
-                    "y_units_str": "pmol/L",
-                    "fit_params": list(self.sim_data.growth_rate_parameters._ppGpp_concentration[2]),
-                },
+                "x_units_str": "min",
+                "y_units_str": "pmol/L",
+                "fit_params": list(self.sim_data.growth_rate_parameters._ppGpp_concentration[2]),
             },
             "exchange_data_from_media": {
-                "_function": "external_state.exchange_data_from_media",
-                "_data": {
-                    "saved_media": {k: dict(v) for k, v in self.sim_data.external_state.saved_media.items()},
-                    "env_to_exchange_map": dict(self.sim_data.external_state.env_to_exchange_map),
-                    "secretion_exchange_molecules": list(self.sim_data.external_state.secretion_exchange_molecules),
-                    "import_constraint_threshold": float(self.sim_data.external_state.import_constraint_threshold),
-                    "carbon_sources": list(self.sim_data.external_state.carbon_sources),
-                },
+                "saved_media": {k: dict(v) for k, v in self.sim_data.external_state.saved_media.items()},
+                "env_to_exchange_map": dict(self.sim_data.external_state.env_to_exchange_map),
+                "secretion_exchange_molecules": list(self.sim_data.external_state.secretion_exchange_molecules),
+                "import_constraint_threshold": float(self.sim_data.external_state.import_constraint_threshold),
+                "carbon_sources": list(self.sim_data.external_state.carbon_sources),
             },
             "get_masses": {
-                "_function": "getter.get_masses",
-                "_data": {
-                    "all_total_masses": {k: float(v) for k, v in self.sim_data.getter._all_total_masses.items()},
-                    "mass_units_value": 1.0,
-                },
+                "all_total_masses": {k: float(v) for k, v in self.sim_data.getter._all_total_masses.items()},
+                "mass_units_value": 1.0,
             },
             "doubling_time": self.sim_data.condition_to_doubling_time[
                 self.sim_data.condition

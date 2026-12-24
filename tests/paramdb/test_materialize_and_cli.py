@@ -69,8 +69,12 @@ def test_cli_builds_db_at_content_key(sim_data_obj, tmp_path, monkeypatch):
     parca.main()
     args = parca._build_arg_parser().parse_args(argv[1:])
     key = fit_content_key(parca._build_params(args))
-    assert (store / key / "parameters.duckdb").exists()
-    assert (store / key / "chassis.pkl").exists()
+    # per-key dir is a THIN overlay; DB + chassis live in the shared base dir
+    assert (store / key / "base_ref.json").exists()
+    import json as _json
+    base = store / _json.loads((store / key / "base_ref.json").read_text())["base_key"]
+    assert (base / "parameters.duckdb").exists()
+    assert (base / "chassis.pkl").exists()
     assert len(calls) == 1
 
     parca.main()  # same params -> cache hit
@@ -81,7 +85,8 @@ def test_cli_builds_db_at_content_key(sim_data_obj, tmp_path, monkeypatch):
                                       "--paramdb-store", str(store)])
     parca.main()
     assert len(calls) == 2
-    assert len([p for p in store.iterdir() if p.is_dir()]) == 2
+    # two fits (differing mode) -> 2 thin dirs + 2 distinct bases
+    assert len([p for p in store.iterdir() if p.is_dir()]) == 4
 
 
 def test_cli_hydrates_sibling_stores_before_materialize(tmp_path, monkeypatch):

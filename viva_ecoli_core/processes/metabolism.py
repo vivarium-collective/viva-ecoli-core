@@ -41,11 +41,6 @@ The conversion constants defined at module level:
     - CONC_UNITS = mmol/L  (concentration)
     - GDCW_BASIS = mmol/g/h  (FBA flux basis)
 
-**ppGpp regulation** (optional)
-
-When include_ppgpp=True, ppGpp concentration reduces the growth rate
-objective, coupling transcriptional regulation to metabolic capacity.
-
 **Kinetic constraints** (optional)
 
 When USE_KINETICS=True, amino acid supply rates from polypeptide
@@ -64,6 +59,16 @@ from bigraph_schema.contract import ProcessContract
 import numpy as np
 import numpy.typing as npt
 from scipy.sparse import csr_matrix
+from functools import partial
+
+from viva_ecoli_core.library.external_state import exchange_data_from_media, get_import_constraints
+from viva_ecoli_core.library.getter import get_masses
+from viva_ecoli_core.library.mass import get_biomass_as_concentrations
+from viva_ecoli_core.library.metabolism import (
+    concentrations_based_on_nutrients,
+    exchange_constraints,
+    get_kinetic_constraints,
+)
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 # topology_registry removed
 from viva_ecoli_core.library.fba_fast import extract_results, precompute_indices
@@ -315,8 +320,6 @@ class Metabolism(Step):
             "next_update_time": "Writes global_time + timestep for the next scheduled solve.",
         },
         config={
-            "include_ppgpp": "If True, add ppGpp as a homeostatic concentration target coupling regulation to the growth objective.",
-            "mechanistic_aa_transport": "If True, apply mechanistic amino-acid uptake constraints from elongation aa_exchange_rates.",
             "use_trna_charging": "If True, update amino-acid concentration targets from tRNA-charging supply/demand each step.",
             "ngam": "Non-growth-associated maintenance ATP flux (mmol/g/h), pinned as the maintenance reaction bound.",
             "dark_atp": "Growth-associated maintenance ATP (mmol/g); GAM = dark_atp × cell_dry_mass_fraction.",
@@ -370,17 +373,15 @@ class Metabolism(Step):
         'cell_dry_mass_fraction': {'_type': 'float', '_default': 0.3},
         'dark_atp': {'_type': 'quantity[float,mmol/g]', '_default': 33.565052868380675},
         'doubling_time': {'_type': 'quantity[float,min]', '_default': 44.0},
-        'exchange_data_from_media': {'_type': 'method', '_default': None},
+        'exchange_data_from_media': {'_type': 'node', '_default': {}},
         'exchange_molecules': {'_type': 'list[string]', '_default': []},
         'fba_reaction_ids_to_base_reaction_ids': {'_type': 'list[string]', '_default': []},
-        'get_biomass_as_concentrations': {'_type': 'method', '_default': None},
-        'get_import_constraints': {'_type': 'method', '_default': None},
-        'get_masses': {'_type': 'method', '_default': None},
-        'get_ppGpp_conc': {'_type': 'method', '_default': None},
+        'get_biomass_as_concentrations': {'_type': 'node', '_default': {}},
+        'get_import_constraints': {'_type': 'node', '_default': {}},
+        'get_masses': {'_type': 'node', '_default': {}},
+        'get_ppGpp_conc': {'_type': 'node', '_default': {}},
         'import_constraint_threshold': {'_type': 'integer', '_default': 0},
         'imports': {'_type': 'map[node]', '_default': {}},
-        'include_ppgpp': {'_type': 'boolean', '_default': False},
-        'mechanistic_aa_transport': {'_type': 'boolean', '_default': False},
         'media_id': {'_type': 'string', '_default': 'minimal'},
         'metabolism': {'_type': 'node', '_default': None},
         'ngam': {'_type': 'quantity[float,mmol/g/h]', '_default': 8.39},
@@ -506,13 +507,16 @@ class Metabolism(Step):
 
 
     def initialize(self, config):
+        if self.parameters.get("include_ppgpp"):
+            raise NotImplementedError(
+                "include_ppgpp coupling was removed in the baseline compaction; "
+                "emitting include_ppgpp=True is unsupported")
 
         # Use information from the environment and sim
-        self.get_import_constraints = self.parameters["get_import_constraints"]
+        self.get_import_constraints = partial(
+            get_import_constraints, self.parameters["get_import_constraints"])
         self.nutrientToDoublingTime = self.parameters["nutrientToDoublingTime"]
         self.use_trna_charging = self.parameters["use_trna_charging"]
-        self.include_ppgpp = self.parameters["include_ppgpp"]
-        self.mechanistic_aa_transport = self.parameters["mechanistic_aa_transport"]
         self.current_timeline = self.parameters["current_timeline"]
         self.media_id = self.parameters["media_id"]
         self.exchange_molecules = self.parameters["exchange_molecules"]
@@ -524,7 +528,6 @@ class Metabolism(Step):
         self.model = FluxBalanceAnalysisModel(
             self.parameters,
             timeline=self.current_timeline,
-            include_ppgpp=self.include_ppgpp,
         )
 
         self.nAvogadro = self.parameters["avogadro"]
@@ -574,8 +577,6 @@ class Metabolism(Step):
                 aa for aa in self.aa_names if aa not in self.aa_targets_not_updated
             ]
             update_molecules += list(self.linked_metabolites.keys())
-        if self.include_ppgpp:
-            update_molecules += [self.model.ppgpp_id]
         self.conc_update_molecules = sorted(update_molecules)
 
         self.aa_exchange_names = self.parameters["aa_exchange_names"]
@@ -911,22 +912,17 @@ class Metabolism(Step):
         doubling_time = self.nutrientToDoublingTime.get(
             current_media_id, self.nutrientToDoublingTime[self.media_id]
         )
-        # getBiomassAsConcentrations / getppGppConc are upstream Unum-native;
+        # getBiomassAsConcentrations is upstream Unum-native;
         # they accept and return Unum quantities. Keep them Unum through the
         # merge below; a single fused conversion at the end goes Unum →
         # magnitude without building 60+ transient pint.Quantity objects.
-        if self.include_ppgpp:
-            conc_updates = self.model.getBiomassAsConcentrations(doubling_time)
-            conc_updates[self.model.ppgpp_id] = self.model.getppGppConc(
-                doubling_time)
-        else:
-            rp_ratio = (
-                states["listeners"]["mass"]["rna_mass"]
-                / states["listeners"]["mass"]["protein_mass"]
-            )
-            conc_updates = self.model.getBiomassAsConcentrations(
-                doubling_time, rp_ratio=rp_ratio
-            )
+        rp_ratio = (
+            states["listeners"]["mass"]["rna_mass"]
+            / states["listeners"]["mass"]["protein_mass"]
+        )
+        conc_updates = self.model.getBiomassAsConcentrations(
+            doubling_time, rp_ratio=rp_ratio
+        )
 
         if self.use_trna_charging:
             conc_updates.update(
@@ -951,24 +947,22 @@ class Metabolism(Step):
             for met, conc in conc_updates.items()
         }
 
-        aa_uptake_package = None
-        if self.mechanistic_aa_transport:
-            aa_in_media = np.array(
-                [
-                    _mM_magnitude(states["boundary"]["external"][aa_name])
-                    > self.import_constraint_threshold
-                    for aa_name in self.aa_environment_names
-                ]
-            )
-            aa_in_media[self.removed_aa_uptake] = False
-            exchange_rates = (
-                states["polypeptide_elongation"]["aa_exchange_rates"] * timestep
-            )
-            aa_uptake_package = (
-                exchange_rates[aa_in_media],
-                self.aa_exchange_names[aa_in_media],
-                True,
-            )
+        aa_in_media = np.array(
+            [
+                _mM_magnitude(states["boundary"]["external"][aa_name])
+                > self.import_constraint_threshold
+                for aa_name in self.aa_environment_names
+            ]
+        )
+        aa_in_media[self.removed_aa_uptake] = False
+        exchange_rates = (
+            states["polypeptide_elongation"]["aa_exchange_rates"] * timestep
+        )
+        aa_uptake_package = (
+            exchange_rates[aa_in_media],
+            self.aa_exchange_names[aa_in_media],
+            True,
+        )
 
         # Update FBA problem based on current state
         # Set molecule availability (internal and external)
@@ -1171,45 +1165,39 @@ class FluxBalanceAnalysisModel(object):
         self,
         parameters: dict[str, Any],
         timeline: tuple[tuple[int, str], ...],
-        include_ppgpp: bool = True,
     ):
         """
         Args:
             parameters: parameters from simulation data
             timeline: timeline for nutrient changes during simulation
                 (time of change, media ID), by default [(0.0, 'minimal')]
-            include_ppgpp: if True, ppGpp is included as a concentration target
         """
         nutrients = timeline[0][1]
 
         # Local sim_data references
-        metabolism = parameters["metabolism"]
-        self.stoichiometry = metabolism.reaction_stoich
-        self.maintenance_reaction = metabolism.maintenance_reaction
+        # Everything is read from plain flattened config data (no live sim_data
+        # object): ``parameters["reaction_stoich"]`` etc.
+        self.stoichiometry = parameters["reaction_stoich"]
+        self.maintenance_reaction = parameters["maintenance_reaction"]
 
         # Load constants
         self.ngam = parameters["ngam"]
         gam = parameters["dark_atp"] * parameters["cell_dry_mass_fraction"]
 
-        self.exchange_constraints = metabolism.exchange_constraints
+        self.exchange_constraints = partial(
+            exchange_constraints, parameters["concentration_updates"])
 
         self._biomass_concentrations = {}  # type: dict
-        self.getBiomassAsConcentrations = parameters["get_biomass_as_concentrations"]
-
-        # Include ppGpp concentration target in objective if not handled
-        # kinetically in other processes
-        self.ppgpp_id = parameters["ppgpp_id"]
-        self.getppGppConc = parameters["get_ppGpp_conc"]
+        self.getBiomassAsConcentrations = partial(
+            get_biomass_as_concentrations, parameters["get_biomass_as_concentrations"])
 
         # go through all media in the timeline and add to metaboliteNames
         metaboliteNamesFromNutrients = set()
-        conc_from_nutrients = (
-            metabolism.concentration_updates.concentrations_based_on_nutrients
-        )
-        if include_ppgpp:
-            metaboliteNamesFromNutrients.add(self.ppgpp_id)
+        conc_from_nutrients = partial(
+            concentrations_based_on_nutrients, parameters["concentration_updates"])
         for time, media_id in timeline:
-            exchanges = parameters["exchange_data_from_media"](media_id)
+            exchanges = exchange_data_from_media(
+                parameters["exchange_data_from_media"], media_id)
             metaboliteNamesFromNutrients.update(
                 conc_from_nutrients(imports=exchanges["importExchangeMolecules"])
             )
@@ -1218,7 +1206,7 @@ class FluxBalanceAnalysisModel(object):
         molecule_masses = dict(
             zip(
                 exchange_molecules,
-                unum_to_pint(parameters["get_masses"](exchange_molecules)).to(
+                unum_to_pint(get_masses(parameters["get_masses"], exchange_molecules)).to(
                     MASS_UNITS / COUNTS_UNITS
                 ).magnitude,
             )
@@ -1231,8 +1219,6 @@ class FluxBalanceAnalysisModel(object):
         )
         doubling_time = parameters["doubling_time"]
         conc_dict.update(self.getBiomassAsConcentrations(doubling_time))
-        if include_ppgpp:
-            conc_dict[self.ppgpp_id] = self.getppGppConc(doubling_time)
         self.homeostatic_objective = dict(
             (key, unum_to_pint(conc_dict[key]).to(CONC_UNITS).magnitude)
             for key in conc_dict
@@ -1246,23 +1232,24 @@ class FluxBalanceAnalysisModel(object):
 
         # Data structures to compute reaction bounds based on enzyme
         # presence/absence
-        self.catalyst_ids = metabolism.catalyst_ids
-        self.reactions_with_catalyst = metabolism.reactions_with_catalyst
+        self.catalyst_ids = parameters["catalyst_ids"]
+        self.reactions_with_catalyst = parameters["reactions_with_catalyst"]
 
-        i = metabolism.catalysis_matrix_I
-        j = metabolism.catalysis_matrix_J
-        v = metabolism.catalysis_matrix_V
+        i = parameters["catalysis_matrix_I"]
+        j = parameters["catalysis_matrix_J"]
+        v = parameters["catalysis_matrix_V"]
         shape = (i.max() + 1, j.max() + 1)
         self.catalysis_matrix = csr_matrix((v, (i, j)), shape=shape)
 
         # Function to compute reaction targets based on kinetic parameters and
         # molecule concentrations
-        self.get_kinetic_constraints = metabolism.get_kinetic_constraints
+        self.get_kinetic_constraints = partial(
+            get_kinetic_constraints, parameters["get_kinetic_constraints"])
 
         # Remove disabled reactions so they don't get included in the FBA
         # problem setup
-        kinetic_constraint_reactions = metabolism.kinetic_constraint_reactions
-        constraintsToDisable = metabolism.constraints_to_disable
+        kinetic_constraint_reactions = parameters["kinetic_constraint_reactions"]
+        constraintsToDisable = parameters["constraints_to_disable"]
         self.active_constraints_mask = np.array(
             [(rxn not in constraintsToDisable) for rxn in kinetic_constraint_reactions]
         )
@@ -1270,13 +1257,13 @@ class FluxBalanceAnalysisModel(object):
             np.array(kinetic_constraint_reactions)[self.active_constraints_mask]
         )
 
-        self.kinetic_constraint_enzymes = metabolism.kinetic_constraint_enzymes
-        self.kinetic_constraint_substrates = metabolism.kinetic_constraint_substrates
+        self.kinetic_constraint_enzymes = parameters["kinetic_constraint_enzymes"]
+        self.kinetic_constraint_substrates = parameters["kinetic_constraint_substrates"]
 
         # Set solver and kinetic objective weight (lambda)
-        solver = metabolism.solver
-        kinetic_objective_weight = metabolism.kinetic_objective_weight
-        kinetic_objective_weight_in_range = metabolism.kinetic_objective_weight_in_range
+        solver = parameters["solver"]
+        kinetic_objective_weight = parameters["kinetic_objective_weight"]
+        kinetic_objective_weight_in_range = parameters["kinetic_objective_weight_in_range"]
 
         # Disable kinetics completely if weight is 0 or specified in file above
         if not USE_KINETICS or kinetic_objective_weight == 0:
@@ -1291,7 +1278,7 @@ class FluxBalanceAnalysisModel(object):
         # reactionRateTargets value is just for initialization, it gets reset
         # each timestep during evolveState
         fba_options = {
-            "reactionStoich": metabolism.reaction_stoich,
+            "reactionStoich": parameters["reaction_stoich"],
             "externalExchangedMolecules": exchange_molecules,
             "objective": self.homeostatic_objective,
             "objectiveType": objective_type,
@@ -1305,10 +1292,10 @@ class FluxBalanceAnalysisModel(object):
             },
             "moleculeMasses": molecule_masses,
             # The "inconvenient constant"--limit secretion (e.g., of CO2)
-            "secretionPenaltyCoeff": metabolism.secretion_penalty_coeff,
+            "secretionPenaltyCoeff": parameters["secretion_penalty_coeff"],
             "solver": solver,
             "maintenanceCostGAM": gam.to(COUNTS_UNITS / MASS_UNITS).magnitude,
-            "maintenanceReaction": metabolism.maintenance_reaction,
+            "maintenanceReaction": parameters["maintenance_reaction"],
         }
         self.fba = FluxBalanceAnalysis(**fba_options)
 
@@ -1398,11 +1385,11 @@ class FluxBalanceAnalysisModel(object):
         # upstream Unum-native — convert the pint args at the boundary.
         external_molecule_levels, objective = self.exchange_constraints(
             self.fba.getExternalMoleculeIDs(),
-            pint_to_unum(coefficient),
-            pint_to_unum(CONC_UNITS),
+            coefficient,
+            1 * CONC_UNITS,  # unit-valued Quantity (was pint_to_unum(CONC_UNITS))
             current_media_id,
             unconstrained,
-            {k: pint_to_unum(v) for k, v in constrained.items()},
+            constrained,
             conc_updates,
         )
         # A homeostatic target is a desired concentration and must be non-negative;
@@ -1539,7 +1526,7 @@ class FluxBalanceAnalysisModel(object):
             # constraint
             # get_kinetic_constraints is upstream Unum-native
             reaction_targets = unum_to_pint(self.get_kinetic_constraints(
-                pint_to_unum(enzyme_conc), pint_to_unum(substrate_conc)
+                enzyme_conc, substrate_conc
             ))
 
             # Calculate reaction flux target for current time step

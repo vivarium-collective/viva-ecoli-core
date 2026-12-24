@@ -50,6 +50,9 @@ __all__ = [
     "save_cache",
     "save_sim_input",
     "StaleCacheError",
+    "cache_fixed_media",
+    "resolve_media",
+    "assert_media_applied",
 ]
 
 
@@ -83,6 +86,35 @@ def cache_fixed_media(cache_dir: str) -> str | None:
     except (OSError, ValueError):
         pass
     return None
+
+
+DEFAULT_MEDIA = "minimal"
+
+
+def resolve_media(cache_dir: str, media: str | None = DEFAULT_MEDIA) -> str | None:
+    """The medium a build should run on: explicit caller medium > cache's own > default.
+
+    ``media`` of ``None``/``""``/the ``"minimal"`` default means "caller did not
+    choose", so the cache's recorded medium (:func:`cache_fixed_media`) applies; a
+    generic cache (None) leaves ``media`` unchanged. Any other value is an explicit
+    caller choice and wins. Ports v2ecoli #1034 (which always passed the cache's
+    medium); here the explicit-override path is preserved.
+    """
+    if media and media != DEFAULT_MEDIA:
+        return media
+    return cache_fixed_media(cache_dir) or media
+
+
+def assert_media_applied(built_media, expected_media) -> None:
+    """Post-build guard: raise if the built composite's media_id != the intended one.
+
+    ``expected_media`` of None/"" (nothing intended) is a no-op. Makes the
+    all-glucose-minimal confound (#1034) impossible to regress silently.
+    """
+    if expected_media and built_media != expected_media:
+        raise ValueError(
+            f"media guard: intended media={expected_media!r} but built composite "
+            f"media_id={built_media!r} - media not applied")
 
 
 def register_ecoli_core(core):
@@ -432,7 +464,8 @@ def _is_param_db_dir(cache_dir) -> bool:
 
     Additive detection: a legacy bundle dir keeps its existing path untouched.
     """
-    return (os.path.exists(os.path.join(cache_dir, 'parameters.duckdb'))
+    return ((os.path.exists(os.path.join(cache_dir, 'parameters.duckdb'))
+             or os.path.exists(os.path.join(cache_dir, 'base_ref.json')))
             and not os.path.exists(os.path.join(cache_dir, 'sim_data_cache.dill')))
 
 
@@ -443,9 +476,15 @@ def load_param_db_loader(db_dir: str):
     from viva_ecoli_core.paramdb.resolve import open_and_validate
 
     open_and_validate(db_dir)  # structural gate (schema version, required configs)
-    chassis = os.path.join(db_dir, 'chassis.pkl')
-    return LoadSimData.from_param_db(
-        db_dir, raw_sim_data_path=chassis if os.path.exists(chassis) else None)
+    from viva_ecoli_core.paramdb.reader import resolve_chassis
+
+    # Thin dir: chassis lives in the (condition-neutral) base dir; re-apply the
+    # thin dir's recorded condition on the raw loader. Legacy dir: unchanged.
+    from viva_ecoli_core.paramdb.reader import thin_raw_loader_kw
+
+    chassis, _ = resolve_chassis(db_dir)
+    kw = thin_raw_loader_kw(db_dir)  # condition / fixed_media (see its SCOPE note)
+    return LoadSimData.from_param_db(db_dir, raw_sim_data_path=chassis, **kw)
 
 
 @functools.lru_cache(maxsize=2)
@@ -479,6 +518,7 @@ def _load_param_db_core(db_dir: str):
     """
     loader = load_param_db_loader(db_dir)
     configs = {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES}
+    apply_legacy_shims(configs)
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
     # composite generators read straight off the bundle (ecoli_baseline.py);
     # they are NOT stored in the parameter DB. Derive them from the raw chassis
@@ -486,14 +526,23 @@ def _load_param_db_core(db_dir: str):
     # getters use — exactly as the live build-cache path reads them off
     # ``loader.sim_data`` (see ``_write_sim_input_bundle``). Chassis-absent DB
     # dirs (config-only consumers) simply omit these keys.
-    unique_names = None
-    dry_mass_inc_dict = None
-    if getattr(loader, '_raw_sim_data_path', None):
+    unique_names = loader.get_unique_names()
+    dry_mass_inc_dict = loader.get_dry_mass_inc_dict()
+    if unique_names is None and getattr(loader, '_raw_sim_data_path', None):
+        # Legacy DB (no stored extras): fall back to the raw chassis.
         raw = loader._raw_loader('param_db_bundle').sim_data
         unique_names = list(
             raw.internal_state.unique_molecule
             .unique_molecule_definitions.keys())
         dry_mass_inc_dict = getattr(raw, 'expectedDryMassIncreaseDict', {})
+    if loader.get_unique_names() is not None:
+        # Fresh DB (carries ``__sim_data_extras__``): the canonical runtime must
+        # build NO raw/live sim_data. Fail loudly if anything constructed one.
+        if getattr(loader, '_raw_loader_instance', None) is not None:
+            raise RuntimeError(
+                "a raw sim_data loader was instantiated while building the "
+                f"runtime from fresh parameter DB {db_dir!r}; fresh DBs "
+                "(with __sim_data_extras__) must never touch raw sim_data.")
     init = os.path.join(db_dir, 'initial_state.json')
     initial_state = load_initial_state(init) if os.path.exists(init) else None
     return loader, configs, unique_names, dry_mass_inc_dict, initial_state
@@ -516,6 +565,96 @@ def _load_param_db_bundle(db_dir: str) -> dict[str, Any]:
         # initial_state copied).
         out['initial_state'] = copy.deepcopy(initial_state)
     return out
+
+
+# --- Legacy-config shims: ONE table, applied at BOTH load sites ---------------
+# Pre-existing caches / DBs carry live callables or ``{"_function", "_data"}``
+# registry refs that the data-only processes no longer read. Behaviors:
+#   unwrap   {"_function", "_data"} ref -> its ``_data`` payload (else untouched)
+#   drop_ref pop the key iff it is a ``{"_function": ...}`` ref
+#   pop      pop the key unconditionally
+#   hook     call a named special-case ``fn(cfg)``
+# Every rule is scoped to its key, idempotent, and tolerates a missing config.
+def _recover_aa_supply_trio(cfg: dict) -> None:
+    """The AA synthesis/import/export trio were live ``Metabolism`` bound methods in
+    legacy bundles; recover the plain data block from the bound instance."""
+    from viva_ecoli_core.library.aa_supply import (
+        AA_SUPPLY_DATA_FIELDS, aa_supply_data_from_metabolism)
+
+    for k in AA_SUPPLY_DATA_FIELDS:
+        v = cfg.get(k)
+        if callable(v) and hasattr(v, "__self__"):
+            cfg[k] = aa_supply_data_from_metabolism(v.__self__, k)
+
+
+def _unwrap(*keys):
+    return [(k, "unwrap") for k in keys]
+
+
+_LEGACY_SHIMS: dict[str, list] = {
+    "ecoli-polypeptide-elongation": (
+        _unwrap("make_elongation_rates", "elong_rate_by_ppgpp",
+                "get_pathway_enzyme_counts_per_aa")
+        + [(None, _recover_aa_supply_trio),
+           # live ``Metabolism`` bound method; no longer read nor declared.
+           ("aa_supply_scaling", "pop")]),
+    "ecoli-tf-binding": [("p_promoter_bound_tf", "drop_ref")],
+    "ecoli-polypeptide-initiation": _unwrap(
+        "make_elongation_rates", "rna_id_to_cistron_indexes"),
+    "ecoli-chromosome-replication": _unwrap(
+        "get_dna_critical_mass", "make_elongation_rates"),
+    "ecoli-transcript-elongation": _unwrap(
+        "make_elongation_rates", "get_attenuation_stop_probabilities"),
+    "ecoli-transcript-initiation": _unwrap(
+        "make_elongation_rates", "synth_prob", "copy_number",
+        "get_rnap_active_fraction_from_ppGpp"),
+    "ecoli-metabolism": (
+        _unwrap("concentration_updates", "get_import_constraints",
+                "get_kinetic_constraints", "get_biomass_as_concentrations",
+                "get_ppGpp_conc", "exchange_data_from_media", "get_masses")
+        # legacy bundles carry the live ``metabolism`` object + bound constraints
+        + [("metabolism", "pop"), ("exchange_constraints", "pop")]),
+}
+
+
+def _apply_shim_rules(cfg, rules) -> None:
+    if not isinstance(cfg, dict):
+        return
+    for key, behavior in rules:
+        if callable(behavior):
+            behavior(cfg)
+            continue
+        v = cfg.get(key)
+        if behavior == "unwrap":
+            if isinstance(v, dict) and "_function" in v:
+                cfg[key] = v.get("_data", {})
+        elif behavior == "drop_ref":
+            if isinstance(v, dict) and "_function" in v:
+                del cfg[key]
+        elif behavior == "pop":
+            cfg.pop(key, None)
+        else:  # pragma: no cover
+            raise ValueError(f"unknown legacy-shim behavior {behavior!r}")
+
+
+def apply_legacy_shims(configs) -> None:
+    """Apply the unified legacy-shim table to every migrated config in ``configs``."""
+    for name, rules in _LEGACY_SHIMS.items():
+        _apply_shim_rules(configs.get(name), rules)
+
+
+# Thin per-config entry points (kept for the regression tests / external callers).
+def _unwrap_legacy_function_refs(pe_cfg: dict) -> None:
+    _apply_shim_rules(pe_cfg, _LEGACY_SHIMS["ecoli-polypeptide-elongation"])
+
+
+def _unwrap_legacy_tf_binding(tf_cfg) -> None:
+    _apply_shim_rules(tf_cfg, _LEGACY_SHIMS["ecoli-tf-binding"])
+
+
+def _strip_legacy_function_refs(cfg, keys) -> None:
+    """Unwrap ``{"_function","_data"}`` refs for ``keys`` (scoped, idempotent)."""
+    _apply_shim_rules(cfg, _unwrap(*keys))
 
 
 def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
@@ -573,6 +712,7 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
     if isinstance(pe_cfg, dict):
         pe_cfg.pop("translation_supply", None)
         pe_cfg.pop("trna_charging", None)
+    apply_legacy_shims(cache.get("configs", {}))
     return {"initial_state": copy.deepcopy(initial_state), **cache}
 
 

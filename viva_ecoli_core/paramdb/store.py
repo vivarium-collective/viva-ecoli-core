@@ -34,12 +34,14 @@ class ParamStore:
         """The directory a DB with content ``key`` lives (or would live) at."""
         return self.store_root / key
 
-    def is_hit(self, key: str) -> bool:
-        """True iff a COMPLETE parameter DB is stored for ``key`` (the DB file
-        is present — only a fully-built DB is ever renamed into place)."""
-        return (self.path_for(key) / schema.DB_FILENAME).exists()
+    def is_hit(self, key: str, marker: str = schema.DB_FILENAME) -> bool:
+        """True iff a COMPLETE entry is stored for ``key`` (the ``marker`` file
+        — the DB for a full/base dir, ``base_ref.json`` for a thin overlay dir —
+        is present; only a fully-built dir is ever renamed into place)."""
+        return (self.path_for(key) / marker).exists()
 
-    def store_atomic(self, key: str, build_fn) -> Path:
+    def store_atomic(self, key: str, build_fn, *,
+                     marker: str = schema.DB_FILENAME) -> Path:
         """Build the DB for ``key`` via ``build_fn(target_dir)`` and store it
         atomically; return its directory.
 
@@ -59,7 +61,7 @@ class ParamStore:
             if fcntl is not None and hasattr(fcntl, "flock"):
                 fcntl.flock(lockf, fcntl.LOCK_EX)
             # Re-check under the lock: another builder may have just landed it.
-            if self.is_hit(key):
+            if self.is_hit(key, marker):
                 return target
 
             tmp = tempfile.mkdtemp(prefix=".build-", dir=str(parent))

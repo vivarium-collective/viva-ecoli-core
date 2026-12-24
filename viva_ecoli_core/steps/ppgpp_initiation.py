@@ -14,6 +14,9 @@ from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.quantity_helpers import as_quantity
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.replication import get_average_copy_number
+from viva_ecoli_core.library.transcription import (
+    get_rnap_active_fraction_from_ppGpp, synth_prob_from_ppgpp)
 from viva_ecoli_core.library.schema import bulk_name_to_idx, counts
 from bigraph_schema.contract import ProcessContract
 
@@ -71,8 +74,7 @@ class PpgppInitiation(Step):
             'get_rnap_active_fraction_from_ppGpp': "legacy opaque callable used for the active fraction when the Hill parameters are not supplied.",
             'cell_density': "cell density used to convert cell_mass to volume.",
             'n_avogadro': "Avogadro constant for the count→molar conversion.",
-            'trna_attenuation': "whether fitted attenuation adjustments are added to basal_prob for attenuated TUs.",
-            'attenuated_rna_indices': "TU indices receiving the attenuation adjustment when trna_attenuation is on.",
+            'attenuated_rna_indices': "TU indices receiving the attenuation adjustment.",
             'attenuation_adjustments': "additive basal_prob adjustments applied at the attenuated TU indices.",
         },
         symbols={
@@ -93,26 +95,25 @@ class PpgppInitiation(Step):
         assumptions=[
             "ppGpp concentration is computed from its bulk count and the cell volume (cell_mass / cell_density).",
             "The RNAP active fraction follows a Hill relation in ppGpp (exponent 2) interpolating between the free and bound limiting fractions; a legacy callable is used when Hill parameters are absent.",
-            "When tRNA attenuation is enabled, fixed adjustments are added to the basal probabilities of the attenuated TUs.",
+            "Fixed tRNA-attenuation adjustments are added to the basal probabilities of the attenuated TUs.",
         ],
         references=[],
     )
 
     config_schema = {
         'ppgpp': 'string',
-        'synth_prob': 'method',
-        'copy_number': 'integer{1}',
+        'synth_prob': {'_type': 'node', '_default': {}},
+        'copy_number': {'_type': 'node', '_default': {}},
         'n_avogadro': 'float',
         'cell_density': 'float',
         # Legacy opaque callable (still supported if Hill-fn params not provided)
-        'get_rnap_active_fraction_from_ppGpp': {'_type': 'method', '_default': None},
+        'get_rnap_active_fraction_from_ppGpp': {'_type': 'node', '_default': {}},
         # Hill-function parameters for RNAP active fraction vs ppGpp:
         #   f_bound = ppgpp^2 / (km_sq + ppgpp^2)
         #   frac_active = f_bound * frac_active_bound + (1 - f_bound) * frac_active_free
         'fraction_active_rnap_bound': {'_type': 'float', '_default': None},
         'fraction_active_rnap_free': {'_type': 'float', '_default': None},
         'ppgpp_km_squared': {'_type': 'float', '_default': None},
-        'trna_attenuation': {'_type': 'boolean', '_default': False},
         'attenuated_rna_indices': {'_type': 'array[integer]', '_default': []},
         'attenuation_adjustments': {'_type': 'array[float]', '_default': []},
     }
@@ -132,14 +133,12 @@ class PpgppInitiation(Step):
         if None in (self._frac_bound, self._frac_free, self._km_sq):
             self.get_rnap_active_fraction_from_ppGpp = self.parameters[
                 "get_rnap_active_fraction_from_ppGpp"
-            ]
+            ] or None
         else:
             self.get_rnap_active_fraction_from_ppGpp = None
 
-        self.trna_attenuation = self.parameters.get("trna_attenuation", False)
-        if self.trna_attenuation:
-            self.attenuated_rna_indices = self.parameters["attenuated_rna_indices"]
-            self.attenuation_adjustments = self.parameters["attenuation_adjustments"]
+        self.attenuated_rna_indices = self.parameters["attenuated_rna_indices"]
+        self.attenuation_adjustments = self.parameters["attenuation_adjustments"]
         self.ppgpp_idx = None
 
     def inputs(self):
@@ -169,18 +168,20 @@ class PpgppInitiation(Step):
         counts_to_molar = 1 / (self.n_avogadro * cell_volume)
         ppgpp_conc = counts(states["bulk"], self.ppgpp_idx) * counts_to_molar
 
-        # synth_prob and get_rnap_active_fraction_from_ppGpp are the
-        # function-registry wrappers, which accept pint directly.
-        basal_prob, _ = self.synth_prob(ppgpp_conc, self.copy_number)
+        # synth_prob / copy_number / get_rnap_active_fraction_from_ppGpp are plain
+        # data blocks fed to the pure calculators in library (which accept pint directly).
+        basal_prob, _ = synth_prob_from_ppgpp(
+            self.synth_prob, ppgpp_conc,
+            lambda tau, coords: get_average_copy_number(self.copy_number, tau, coords))
 
-        if self.trna_attenuation:
-            basal_prob[self.attenuated_rna_indices] += self.attenuation_adjustments
+        basal_prob[self.attenuated_rna_indices] += self.attenuation_adjustments
 
         # f_bound = ppgpp^2 / (km_sq + ppgpp^2)
         # frac_active = f_bound * frac_bound + (1 - f_bound) * frac_free
         if self.get_rnap_active_fraction_from_ppGpp is not None:
             frac_active_rnap = float(
-                self.get_rnap_active_fraction_from_ppGpp(ppgpp_conc))
+                get_rnap_active_fraction_from_ppGpp(
+                    self.get_rnap_active_fraction_from_ppGpp, ppgpp_conc))
         else:
             ppgpp_val = ppgpp_conc.to(units.umol / units.L).magnitude
             f_bound = ppgpp_val ** 2 / (self._km_sq + ppgpp_val ** 2)

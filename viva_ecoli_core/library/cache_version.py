@@ -890,10 +890,11 @@ def verify_cache_version(cache_dir: str, repo_root: str | None = None,
     """
     # A parameter-DB dir (content-addressed store entry) has no
     # cache_version.json; fail loudly instead of a confusing StaleCacheError.
-    if os.path.exists(os.path.join(cache_dir, "parameters.duckdb")):
+    if (os.path.exists(os.path.join(cache_dir, "parameters.duckdb"))
+            or os.path.exists(os.path.join(cache_dir, "base_ref.json"))):
         raise ValueError(
             f"{cache_dir!r} is a parameter-DB directory (it contains "
-            "parameters.duckdb), not a legacy cache bundle. Load it via "
+            "parameters.duckdb or base_ref.json), not a legacy cache bundle. Load it via "
             "core.load_cache_bundle / paramdb.resolve.open_and_validate, "
             "NOT the legacy verify_cache_version path.")
     stored = read_cache_version(cache_dir)

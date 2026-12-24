@@ -35,7 +35,7 @@ class TrnaAttenuationConfig(Step):
     topology = TOPOLOGY
 
     config_schema = {
-        'get_attenuation_stop_probabilities': 'method',
+        'get_attenuation_stop_probabilities': 'node',
         'attenuated_rna_indices': 'array[integer]',
         'location_lookup': 'map[integer]',
         'cell_density': 'float',
@@ -58,7 +58,7 @@ class TrnaAttenuationConfig(Step):
     def outputs(self):
         return {
             'attenuation_config': {
-                'stop_probabilities': 'method',
+                'stop_probabilities': 'node',
                 'attenuated_rna_indices': 'array[integer]',
                 'location_lookup': 'map[integer]',
                 'cell_density': 'float',

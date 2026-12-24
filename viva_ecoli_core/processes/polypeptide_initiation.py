@@ -38,7 +38,6 @@ Mathematical Model
 """
 
 import numpy as np
-from scipy.stats import poisson as scipy_poisson
 
 from bigraph_schema.contract import ProcessContract
 
@@ -54,6 +53,8 @@ from viva_ecoli_core.types.quantity import ureg as units
 from wholecell.utils.fitting import normalize
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.elongation_rates import make_elongation_rates
+from viva_ecoli_core.library.transcription import rna_id_to_cistron_indexes
 from viva_ecoli_core.library.schema_types import ACTIVE_RIBOSOME_ARRAY, RNA_ARRAY
 
 # Register default topology for this process, associating it with process name
@@ -116,8 +117,7 @@ class PolypeptideInitiation(Step):
             'amino-acid units, active_ribosome_footprint_size / 3 (aa); p_max_k: '
             'footprint cap on the initiation probability of monomer k '
             '(dimensionless); n_new_k: new ribosomes initiated on monomer k this '
-            'tick (count); s: polypeptide_init_prob_scale, rate multiplier used '
-            'only in poisson mode (dimensionless, default 1)'
+            'tick (count)'
         ),
         summary=(
             "Assembles free 30S and 50S subunits into active 70S ribosomes on "
@@ -138,7 +138,6 @@ class PolypeptideInitiation(Step):
             r"n_{\mathrm{activate}} = \left\lfloor p_{\mathrm{act}}\, n_{\mathrm{inactive}} \right\rfloor",
             r"p^{\max}_k = \frac{\nu\, \Delta t}{\phi\, n_{\mathrm{activate}}}\, c_k, \qquad \text{overcrowded if } p_k > p^{\max}_k",
             r"\mathbf{n}^{\mathrm{new}} \sim \mathrm{Multinomial}\left(n_{\mathrm{activate}},\; \mathbf{p}\right)",
-            r"n_k^{\mathrm{new}} \sim \mathrm{Poisson}\left(s\, n_{\mathrm{activate}}\, p_k\right) \quad \text{(poisson mode)}",
             r"n_{\mathrm{30S}} \to n_{\mathrm{30S}} - \sum_k n_k^{\mathrm{new}}, \qquad n_{\mathrm{50S}} \to n_{\mathrm{50S}} - \sum_k n_k^{\mathrm{new}}",
         ],
         symbols={
@@ -161,7 +160,6 @@ class PolypeptideInitiation(Step):
             "φ": "ribosome footprint in amino-acid units, active_ribosome_footprint_size / 3 (aa)",
             "p_max_k": "footprint cap on the initiation probability of monomer k (dimensionless)",
             "n_new_k": "new ribosomes initiated on monomer k this tick (count)",
-            "s": "polypeptide_init_prob_scale, rate multiplier used only in poisson mode (dimensionless, default 1)",
         },
         inputs={
             "environment": "reads media_id to look up the media-dependent active-ribosome fraction f",
@@ -173,7 +171,7 @@ class PolypeptideInitiation(Step):
         outputs={
             "bulk": "decrements free 30S and 50S each by the number of ribosomes initiated",
             "active_ribosome": "adds one new 70S per initiation with protein_index, peptide_length=0, mRNA_index, and pos_on_mRNA at the cistron start",
-            "listeners": "writes ribosome_data: did_initialize, per-monomer init events, target/actual translation probabilities, mRNA_is_overcrowded, max_p / max_p_per_protein, whether the activation count was reduced, and (poisson mode) the per-tick log-likelihood",
+            "listeners": "writes ribosome_data: did_initialize, per-monomer init events, target/actual translation probabilities, mRNA_is_overcrowded, max_p / max_p_per_protein, whether the activation count was reduced, and a 0.0 log-likelihood sentinel",
         },
         config={
             "active_ribosome_footprint_size": "ribosome footprint on the transcript (nt), divided by 3 to an aa-length divisor; sets the max_p probability cap that flags a monomer's mRNA as overcrowded",
@@ -186,8 +184,6 @@ class PolypeptideInitiation(Step):
             "variable_elongation": "toggles per-protein variable elongation rates when building elongation rates",
             "ribosome30S": "bulk id of the 30S subunit consumed on initiation",
             "ribosome50S": "bulk id of the 50S subunit consumed on initiation",
-            "pdmp_initiation_mode": "'discrete' (legacy multinomial, Σ fixed to n_activate) or 'poisson' (independent per-monomer Poisson tau-leap, resource-capped by the inactive-ribosome pool)",
-            "polypeptide_init_prob_scale": "poisson mode: scalar multiplying each per-protein initiation rate before Poisson sampling (1.0 = unperturbed)",
         },
         assumptions=[
             "30S/50S subunits are consumed only by translation initiation — no other process competes, so it runs as a plain Step with no partitioning.",
@@ -204,26 +200,15 @@ class PolypeptideInitiation(Step):
         'cistron_tu_mapping_matrix': {'_type': 'csr_matrix', '_default': {}},
         'elongation_rates': {'_type': 'map[quantity[float,amino_acid/s]]', '_default': {}},
         'emit_unique': {'_type': 'boolean', '_default': False},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'monomer_ids': {'_type': 'list[string]', '_default': []},
         'monomer_index_to_cistron_index': {'_type': 'map[integer]', '_default': {}},
         'monomer_index_to_tu_indexes': {'_type': 'map[integer]', '_default': {}},
         'protein_lengths': {'_type': 'array[integer[aa]]', '_default': []},
         'ribosome30S': {'_type': 'string', '_default': 'ribosome30S'},
         'ribosome50S': {'_type': 'string', '_default': 'ribosome50S'},
-        'rna_id_to_cistron_indexes': {'_type': 'method', '_default': {}},
+        'rna_id_to_cistron_indexes': {'_type': 'node', '_default': {}},
         'seed': {'_type': 'integer', '_default': 0},
-        # Phase 2 — same dispatch as TranscriptInitiation's
-        # ``pdmp_initiation_mode``. ``"discrete"`` (default) keeps the
-        # legacy multinomial sampling; ``"poisson"`` treats each protein-
-        # coding-monomer slot as an independent Poisson jump process
-        # with rate n_ribosomes_to_activate · p_i and tau-leaps the tick.
-        'pdmp_initiation_mode': {'_type': 'string', '_default': 'discrete'},
-        # Phase-3 sprint-10 ABC-SMC knob, mirror of
-        # transcript_init_prob_scale on TranscriptInitiation. In poisson
-        # mode, multiplies the per-protein initiation rate by this
-        # scalar before Poisson sampling. Default 1.0 = unperturbed.
-        'polypeptide_init_prob_scale': {'_type': 'float', '_default': 1.0},
         'time_step': {'_type': 'integer[s]', '_default': 1},
         'translation_efficiencies': {'_type': 'array[float]', '_default': []},
         'tu_ids': {'_type': 'list[string]', '_default': []},
@@ -272,20 +257,6 @@ class PolypeptideInitiation(Step):
 
         self.seed = self.parameters["seed"]
         self.random_state = np.random.RandomState(seed=self.seed)
-
-        self.polypeptide_init_prob_scale = float(
-            self.parameters.get("polypeptide_init_prob_scale", 1.0))
-        if self.polypeptide_init_prob_scale <= 0:
-            raise ValueError(
-                f"polypeptide_init_prob_scale must be > 0; got "
-                f"{self.polypeptide_init_prob_scale!r}")
-        self.pdmp_initiation_mode = str(
-            self.parameters.get("pdmp_initiation_mode", "discrete"))
-        if self.pdmp_initiation_mode not in ("discrete", "poisson"):
-            raise ValueError(
-                f"pdmp_initiation_mode must be 'discrete' or 'poisson'; "
-                f"got {self.pdmp_initiation_mode!r}"
-            )
 
         self.empty_update = {
             "listeners": {
@@ -360,7 +331,8 @@ class PolypeptideInitiation(Step):
         if eff_rate == 0:
             eff_rate = self.ribosome_elongation_rates_dict[current_media_id]
         self.ribosomeElongationRate = eff_rate.to(units.aa / units.s).magnitude
-        self.elongation_rates = np.fmax(self.make_elongation_rates(
+        self.elongation_rates = np.fmax(make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             self.ribosomeElongationRate,
             1,  # want elongation rate, not lengths adjusted for time step
@@ -412,7 +384,8 @@ class PolypeptideInitiation(Step):
         length_incomplete_mRNAs = length_mRNAs[is_incomplete_transcript_mRNAs]
 
         for TU_index, length in zip(TU_index_incomplete_mRNAs, length_incomplete_mRNAs):
-            cistron_indexes = self.rna_id_to_cistron_indexes(self.tu_ids[TU_index])
+            cistron_indexes = rna_id_to_cistron_indexes(
+                self.rna_id_to_cistron_indexes, self.tu_ids[TU_index])
             cistron_start_positions = np.array(
                 [
                     self.cistron_start_end_pos_in_tu[(cistron_index, TU_index)][0]
@@ -517,44 +490,11 @@ class PolypeptideInitiation(Step):
         # Compute actual transcription probabilities of each transcript
         actual_protein_init_prob = protein_init_prob.copy()
 
-        # Sample per-protein new-ribosome counts. Same dispatch as
-        # ``TranscriptInitiation``:
-        #
-        # - ``"discrete"`` (legacy): multinomial(n_target, protein_init_prob).
-        #   Σ N_i = n_ribosomes_to_activate exactly, but each per-protein
-        #   marginal is coupled to all the others through that constraint.
-        # - ``"poisson"`` (Phase 2 PDMP): per-protein Poisson(n_target · p_i)
-        #   independent draws — each protein slot is its own jump process
-        #   in continuous time, with the per-tick marginal Phase 3's
-        #   likelihood machinery can integrate against. Resource cap is
-        #   the actual ``inactive_ribosome_count`` pool (NOT
-        #   n_ribosomes_to_activate — see the equivalent fix in
-        #   viva_ecoli_core/processes/transcript_initiation.py for the asymmetric-
-        #   truncation undercount rationale).
-        if self.pdmp_initiation_mode == "poisson":
-            poisson_means = (self.polypeptide_init_prob_scale
-                             * n_ribosomes_to_activate * protein_init_prob)
-            n_new_proteins = self.random_state.poisson(poisson_means).astype(np.int64)
-            total_drawn = int(n_new_proteins.sum())
-            if total_drawn > inactive_ribosome_count:
-                # Resource cap: subsample inactive_ribosome_count events
-                # from the inflated draw pool, weighted by per-protein
-                # counts.
-                event_proteins = np.repeat(
-                    np.arange(n_new_proteins.size), n_new_proteins,
-                )
-                keep_idx = self.random_state.choice(
-                    event_proteins.size,
-                    size=int(inactive_ribosome_count),
-                    replace=False,
-                )
-                n_new_proteins = np.bincount(
-                    event_proteins[keep_idx], minlength=n_new_proteins.size,
-                ).astype(np.int64)
-        else:
-            n_new_proteins = self.random_state.multinomial(
-                n_ribosomes_to_activate, protein_init_prob
-            )
+        # Sample per-protein new-ribosome counts: a single multinomial
+        # (sum fixed to n_ribosomes_to_activate).
+        n_new_proteins = self.random_state.multinomial(
+            n_ribosomes_to_activate, protein_init_prob
+        )
 
         # After sampling, the actual count of events may differ from
         # n_ribosomes_to_activate (Poisson tau-leap fluctuates around the
@@ -673,14 +613,8 @@ class PolypeptideInitiation(Step):
             },
         }
 
-        # Phase-3 sprint-2: per-tick log-likelihood of the observed
-        # n_new_proteins under the Poisson rates that drove the
-        # sampler. Mirrors TranscriptInitiation's pattern.
-        if self.pdmp_initiation_mode == "poisson":
-            log_lik = float(
-                scipy_poisson.logpmf(n_new_proteins, poisson_means).sum())
-        else:
-            log_lik = 0.0
+        # log_likelihood port is kept; 0.0 sentinel (multinomial sampler).
+        log_lik = 0.0
         update["listeners"]["ribosome_data"]["log_likelihood"] = log_lik
 
         return update

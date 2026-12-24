@@ -47,7 +47,6 @@ import os
 
 import numpy as np
 import scipy.sparse
-import matplotlib.pyplot as plt
 from typing import cast
 
 # simulate_process removed
@@ -65,9 +64,10 @@ from wholecell.utils.random import stochasticRound
 from wholecell.utils.unit_struct_array import UnitStructArray
 
 from viva_ecoli_core.library.data_predicates import monotonically_decreasing, all_nonnegative
-from scipy.stats import chisquare, poisson
+from scipy.stats import chisquare
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
+from viva_ecoli_core.library.transcription import make_elongation_rates
 from viva_ecoli_core.library.schema_types import (
     FULL_CHROMOSOME_ARRAY,
     RNA_ARRAY,
@@ -199,7 +199,6 @@ class TranscriptInitiation(Step):
       see :py:func:`~reconstruction.ecoli.dataclasses.process.replication.Replication.get_average_copy_number`.
       Takes expected doubling time in minutes and chromosome coordinates of genes,
       returns average copy number of each gene expected at doubling time
-    - **ppgpp_regulation** (``bool``): Whether to include model of ppGpp regulation
     - **get_rnap_active_fraction_from_ppGpp** (``Callable[[Unum], float]``):
       Returns elongation rate for a given ppGpp concentration
     - **seed** (``int``): random seed to initialize PRNG
@@ -307,12 +306,9 @@ class TranscriptInitiation(Step):
             'idx_rnap': "TU indices of RNAP subunits, given fixed synthesis probabilities.",
             'replication_coordinate': "chromosomal coordinate per TU; set as the start coordinate of each new RNAP.",
             'transcription_direction': "per-TU transcription direction; set on each new RNAP.",
-            'ppgpp_regulation': "whether ppGpp-dependent regulation is active (changes how the delta_prob matrix is built).",
             'inactive_RNAP': "bulk id of the inactive-RNAP (APORNAP-CPLX) pool drawn from.",
             'ppgpp': "bulk id of ppGpp.",
             'variable_elongation': "whether rRNA elongation rates are amplified when building elongation rates.",
-            'pdmp_initiation_mode': "'discrete' exact-sum multinomial vs 'poisson' per-promoter tau-leap sampling of initiations.",
-            'transcript_init_prob_scale': "poisson mode: scalar multiplier on the per-promoter initiation rate before drawing Poisson samples (ABC-SMC knob).",
         },
         symbols={
             "k": "promoter index; each promoter belongs to one transcription unit u(k)",
@@ -331,13 +327,12 @@ class TranscriptInitiation(Step):
             "Δt": "timestep (s)",
             "ℓ_fp": "RNAP promoter footprint, ~24 nt",
             "p_max": "footprint-limited maximum per-promoter initiation probability; overcrowded promoters are clipped here and the excess mass redistributed",
-            "n_init": "per-promoter initiation counts this tick (count); sum equals n_act in the multinomial mode",
-            "c": "initiation-rate scale transcript_init_prob_scale, Poisson mode only (dimensionless)",
+            "n_init": "per-promoter initiation counts this tick (count); sum equals n_act (multinomial draw)",
         },
         assumptions=[
             "Only TUs with at least one promoter on an existing chromosome can initiate; with no full chromosome no initiation occurs.",
             "An RNAP occupies ~24 nt at the promoter; overcrowded TUs are capped at max_p and the excess probability mass is redistributed.",
-            "In discrete mode initiation events are a single multinomial draw so Σ initiations equals n_to_activate exactly; poisson mode gives independent per-promoter marginals with a resource cap.",
+            "Initiation events are a single multinomial draw so Σ initiations equals n_to_activate exactly.",
             "rProtein and RNAP TUs carry fixed media-specific synthesis probabilities; remaining probability mass is rescaled around them.",
             "TF effect is additive on basal_prob via the sparse delta_prob matrix; under ppGpp regulation it becomes multiplicative on the ppGpp-adjusted basal via a smooth accessibility gain b²/(b+K).",
         ],
@@ -348,29 +343,27 @@ class TranscriptInitiation(Step):
     topology = TOPOLOGY
 
     config_schema = {
-        'active_rnap_foorprint_size': {'_type': 'integer', '_default': 1},
         'active_rnap_footprint_size': {'_type': 'quantity[nt]', '_default': 24.0},
         'attenuated_rna_indices': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'attenuation_adjustments': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'basal_prob': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'cell_density': {'_type': 'quantity[g/L]', '_default': 1100.0},
-        'copy_number': {'_type': 'array[integer]', '_default': None},
+        'copy_number': {'_type': 'node', '_default': {}},
         'delta_prob': {'_type': 'map[node]', '_default': {}},
         'delta_prob_matrix': {'_type': 'node', '_default': None},
         'emit_unique': {'_type': 'boolean', '_default': False},
         'fracActiveRnapDict': {'_type': 'map[float]', '_default': {}},
-        'get_rnap_active_fraction_from_ppGpp': {'_type': 'method', '_default': None},
+        'get_rnap_active_fraction_from_ppGpp': {'_type': 'node', '_default': {}},
         'idx_mRNA': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_rRNA': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_rnap': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_rprotein': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'idx_tRNA': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'inactive_RNAP': {'_type': 'string', '_default': 'APORNAP-CPLX[c]'},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'perturbations': {'_type': 'map[node]', '_default': {}},
         'ppgpp': {'_type': 'string', '_default': 'ppGpp'},
-        'ppgpp_regulation': {'_type': 'boolean', '_default': False},
         'replication_coordinate': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
         'rnaLengths': {'_type': 'quantity[array[integer],nt]', '_default': np.array([], dtype=float)},
         'rnaPolymeraseElongationRateDict': {'_type': 'map[quantity[float,nucleotide/s]]', '_default': {}},
@@ -379,27 +372,12 @@ class TranscriptInitiation(Step):
         'rnaSynthProbRnaPolymerase': {'_type': 'map[float]', '_default': {}},
         'rna_data': {'_type': 'units_array', '_default': {}},
         'seed': {'_type': 'integer', '_default': 0},
-        # PDMP / Phase 2 — switch between the legacy discrete-time
-        # multinomial event-distribution (``"discrete"``, default) and
-        # per-promoter Poisson tau-leap (``"poisson"``). Both produce the
-        # same expected number of initiations per tick; the Poisson
-        # branch treats each promoter as an independent jump process,
-        # which is what Phase 3's likelihood machinery integrates over.
-        'pdmp_initiation_mode': {'_type': 'string', '_default': 'discrete'},
         # record what each unit's target synthesis probability is made of (basal_per_TU,
         # regulated_per_TU, normaliser): 2 arrays of n_TU floats a tick, ~115 MB a generation.
         # Off by default (~115 MB a generation); turn it on to record the breakdown.
         'emit_synth_prob_breakdown': {'_type': 'boolean', '_default': False},
-        # Phase-3 sprint-7 ABC-SMC knob. In poisson mode, multiplies
-        # the per-promoter initiation rate by this scalar BEFORE
-        # drawing Poisson samples. Default 1.0 reproduces the
-        # unperturbed sampler; sweeping {0.7, 0.85, 1.0, 1.15, 1.3}
-        # generates ensembles at distinguishable parameter values
-        # for the ABC-SMC stub script.
-        'transcript_init_prob_scale': {'_type': 'float', '_default': 1.0},
-        'synth_prob': {'_type': 'array[float]', '_default': None},
+        'synth_prob': {'_type': 'node', '_default': {}},
         'transcription_direction': {'_type': 'array[integer]', '_default': np.array([], dtype=float)},
-        'trna_attenuation': {'_type': 'boolean', '_default': False},
         'variable_elongation': {'_type': 'boolean', '_default': False},
     }
 
@@ -423,7 +401,7 @@ class TranscriptInitiation(Step):
         delta_prob_matrix = self.parameters.get("delta_prob_matrix")
         if delta_prob_matrix is not None:
             # Precomputed dense (ppGpp-aware) matrix from config — identical to the
-            # former get_delta_prob_matrix(dense=True, ppgpp=ppgpp_regulation) call.
+            # former get_delta_prob_matrix(dense=True, ppgpp=True) call.
             self.delta_prob_matrix = delta_prob_matrix
         else:
             # make delta_prob_matrix without adjustments
@@ -477,20 +455,6 @@ class TranscriptInitiation(Step):
 
         self.seed = self.parameters["seed"]
         self.random_state = np.random.RandomState(seed=self.seed)
-
-        self.pdmp_initiation_mode = str(
-            self.parameters.get("pdmp_initiation_mode", "discrete"))
-        self.transcript_init_prob_scale = float(
-            self.parameters.get("transcript_init_prob_scale", 1.0))
-        if self.transcript_init_prob_scale <= 0:
-            raise ValueError(
-                f"transcript_init_prob_scale must be > 0; got "
-                f"{self.transcript_init_prob_scale!r}")
-        if self.pdmp_initiation_mode not in ("discrete", "poisson"):
-            raise ValueError(
-                f"pdmp_initiation_mode must be 'discrete' or 'poisson'; "
-                f"got {self.pdmp_initiation_mode!r}"
-            )
 
         # Helper indices for Numpy indexing
         self.ppgpp_idx = None
@@ -705,7 +669,8 @@ class TranscriptInitiation(Step):
         self.rnaPolymeraseElongationRate = self.rnaPolymeraseElongationRateDict[
             current_media_id
         ]
-        self.elongation_rates = self.make_elongation_rates(
+        self.elongation_rates = make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             self.rnaPolymeraseElongationRate.to(units.nt / units.s).magnitude,
             1,  # want elongation rate, not lengths adjusted for time step
@@ -756,11 +721,8 @@ class TranscriptInitiation(Step):
         )
 
         # compute: sample per-promoter initiation counts
-        n_initiations, poisson_means = self._sample_initiations(
-            states, n_RNAPs_to_activate
-        )
-        # The realised event count can differ from the target (Poisson tau-leap
-        # fluctuates; multinomial always matches). Rebind to the observed sum.
+        n_initiations = self._sample_initiations(n_RNAPs_to_activate)
+        # The multinomial draw always sums to the target; rebind to the observed sum.
         n_RNAPs_to_activate = int(n_initiations.sum())
 
         # biology: the only state change - new RNAs + RNAPs, inactive-RNAP draw
@@ -772,7 +734,7 @@ class TranscriptInitiation(Step):
 
         # observe: derived/logged data (candidate for a separate listener step)
         update["listeners"] = self._initiation_listeners(
-            TU_to_promoter, n_initiations, poisson_means, n_RNAPs_to_activate,
+            TU_to_promoter, n_initiations, n_RNAPs_to_activate,
             target_TU_synth_probs, actual_TU_synth_probs, max_p, tu_is_overcrowded,
         )
         return update
@@ -854,38 +816,12 @@ class TranscriptInitiation(Step):
         tu_is_overcrowded = TU_to_promoter.dot(is_overcrowded).astype(bool)
         return max_p, actual_TU_synth_probs, tu_is_overcrowded
 
-    def _sample_initiations(self, states, n_RNAPs_to_activate):
-        """compute (stochastic): draw per-promoter initiation counts. Two modes -
-        ``discrete`` is a single multinomial (exact sum = n_RNAPs_to_activate);
-        ``poisson`` is per-promoter Poisson tau-leap with a resource cap
-        (independent marginals, sum fluctuates then is capped to the inactive
-        pool). Returns (n_initiations, poisson_means) - poisson_means is None in
-        discrete mode (used only for the log-likelihood listener)."""
-        if self.pdmp_initiation_mode == "poisson":
-            poisson_means = (self.transcript_init_prob_scale
-                             * n_RNAPs_to_activate
-                             * self.promoter_init_probs)
-            n_initiations = self.random_state.poisson(poisson_means).astype(np.int64)
-            # Resource cap: total activations cannot exceed the actual inactive
-            # pool. Capping the (symmetric-variance) Poisson sum only from above
-            # would systematically undercount, so subsample events weighted by
-            # per-promoter counts.
-            n_inactive_RNAPs = int(counts(states["bulk"], self.inactive_RNAP_idx))
-            if int(n_initiations.sum()) > n_inactive_RNAPs:
-                event_promoters = np.repeat(
-                    np.arange(n_initiations.size), n_initiations,
-                )
-                keep_idx = self.random_state.choice(
-                    event_promoters.size, size=n_inactive_RNAPs, replace=False,
-                )
-                n_initiations = np.bincount(
-                    event_promoters[keep_idx], minlength=n_initiations.size,
-                ).astype(np.int64)
-            return n_initiations, poisson_means
-        n_initiations = self.random_state.multinomial(
+    def _sample_initiations(self, n_RNAPs_to_activate):
+        """compute (stochastic): draw per-promoter initiation counts as a single
+        multinomial (exact sum = n_RNAPs_to_activate)."""
+        return self.random_state.multinomial(
             n_RNAPs_to_activate, self.promoter_init_probs
         )
-        return n_initiations, None
 
     def _apply_initiations(self, states, TU_index, domain_index_promoters,
                            n_initiations):
@@ -919,21 +855,18 @@ class TranscriptInitiation(Step):
             }},
         }
 
-    def _initiation_listeners(self, TU_to_promoter, n_initiations, poisson_means,
+    def _initiation_listeners(self, TU_to_promoter, n_initiations,
                               n_RNAPs_to_activate, target_TU_synth_probs,
                               actual_TU_synth_probs, max_p, tu_is_overcrowded):
         """observe: derived/logged diagnostics - synthesis-probability targets vs
         actuals + crowding, rRNA initiation counts, and rnap_data (did_initialize,
-        per-TU init events, and the Poisson log-likelihood of the draw). Pure
+        per-TU init events, and a constant 0.0 log_likelihood sentinel kept for port
+        compatibility). Pure
         function of the tick's results - the Phase 2 externalization target."""
         rna_init_event = TU_to_promoter.dot(n_initiations)
         rRNA_initiations = rna_init_event[self.idx_rRNA]
-        # Per-tick log-likelihood of the observed counts under the Poisson rates
-        # that drove the sampler (0.0 sentinel in discrete mode until wired).
-        if self.pdmp_initiation_mode == "poisson":
-            log_lik = float(poisson.logpmf(n_initiations, poisson_means).sum())
-        else:
-            log_lik = 0.0
+        # log_likelihood port is kept; 0.0 sentinel (multinomial sampler).
+        log_lik = 0.0
         return {
             "rna_synth_prob": {
                 "target_rna_synth_prob": target_TU_synth_probs,

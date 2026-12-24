@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import binascii
 import copy
+import re
 import os
 from typing import Any
 
@@ -274,7 +275,9 @@ def _resolve_xarray_out_uri(experiment_id: str, out_dir: str = "") -> str:
 
 from viva_superpowers.composite_generator import composite_generator, emitter_defaults
 
-from viva_ecoli_core.core import build_core, load_cache_bundle, register_ecoli_core
+from viva_ecoli_core.core import (
+    assert_media_applied, build_core, load_cache_bundle, register_ecoli_core, resolve_media,
+)
 from viva_ecoli_core.workflow.lineage import DEFAULT_MAX_DURATION_PER_GEN
 # Population-mode defaults (fold 2026-12-19: ecoli_population -> ecoli_baseline
 # mode="population"). population_aggregator imports no composites, so no cycle.
@@ -545,13 +548,6 @@ BASE_EXECUTION_LAYERS = [
     # Layer 2: standalone (no partitioning needed)
     ['ecoli-equilibrium', 'ecoli-two-component-system', 'ecoli-rna-maturation'], FLUSH,
 
-    # NOTE: the dnaA-investigation mechanism steps — dnaa-3 (dnaa-box-binding +
-    # dnaa_box_binding_listener), dnaa-4 (autoregulation in transcript_initiation),
-    # and dnaa-5 (rida / ddah / dars + library/locus_copy_number) — remain in the
-    # tree as DORMANT infrastructure but are NOT wired into the default baseline.
-    # Main's default model is the pre-investigation WCM; these are activated only
-    # by the dnaa-replication investigation (draft PR), which re-adds the layers.
-
     # Layer 3: TF binding
 
     # Layer 3: TF binding
@@ -639,7 +635,7 @@ FEATURE_MODULES = {
     },
 }
 
-DEFAULT_FEATURES = ['ppgpp_regulation']  # trna_attenuation + mass_conservation off by default
+DEFAULT_FEATURES = ['ppgpp_regulation']  # trna_attenuation (features=['trna_attenuation']) + mass_conservation off by default
 
 # Opt-in feature modules enabled by a caller for the NEXT build (the generator
 # itself fixes the base set to DEFAULT_FEATURES). Mirrors the emitter-override
@@ -705,35 +701,41 @@ FLOW_ORDER = [step for layer in build_execution_layers(DEFAULT_FEATURES) for ste
 STANDALONE_STEP_OVERRIDES: dict = {}
 
 
-def _get_step_config(
-    loader,
-    step_name,
-    core,
-    process_cache=None,
-    master_seed=0,
-    transcript_initiation_mode: str | None = None,
-    polypeptide_initiation_mode: str | None = None,
-):
-    """Get (instance, topology, edge_type[, in_topo, out_topo]) for a step.
+# Step ids that build to nothing, on purpose. 'dna-supercoiling-step' is named
+# by the 'supercoiling' feature but has no builder (the feature currently only
+# adds the dna_supercoiling_listener); it has always been skipped silently.
+_NOOP_STEPS = frozenset({'dna-supercoiling-step'})
 
-    master_seed: investigation-level seed; per-process seeds are derived via
-    _derive_process_seed(master_seed, base_name) so each stochastic process
-    gets a distinct, reproducible seed across an ensemble.
+# Step ids built by ``_get_special_step`` (or the inline allocator / deriver
+# branches above it) rather than from a registry class + ParCa config.
+_SPECIAL_STEPS = frozenset({
+    'counts_deriver', 'cell_geometry_step',
+    'ecoli-mass-conservation', 'exchange_flux_listener', 'global_clock',
+    'emitter', 'ppgpp-initiation', 'trna-attenuation-config',
+    'mark_d_period', 'division',
+}) | frozenset(ALLOCATOR_LAYERS)
 
-    transcript_initiation_mode / polypeptide_initiation_mode: Phase-2 opt-in
-    for the respective Process's jump-process kinetics. ``"discrete"``
-    (default) → legacy multinomial sampling; ``"poisson"`` → per-target
-    Poisson tau-leap. See the respective ``pdmp_initiation_mode`` config
-    on each Process.
+# Flush layers (expanded from FLUSH) are numbered: unique_update_1, _2, ...
+_UNIQUE_UPDATE_RE = re.compile(r'unique_update_\d+')
+
+# Partitioned step id -> the wrapped process (PARTITIONED_PROCESSES key).
+_PARTITIONED_STEP_PROCESS = {
+    f'{base}_{kind}': base
+    for base in PARTITIONED_PROCESSES for kind in ('requester', 'evolver')
+}
+
+
+def _step_registry() -> dict:
+    """The one table of config-built steps: ``{step_id: (cls, kind)}``.
+
+    kind is 'requester' / 'evolver' (generic Requester/Evolver wrapping the
+    PARTITIONED_PROCESSES class for that step) or 'standalone' (the class is the
+    step). Classes import lazily; STANDALONE_STEP_OVERRIDES is applied last.
     """
     from viva_ecoli_core.processes.equilibrium import Equilibrium
     from viva_ecoli_core.processes.two_component_system import TwoComponentSystem
     from viva_ecoli_core.processes.rna_maturation import RnaMaturation
     from viva_ecoli_core.processes.complexation import Complexation
-    from viva_ecoli_core.steps.dnaa_box_binding import DnaABoxBinding
-    from viva_ecoli_core.steps.rida import Rida
-    from viva_ecoli_core.steps.ddah import Ddah
-    from viva_ecoli_core.steps.dars import Dars
     from viva_ecoli_core.processes.protein_degradation import ProteinDegradation
     from viva_ecoli_core.processes.transcript_initiation import TranscriptInitiation
     from viva_ecoli_core.processes.polypeptide_initiation import PolypeptideInitiation
@@ -752,19 +754,145 @@ def _get_step_config(
     from viva_ecoli_core.steps.media_update import MediaUpdate
     from viva_ecoli_core.steps.exchange_data import ExchangeData
 
+    registry = {
+        step_id: (Requester if step_id.endswith('_requester') else Evolver,
+                  'requester' if step_id.endswith('_requester') else 'evolver')
+        for step_id in _PARTITIONED_STEP_PROCESS
+    }
+    registry.update({step_id: (cls, 'standalone') for step_id, cls in {
+        'ecoli-tf-binding': TfBinding,
+        'ecoli-tf-unbinding': TfUnbinding,
+        'ecoli-chromosome-structure': ChromosomeStructure,
+        'ecoli-metabolism': Metabolism,
+        'ecoli-protein-degradation': ProteinDegradation,
+        'ecoli-equilibrium': Equilibrium,
+        'ecoli-two-component-system': TwoComponentSystem,
+        'ecoli-complexation': Complexation,
+        'ecoli-rna-maturation': RnaMaturation,
+        'ecoli-transcript-initiation': TranscriptInitiation,
+        'ecoli-polypeptide-initiation': PolypeptideInitiation,
+        'ecoli-chromosome-replication': ChromosomeReplication,
+        'ecoli-mass-listener': MassDeriver,
+        'post-division-mass-listener': PostDivisionMassDeriver,
+        'rna_synth_prob_listener': RnaSynthProb,
+        'dna_supercoiling_listener': DnaSupercoiling,
+        'replication_data_listener': ReplicationData,
+        'rnap_data_listener': RnapData,
+        'ribosome_data_listener': TranslationDeriver,
+        'media_update': MediaUpdate,
+        'exchange_data': ExchangeData,
+        # Opt-in backend selections (empty unless a caller populated it).
+        **STANDALONE_STEP_OVERRIDES,
+    }.items()})
+    return registry
+
+
+def _special_or_fail(loader, step_name, core, master_seed):
+    """Build a step from ``_get_special_step``; an id it cannot build is an error."""
+    result = _get_special_step(loader, step_name, core, master_seed=master_seed)
+    if result is None:
+        raise KeyError(f"step {step_name!r} has no config and no special builder")
+    return result
+
+
+def _wire_partitioned_step(kind, step_cls, base_name, config, core, process_cache):
+    """Requester / Evolver wiring for one partitioned process (shared process
+    instance per ``base_name`` via ``process_cache``)."""
+    proc_cls = PARTITIONED_PROCESSES[base_name]
+    if base_name in process_cache:
+        process = process_cache[base_name]
+    else:
+        from viva_ecoli_core.library.ecoli_step import set_current_core
+        set_current_core(core)
+        process = proc_cls(config)
+        set_current_core(None)
+        process_cache[base_name] = process
+    topology = dict(config.get('topology', {}) or {})
+    if not topology:
+        topology = getattr(process, 'topology',
+                           getattr(proc_cls, 'topology', {}))
+        if callable(topology):
+            topology = topology()
+        topology = dict(topology)
+
+    instance = step_cls({
+        'time_step': config.get('time_step', 1),
+        'process': process,
+    }, core=core)
+    in_topo = dict(topology)
+    if kind == 'evolver':
+        in_topo['allocate'] = ('allocate', base_name)
+    in_topo['global_time'] = ('global_time',)
+    in_topo.setdefault('timestep', ('timestep',))
+    in_topo['next_update_time'] = ('next_update_time', base_name)
+    in_topo['process'] = ('process', base_name)
+    out_ports = set(instance.outputs().keys())
+    out_topo = {
+        'next_update_time': ('next_update_time', base_name),
+        'process': ('process', base_name),
+    }
+    if kind == 'requester':
+        if 'request' in out_ports:
+            out_topo['request'] = ('request', base_name)
+        if 'listeners' in out_ports:
+            out_topo['listeners'] = topology.get('listeners', ('listeners',))
+        # Wire every other output port the Requester re-exports from the
+        # wrapped process. An unwired port is dropped silently, so a
+        # request-phase write to it never reaches the store (e.g. polypeptide
+        # elongation's aa_exchange_rates).
+        for port in out_ports:
+            if port not in out_topo and port in topology:
+                out_topo[port] = topology[port]
+    else:
+        for port in out_ports:
+            if port in ('next_update_time', 'process', 'allocate',
+                        'global_time', 'timestep'):
+                continue
+            if port in topology:
+                out_topo[port] = topology[port]
+            elif port == 'listeners':
+                out_topo['listeners'] = ('listeners',)
+    return instance, topology, 'step', in_topo, out_topo
+
+
+def _get_step_config(
+    loader,
+    step_name,
+    core,
+    process_cache=None,
+    master_seed=0,
+):
+    """Get (instance, topology, edge_type[, in_topo, out_topo]) for a step.
+
+    master_seed: investigation-level seed; per-process seeds are derived via
+    _derive_process_seed(master_seed, base_name) so each stochastic process
+    gets a distinct, reproducible seed across an ensemble.
+    """
     if process_cache is None:
         process_cache = {}
 
-    base_name = step_name.replace('_requester', '').replace('_evolver', '')
+    # Fail loudly on a step id the registry does not know (a mistyped layer name
+    # must not silently no-op or mis-wire). Only the explicit no-op ids pass.
+    if step_name in _NOOP_STEPS:
+        return None
+    registry = _step_registry()
+    if (step_name not in registry and step_name not in _SPECIAL_STEPS
+            and not _UNIQUE_UPDATE_RE.fullmatch(step_name)):
+        raise KeyError(
+            f"unknown step {step_name!r}: not in the step registry "
+            f"(_step_registry), the special steps, or the allocator layers")
+    kind = registry[step_name][1] if step_name in registry else None
+    # Partitioned (requester/evolver) steps name the wrapped process explicitly.
+    base_name = _PARTITIONED_STEP_PROCESS.get(step_name, step_name)
 
     # Handle allocators
-    if step_name.startswith('allocator'):
+    if step_name in ALLOCATOR_LAYERS:
         from viva_ecoli_core.steps.allocator import Allocator
         try:
             alloc_config = loader.get_config_by_name('allocator')
         except Exception:
             alloc_config = {}
-        layer_procs = ALLOCATOR_LAYERS.get(step_name, ALL_PARTITIONED)
+        layer_procs = ALLOCATOR_LAYERS[step_name]
         if not alloc_config.get('process_names'):
             alloc_config['process_names'] = ALL_PARTITIONED
         alloc_config['layer_processes'] = layer_procs
@@ -792,76 +920,6 @@ def _get_step_config(
             topology = topology()
         return instance, topology, 'step'
 
-    # dnaa-3 Phase 2: DnaA-box binding step. No ParCa-generated config — built
-    # from class defaults + cell_density / n_avogadro from the equilibrium
-    # config + bulk_mass_data / submass_indices from tf_binding (used to
-    # update DnaA_box.massDiff_* when DnaA moves bulk → bound).
-    if step_name == 'dnaa-box-binding':
-        try:
-            eq_cfg = loader.get_config_by_name('ecoli-equilibrium') or {}
-        except (KeyError, AttributeError):
-            eq_cfg = {}
-        try:
-            tf_cfg = loader.get_config_by_name('ecoli-tf-binding') or {}
-        except (KeyError, AttributeError):
-            tf_cfg = {}
-        dnaa_cfg = {
-            'cell_density': eq_cfg.get('cell_density', 1100.0),
-            'n_avogadro': eq_cfg.get('n_avogadro', 6.02214076e23),
-            'seed': _derive_process_seed(master_seed, 'dnaa-box-binding'),
-            'time_step': 1,
-            'bulk_mass_data': tf_cfg.get('bulk_mass_data'),
-            'bulk_molecule_ids': tf_cfg.get('bulk_molecule_ids'),
-            'submass_indices': tf_cfg.get('submass_indices'),
-        }
-        instance = _make_instance(DnaABoxBinding, dnaa_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-5: RIDA — replisome-coupled DnaA-ATP inactivation. No ParCa config;
-    # built from class defaults. rate_multiplier=0.0 gives the rida-knockout
-    # variant (set via env RIDA_RATE_MULTIPLIER for the knockout sweep).
-    if step_name == 'rida':
-        rida_cfg = {
-            'rate_multiplier': float(os.environ.get('RIDA_RATE_MULTIPLIER', '1.0')),
-            'seed': _derive_process_seed(master_seed, 'rida'),
-            'time_step': 1,
-        }
-        instance = _make_instance(Rida, rida_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-5: DDAH — datA-locus-coupled DnaA-ATP hydrolysis.
-    if step_name == 'ddah':
-        ddah_cfg = {
-            'rate_multiplier': float(os.environ.get('DDAH_RATE_MULTIPLIER', '1.0')),
-            'seed': _derive_process_seed(master_seed, 'ddah'),
-            'time_step': 1,
-        }
-        instance = _make_instance(Ddah, ddah_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    # dnaa-5: DARS1/DARS2 — locus-copy-number-coupled DnaA reactivation.
-    if step_name == 'dars':
-        dars_cfg = {
-            'dars1_multiplier': float(os.environ.get('DARS1_RATE_MULTIPLIER', '1.0')),
-            'dars2_multiplier': float(os.environ.get('DARS2_RATE_MULTIPLIER', '1.0')),
-            'seed': _derive_process_seed(master_seed, 'dars'),
-            'time_step': 1,
-        }
-        instance = _make_instance(Dars, dars_cfg, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
     # cell_geometry feature: native cell-shape geometry deriver. No ParCa
     # config; built from class defaults (width_um=1.0, matching vEcoli
     # shape.py's default width).
@@ -879,40 +937,14 @@ def _get_step_config(
         try:
             config = loader.get_config_by_name(step_name)
         except (KeyError, AttributeError):
-            return _get_special_step(loader, step_name, core, master_seed=master_seed)
+            return _special_or_fail(loader, step_name, core, master_seed)
 
     if config is None:
-        return _get_special_step(loader, step_name, core, master_seed=master_seed)
+        return _special_or_fail(loader, step_name, core, master_seed)
 
-    # _instantiate_step inlined here (baseline/partitioned version)
-    STANDALONE_STEPS = {
-        'ecoli-tf-binding': TfBinding,
-        'ecoli-tf-unbinding': TfUnbinding,
-        'ecoli-chromosome-structure': ChromosomeStructure,
-        'ecoli-metabolism': Metabolism,
-        'ecoli-protein-degradation': ProteinDegradation,
-        'ecoli-equilibrium': Equilibrium,
-        'ecoli-two-component-system': TwoComponentSystem,
-        'ecoli-complexation': Complexation,
-        'ecoli-rna-maturation': RnaMaturation,
-        'ecoli-transcript-initiation': TranscriptInitiation,
-        'ecoli-polypeptide-initiation': PolypeptideInitiation,
-        'ecoli-chromosome-replication': ChromosomeReplication,
-    }
-    # Apply opt-in backend selections (no-op unless a caller populated it).
-    STANDALONE_STEPS.update(STANDALONE_STEP_OVERRIDES)
-
-    SIMPLE_STEPS = {
-        'ecoli-mass-listener': MassDeriver,
-        'post-division-mass-listener': PostDivisionMassDeriver,
-        'rna_synth_prob_listener': RnaSynthProb,
-        'dna_supercoiling_listener': DnaSupercoiling,
-        'replication_data_listener': ReplicationData,
-        'rnap_data_listener': RnapData,
-        'ribosome_data_listener': TranslationDeriver,
-        'media_update': MediaUpdate,
-        'exchange_data': ExchangeData,
-    }
+    if step_name not in registry:
+        raise KeyError(f"step {step_name!r} has a config but no registry entry")
+    step_cls = registry[step_name][0]
 
     from viva_ecoli_core.library.config_resolver import resolve_config
     config = resolve_config(config) if config else config
@@ -920,113 +952,15 @@ def _get_step_config(
     if isinstance(config, dict) and "seed" in config:
         config["seed"] = _derive_process_seed(master_seed, base_name)
 
-    # Phase-2: thread {transcript,polypeptide}_initiation_mode overrides
-    # into the ParCa-generated config so each Process's initialize()
-    # picks up the jump-process mode.
-    if (
-        transcript_initiation_mode
-        and isinstance(config, dict)
-        and base_name == 'ecoli-transcript-initiation'
-    ):
-        config["pdmp_initiation_mode"] = transcript_initiation_mode
-    if (
-        polypeptide_initiation_mode
-        and isinstance(config, dict)
-        and base_name == 'ecoli-polypeptide-initiation'
-    ):
-        config["pdmp_initiation_mode"] = polypeptide_initiation_mode
+    if kind in ('requester', 'evolver'):
+        return _wire_partitioned_step(
+            kind, step_cls, base_name, config, core, process_cache)
 
-    # Partitioned processes: wrap with generic Requester/Evolver
-    if base_name in PARTITIONED_PROCESSES:
-        proc_cls = PARTITIONED_PROCESSES[base_name]
-        if base_name in process_cache:
-            process = process_cache[base_name]
-        else:
-            from viva_ecoli_core.library.ecoli_step import set_current_core
-            set_current_core(core)
-            process = proc_cls(config)
-            set_current_core(None)
-            process_cache[base_name] = process
-        topology = dict(config.get('topology', {}) or {})
-        if not topology:
-            topology = getattr(process, 'topology',
-                               getattr(proc_cls, 'topology', {}))
-            if callable(topology):
-                topology = topology()
-            topology = dict(topology)
-
-        if step_name.endswith('_requester'):
-            instance = Requester({
-                'time_step': config.get('time_step', 1),
-                'process': process,
-            }, core=core)
-            in_topo = dict(topology)
-            in_topo['global_time'] = ('global_time',)
-            in_topo.setdefault('timestep', ('timestep',))
-            in_topo['next_update_time'] = ('next_update_time', base_name)
-            in_topo['process'] = ('process', base_name)
-            out_ports = set(instance.outputs().keys())
-            out_topo = {
-                'next_update_time': ('next_update_time', base_name),
-                'process': ('process', base_name),
-            }
-            if 'request' in out_ports:
-                out_topo['request'] = ('request', base_name)
-            if 'listeners' in out_ports:
-                out_topo['listeners'] = topology.get('listeners', ('listeners',))
-            # Wire every other output port the Requester re-exports from the
-            # wrapped process (mirrors the evolver branch). An unwired port is
-            # dropped silently, so a request-phase write to it never reaches
-            # the store (e.g. polypeptide elongation's aa_exchange_rates).
-            for port in out_ports:
-                if port not in out_topo and port in topology:
-                    out_topo[port] = topology[port]
-            return instance, topology, 'step', in_topo, out_topo
-
-        elif step_name.endswith('_evolver'):
-            instance = Evolver({
-                'time_step': config.get('time_step', 1),
-                'process': process,
-            }, core=core)
-            in_topo = dict(topology)
-            in_topo['allocate'] = ('allocate', base_name)
-            in_topo['global_time'] = ('global_time',)
-            in_topo.setdefault('timestep', ('timestep',))
-            in_topo['next_update_time'] = ('next_update_time', base_name)
-            in_topo['process'] = ('process', base_name)
-            out_ports = set(instance.outputs().keys())
-            out_topo = {
-                'next_update_time': ('next_update_time', base_name),
-                'process': ('process', base_name),
-            }
-            for port in out_ports:
-                if port in ('next_update_time', 'process', 'allocate',
-                            'global_time', 'timestep'):
-                    continue
-                if port in topology:
-                    out_topo[port] = topology[port]
-                elif port == 'listeners':
-                    out_topo['listeners'] = ('listeners',)
-            return instance, topology, 'step', in_topo, out_topo
-
-    # Standalone steps
-    if step_name in STANDALONE_STEPS:
-        step_cls = STANDALONE_STEPS[step_name]
-        instance = _make_instance(step_cls, config, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    elif step_name in SIMPLE_STEPS:
-        cls = SIMPLE_STEPS[step_name]
-        instance = _make_instance(cls, config, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        return instance, topology, 'step'
-
-    return None
+    instance = _make_instance(step_cls, config, core)
+    topology = getattr(instance, 'topology', {})
+    if callable(topology):
+        topology = topology()
+    return instance, topology, 'step'
 
 
 def _build_batch_document(
@@ -1055,14 +989,10 @@ def _build_batch_document(
     injected_processes: dict | None = None,
     perturbations: dict | None = None,
     features: list | None = None,
-    ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
     exchange_flux_basis: str | None = None,
-    transcript_initiation_mode: str = "discrete",
-    polypeptide_initiation_mode: str = "discrete",
     initial_carry_state_path: str = "",
     initial_generation_index: int = 0,
     daughter_state_out_path: str = "",
@@ -1151,14 +1081,10 @@ def _build_batch_document(
         # the SAME biological configuration the single-cell path uses.
         "injected_processes": dict(injected_processes or {}),
         "features": list(features or []),
-        "ppgpp_regulation": bool(ppgpp_regulation),
-        "trna_attenuation": bool(trna_attenuation),
         "supercoiling": bool(supercoiling),
         "mass_conservation": bool(mass_conservation),
         "exchange_fluxes": dict(exchange_fluxes or {}),
         "exchange_flux_basis": exchange_flux_basis or "",
-        "transcript_initiation_mode": transcript_initiation_mode or "discrete",
-        "polypeptide_initiation_mode": polypeptide_initiation_mode or "discrete",
         "initial_carry_state_path": initial_carry_state_path,
         "initial_generation_index": int(initial_generation_index),
         "daughter_state_out_path": daughter_state_out_path,
@@ -1350,25 +1276,6 @@ WCM_PARAMETERS = {
                            "for back-compat with match_simdata callers that "
                            "predate per-config condition threading (Task 4).",
         },
-        "transcript_initiation_mode": {
-            "type": "string", "default": "discrete",
-            "description": (
-                "Phase-2 jump-process opt-in for transcription initiation. "
-                "'discrete' (default, legacy): multinomial event distribution "
-                "with exact Σ N_i = n_target. 'poisson': per-promoter "
-                "Poisson(n_target · p_i) tau-leap."
-            ),
-        },
-        "polypeptide_initiation_mode": {
-            "type": "string", "default": "discrete",
-            "description": (
-                "Phase-2 jump-process opt-in for translation initiation. "
-                "Same dispatch as transcript_initiation_mode but for "
-                "PolypeptideInitiation; ribosome activation per protein "
-                "becomes per-protein Poisson(n_target · p_i) tau-leap "
-                "instead of one global multinomial draw."
-            ),
-        },
         "config_overrides": {
             "type": "map",
             "default": {},
@@ -1427,18 +1334,6 @@ WCM_PARAMETERS = {
                            "Each must be a key in FEATURE_MODULES.",
         },
         # --- Biological feature toggles (insert/remove feature-module steps) ---
-        "ppgpp_regulation": {
-            "type": "bool",
-            "default": True,
-            "description": "Enable ppGpp-mediated regulation of transcription "
-                           "initiation (ppgpp-initiation step). On by default.",
-        },
-        "trna_attenuation": {
-            "type": "bool",
-            "default": False,
-            "description": "Enable tRNA transcriptional attenuation "
-                           "(trna-attenuation-config step). Off by default.",
-        },
         "supercoiling": {
             "type": "bool",
             "default": False,
@@ -1686,9 +1581,8 @@ _BATCH_FORWARDED_PARAMETERS = frozenset({
     "daughter_state_out_path",
     # Per-cell biological build kwargs threaded so every generation cell is built
     # with the same biology as the single-cell path (audit fix).
-    "injected_processes", "features", "ppgpp_regulation", "trna_attenuation",
+    "injected_processes", "features",
     "supercoiling", "mass_conservation", "exchange_fluxes", "exchange_flux_basis",
-    "transcript_initiation_mode", "polypeptide_initiation_mode",
     # cmp-04: per-cell build kwarg, forwarded so every generation of a multigen
     # comparison lineage emits the trigger quantities consistently.
     "emit_replication_trigger",
@@ -1794,16 +1688,12 @@ def baseline(
     carbon_exhaustion_arrest: bool = False,
     match_simdata: str | None = None,
     match_condition: str = "basal",
-    transcript_initiation_mode: str = "discrete",
-    polypeptide_initiation_mode: str = "discrete",
     config_overrides: dict | None = None,
     knockouts: list[str] | None = None,
     media: str = "minimal",
     independent_founders: bool = False,
     founder_sim_data: str = "",
     features: list | None = None,
-    ppgpp_regulation: bool = True,
-    trna_attenuation: bool = False,
     supercoiling: bool = False,
     mass_conservation: bool = False,
     exchange_fluxes: dict | None = None,
@@ -1838,7 +1728,7 @@ def baseline(
     suitable for ``Composite(doc, core=core)``; does NOT wrap in Composite.
 
     The biological feature set is assembled from the boolean toggles
-    (``ppgpp_regulation`` on by default; the rest off) plus any opt-in
+    (the ppGpp-regulation feature module is always inserted; the rest off) plus any opt-in
     modules a caller registered via :func:`enable_features` (back-compat).
 
     Args:
@@ -1863,11 +1753,6 @@ def baseline(
             (Task 4's materializer sets this to the same condition it drives
             on the reference `vecoli` composite); defaults to "basal" for
             back-compat.
-        transcript_initiation_mode: Phase-2 opt-in for the PDMP transcript
-            initiation dispatch — ``discrete`` (default) or the piecewise-
-            deterministic mode.
-        polypeptide_initiation_mode: same dispatch as
-            ``transcript_initiation_mode`` but for polypeptide initiation.
         config_overrides: declarative '<process>.<key>': value config patches
             (variants), applied on top of any knockout patch.
         knockouts: genes to knock out at the translation level (EcoCyc gene ids
@@ -1922,8 +1807,6 @@ def baseline(
             resume hand-off, passed straight through to each branch's
             LineageProcess. Empty/0 (default) = unchanged single-invocation
             behavior; see BatchBaselineRunner/LineageProcess for the contract.
-        ppgpp_regulation: insert the ppGpp-regulation feature module (default on).
-        trna_attenuation: insert the tRNA-attenuation feature module (default off).
         supercoiling: insert the DNA-supercoiling feature module (default off).
         mass_conservation: insert the mass-conservation check (default off).
         emitter: observation sink for the internal 'emitter' step — one of
@@ -1941,6 +1824,10 @@ def baseline(
         Process-bigraph document dict with keys ``state``,
         ``skip_initial_steps``, ``sequential_steps``, ``flow_order``.
     """
+    # A per-condition cache records its own medium; the "minimal" default must not
+    # clobber it (v2ecoli #1034). Explicit non-default `media` still wins.
+    media = resolve_media(cache_dir, media)
+
     # Population-view dispatch (fold 2026-12-19: absorbs the former
     # ecoli_population composite). mode="population" = baseline +
     # PopulationAggregator; delegate to the preserved builder, which calls
@@ -2051,12 +1938,9 @@ def baseline(
             knockouts=knockouts, config_overrides=config_overrides, media=media,
             independent_founders=independent_founders, founder_sim_data=founder_sim_data,
             injected_processes=injected_processes, perturbations=perturbations, features=features,
-            ppgpp_regulation=ppgpp_regulation, trna_attenuation=trna_attenuation,
             supercoiling=supercoiling, mass_conservation=mass_conservation,
             exchange_fluxes=exchange_fluxes,
             exchange_flux_basis=exchange_flux_basis,
-            transcript_initiation_mode=transcript_initiation_mode,
-            polypeptide_initiation_mode=polypeptide_initiation_mode,
             initial_carry_state_path=initial_carry_state_path,
             initial_generation_index=initial_generation_index,
             daughter_state_out_path=daughter_state_out_path)
@@ -2171,13 +2055,12 @@ def baseline(
     # for callers like scripts/pr_session_report.py and the mass-conservation
     # behavior test) and unions in any modules it requested.
     _toggle_features = {
-        'ppgpp_regulation': ppgpp_regulation,
-        'trna_attenuation': trna_attenuation,
         'supercoiling': supercoiling,
         'mass_conservation': mass_conservation,
     }
     _requested_features = list(features or [])
-    features = [name for name, on in _toggle_features.items() if on]
+    # ppGpp regulation is the shipped baseline (always inserted, first).
+    features = list(DEFAULT_FEATURES) + [name for name, on in _toggle_features.items() if on]
     # exchange_fluxes (non-empty) auto-enables the exchange_flux feature; its map
     # is threaded to the feature step via the external override set below.
     _exchange_fluxes = dict(exchange_fluxes or {})
@@ -2235,6 +2118,8 @@ def baseline(
                 f"media={media!r} is not a condition in the cache's saved_media. "
                 f"Available: {sorted(_saved)}")
         cell_state.setdefault('environment', {})['media_id'] = media
+    # Post-build guard (#1034): the built state must carry the intended medium.
+    assert_media_applied(cell_state.get('environment', {}).get('media_id'), media)
 
     # Pre-create virtual stores
     for store in ['listeners', 'process',
@@ -2455,8 +2340,6 @@ def baseline(
         for step_name in flow_order:
             config = _get_step_config(
                 loader, step_name, core, _process_cache, master_seed=seed,
-                transcript_initiation_mode=transcript_initiation_mode,
-                polypeptide_initiation_mode=polypeptide_initiation_mode,
             )
             if config is not None:
                 if len(config) == 5:

@@ -66,6 +66,8 @@ from viva_ecoli_core.library.data_predicates import monotonically_increasing
 from viva_ecoli_core.steps.partition import PartitionedProcess
 from ecoli.processes.unique_update import UniqueUpdate
 from viva_ecoli_core.library.schema_types import RNA_ARRAY, ACTIVE_RNAP_ARRAY
+from viva_ecoli_core.library.transcription import (
+    get_attenuation_stop_probabilities, make_elongation_rates)
 from bigraph_schema.contract import ProcessContract
 
 
@@ -81,14 +83,6 @@ TOPOLOGY = {
     "timestep": ("timestep",),
     "attenuation_config": ("attenuation_config",),
 }
-
-
-def make_elongation_rates(random, rates, timestep, variable):
-    return rates
-
-
-def get_attenuation_stop_probabilities(trna_conc):
-    return np.array([])
 
 
 class TranscriptElongation(PartitionedProcess):
@@ -274,11 +268,11 @@ class TranscriptElongation(PartitionedProcess):
         'emit_unique': {'_type': 'boolean', '_default': False},
         'endWeight': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
         'fragmentBases': {'_type': 'list[string]', '_default': []},
-        'get_attenuation_stop_probabilities': {'_type': 'method', '_default': None},
+        'get_attenuation_stop_probabilities': {'_type': 'node', '_default': {}},
         'inactive_RNAP': {'_type': 'string', '_default': ''},
         'is_mRNA': {'_type': 'array[boolean]', '_default': np.array([], dtype=float)},
         'location_lookup': {'_type': 'map[node]', '_default': {}},
-        'make_elongation_rates': {'_type': 'method', '_default': None},
+        'make_elongation_rates': {'_type': 'node', '_default': {}},
         'n_avogadro': {'_type': 'quantity[float,1/mol]', '_default': 6.02214076e+23},
         'n_fragment_bases': {'_type': 'integer', '_default': 0},
         'ntWeights': {'_type': 'array[float]', '_default': np.array([], dtype=float)},
@@ -408,7 +402,8 @@ class TranscriptElongation(PartitionedProcess):
             current_media_id
         ].to(units.nt / units.s).magnitude
 
-        self.elongation_rates = self.make_elongation_rates(
+        self.elongation_rates = make_elongation_rates(
+            self.make_elongation_rates,
             self.random_state,
             self.rnapElongationRate,
             states["timestep"],
@@ -526,14 +521,15 @@ class TranscriptElongation(PartitionedProcess):
             cell_mass = states["listeners"]["mass"]["cell_mass"]
             cellVolume = as_quantity(cell_mass, units.fg) / self.cell_density
             counts_to_molar = 1 / (self.n_avogadro * cellVolume)
-            stop_probs_fn = att_cfg.get(
+            stop_probs_data = att_cfg.get(
                 "stop_probabilities", self.parameters.get(
                     "get_attenuation_stop_probabilities"))
             att_indices = att_cfg.get(
                 "attenuated_rna_indices", self.attenuated_rna_indices)
             loc_lookup = att_cfg.get(
                 "location_lookup", self.location_lookup)
-            attenuation_probability = stop_probs_fn(
+            attenuation_probability = get_attenuation_stop_probabilities(
+                stop_probs_data,
                 counts_to_molar * counts(states["bulk_total"], self.charged_trnas_idx)
             )
             prob_lookup = {

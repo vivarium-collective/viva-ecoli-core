@@ -289,7 +289,8 @@ ALLOCATOR_LAYERS = {
 #   'name': 'baseline-steady-state'}``) BEFORE building the composite.
 # When set, the special 'emitter' step in baseline /
 # baseline_millard swaps RAMEmitter for SQLiteEmitter and expands the emit
-# schema to cover the per-listener fields the dnaa investigation reads.
+# schema to cover the per-listener fields study runs read (mass, counts, synthesis
+# probabilities, rnap/ribosome data, likelihood, replication).
 #
 # Use the ``sqlite_emitter()`` context manager below for safety —
 # ensures the override is cleared even on exceptions.
@@ -833,8 +834,8 @@ def sqlite_emitter(*, file_path: str | None = None,
     Usage::
 
         with sqlite_emitter(name='baseline-seed0',
-                            study_slug='dnaa-01-expression-dynamics',
-                            investigation_slug='dnaa-replication'):
+                            study_slug='my-study',
+                            investigation_slug='my-investigation'):
             doc = baseline(cache_dir='out/cache')
             comp = Composite(doc, core=core)
             comp.update({}, 60.0 * 60)
@@ -952,7 +953,7 @@ def parquet_emitter(*, out_dir: str | None = None,
     Usage (auto-flush — recommended, since 2026-05-28)::
 
         with parquet_emitter(experiment_id='baseline-seed0',
-                             study_slug='dnaa-01-expression-dynamics') as emit:
+                             study_slug='my-study') as emit:
             doc = baseline(cache_dir='out/cache')
             comp = Composite(doc, core=core)
             emit.bind(comp)             # <- enables auto-flush on exit
@@ -1375,6 +1376,35 @@ def _make_instance(cls, config, core):
         set_current_core(None)
 
 
+_NO_EXTRAS_MSG = (
+    "the parameter DB has no sim_data extras (unique_names / dry_mass_inc_dict); "
+    "it predates their storage. Rebuild the DB.")
+
+
+def _unique_names_from(loader):
+    """Unique-molecule names: mock/live ``sim_data`` if present (normal
+    ``CachedConfigLoader`` path), else the DB (``from_param_db``)."""
+    sim_data = getattr(loader, 'sim_data', None)
+    if sim_data is not None:
+        return list(sim_data.internal_state.unique_molecule
+                    .unique_molecule_definitions.keys())
+    names = loader.get_unique_names()
+    if names is None:
+        raise RuntimeError(_NO_EXTRAS_MSG)
+    return names
+
+
+def _dry_mass_inc_from(loader):
+    """``expectedDryMassIncreaseDict`` from mock/live ``sim_data`` or the DB."""
+    sim_data = getattr(loader, 'sim_data', None)
+    if sim_data is not None:
+        return getattr(sim_data, 'expectedDryMassIncreaseDict', {})
+    d = loader.get_dry_mass_inc_dict() if hasattr(loader, 'get_dry_mass_inc_dict') else {}
+    if d is None:
+        raise RuntimeError(_NO_EXTRAS_MSG)
+    return d
+
+
 def _get_special_step(loader, step_name, core, *, master_seed=0):
     """Handle steps that aren't in LoadSimData's config map.
 
@@ -1384,20 +1414,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
     from viva_ecoli_core.steps.unique_update import UniqueUpdate
 
     if step_name.startswith('unique_update'):
-        # ``unique_names`` is needed ONLY by this branch, so resolve it here
-        # rather than eagerly at the top: a DB-backed loader
-        # (``LoadSimData.from_param_db``) has no ``sim_data`` attribute, and an
-        # eager read would break every OTHER branch too (e.g. 'division').
-        # For the DB-backed loader the unique-molecule definitions come from the
-        # raw chassis (the same delegate the non-cached getters use); the normal
-        # composite path hands in a ``CachedConfigLoader`` whose mock ``sim_data``
-        # is used directly.
-        sim_data = getattr(loader, 'sim_data', None)
-        if sim_data is None:
-            sim_data = loader._raw_loader('unique_update').sim_data
-        unique_names = list(
-            sim_data.internal_state.unique_molecule
-            .unique_molecule_definitions.keys())
+        unique_names = _unique_names_from(loader)
         UNIQUE_PLURAL = {
             'full_chromosome': 'full_chromosomes',
             'chromosome_domain': 'chromosome_domains',
@@ -1430,11 +1447,10 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         exchange_masses = {}
         try:
             from viva_ecoli_core.library.unit_bridge import unum_to_pint
-            from viva_ecoli_core.library.config_resolver import resolve_config
-            # resolve_config realizes the method specs (get_masses) into callables.
-            met_cfg = resolve_config(loader.get_config_by_name('ecoli-metabolism'))
+            from viva_ecoli_core.library.getter import get_masses
+            met_cfg = loader.get_config_by_name('ecoli-metabolism')
             exchange_molecules = list(met_cfg['exchange_molecules'])
-            mws = unum_to_pint(met_cfg['get_masses'](exchange_molecules))
+            mws = unum_to_pint(get_masses(met_cfg['get_masses'], exchange_molecules))
             n_avogadro = 6.02214076e23  # molecules / mol
             for mol, mw in zip(exchange_molecules, mws):
                 g_per_molecule = mw.to(units.g / units.mol).magnitude / n_avogadro
@@ -1496,7 +1512,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
 
         # When a caller-set override is active (typical for study runs that
         # need persistent SQLite history), expand the emit schema to capture
-        # the dnaa-investigation readouts: monomer_counts / rna_counts /
+        # the study readouts: monomer_counts / rna_counts /
         # rna_synth_prob / rnap_data. Cheap to add — they're already in the
         # per-step state tree.
         # Parquet override wins over SQLite — see set_parquet_emitter_override.
@@ -1505,7 +1521,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         default_decl = _DEFAULT_EMITTER_DECL
         if (parquet_override is not None or override is not None
                 or default_decl is not None):
-            # Only the leaves the dnaa-investigation readouts actually consume.
+            # Only the leaves the study readouts actually consume.
             # NB: ``monomer_counts`` is a flat array store (not nested under
             # a ``monomerCounts`` key) — confirmed at runtime via the
             # composite-emitted state shape.
@@ -1538,46 +1554,11 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
                 },
                 'replication_data': {
                     'number_of_oric': 'overwrite[integer]',
-                    'free_DnaA_boxes': 'overwrite[integer]',
-                    'total_DnaA_boxes': 'overwrite[integer]',
                     # Per-tick replication-fork genomic positions (variable length:
                     # 0 before initiation, 2/4/… after). Emitted as a ragged list
                     # so the chromosome-state GIF can place the replisomes; the
                     # listener default is [] so pre-initiation ticks are empty.
                     'fork_coordinates': 'overwrite[array[integer]]',
-                },
-                # dnaa-3 in-sim DnaA-box occupancy observer (dnaa_box_binding
-                # listener). Mirrors DnaaBoxBinding.outputs() leaf-for-leaf so
-                # the parquet emitter captures the occupancy columns.
-                #
-                # CRITICAL: these MUST be overwrite[...] (not plain float/integer).
-                # The dnaA_binding store leaves do NOT exist in the resume dill
-                # (unlike replication_data, whose leaves the parent emits), so
-                # the leaf type is established by this emit-schema declaration.
-                # A plain `float` apply ACCUMULATES (state += delta) — the listener
-                # would report a running SUM over every tick (free DnaA-ATP grew
-                # 27k->57k nM, occupancy >1) instead of the per-tick value. The
-                # `overwrite[...]` apply replaces, matching the step's outputs().
-                'dnaA_binding': {
-                    'free_DnaA_ATP_nM': 'overwrite[float]',
-                    'free_DnaA_ADP_nM': 'overwrite[float]',
-                    'oric': {
-                        'high_affinity_occupied': 'overwrite[float]',
-                        'low_affinity_occupied': 'overwrite[float]',
-                        'n_bound': 'overwrite[integer]',
-                        'n_total': 'overwrite[integer]',
-                    },
-                    'dnaap': {
-                        'occupied': 'overwrite[float]',
-                        'n_bound': 'overwrite[integer]',
-                        'n_total': 'overwrite[integer]',
-                    },
-                    'chromosome': {
-                        'occupied': 'overwrite[float]',
-                        'occupied_count': 'overwrite[integer]',
-                        'n_total': 'overwrite[integer]',
-                    },
-                    'total_DnaA_bound': 'overwrite[integer]',
                 },
                 # Phase-3 sprint-3: aggregate likelihood listener
                 # written by LikelihoodCollector. Single-scalar per-tick
@@ -1703,7 +1684,6 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
             'cell_density': ti_config.get('cell_density', 0),
             'get_rnap_active_fraction_from_ppGpp': ti_config.get(
                 'get_rnap_active_fraction_from_ppGpp'),
-            'trna_attenuation': ti_config.get('trna_attenuation', False),
             'attenuated_rna_indices': ti_config.get('attenuated_rna_indices', []),
             'attenuation_adjustments': ti_config.get('attenuation_adjustments', []),
         }
@@ -1770,38 +1750,6 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         topology = getattr(instance, 'topology', {})
         return instance, topology, 'step'
 
-    if step_name == 'dnaa_box_binding_listener':
-        # dnaa-3 read-only DnaA-box occupancy observer (the PROVIDED model).
-        # Config defaults (K_d / pool sizes) live in the step's config_schema;
-        # an empty config uses them. Placed in an early layer (see baseline.py)
-        # so its listeners.mass read resolves to the prior tick.
-        #
-        # CRITICAL: this is a READ-ONLY listener. The step reads ``bulk`` (a
-        # structured-array store), the ``DnaA_box`` unique store, and
-        # ``listeners.mass`` — but writes ONLY ``listeners.dnaA_binding``. If we
-        # returned a 3-tuple, make_edge() would mirror the FULL topology onto
-        # both the input AND output wires, wiring ``bulk`` as an updatable
-        # output. The engine then tries to apply an (absent) delta onto the
-        # bulk structured array → ``ufunc 'add' did not contain a loop`` crash.
-        # So we split the topology: ALL ports are inputs; the ONLY output wire
-        # is ``listeners`` (where dnaA_binding lives). Mirrors the partitioned-
-        # step pattern above (in_topo/out_topo split).
-        from viva_ecoli_core.steps.derivers.dnaa_box_binding import DnaaBoxBinding
-        instance = _make_instance(
-            DnaaBoxBinding, {'time_step': 1}, core)
-        topology = getattr(instance, 'topology', {})
-        if callable(topology):
-            topology = topology()
-        # Wire exactly the ports the schema declares: in_topo from inputs()
-        # keys, out_topo from outputs() keys. This keeps ``bulk`` /
-        # ``mass_listener`` / ``DnaA_boxes`` as pure reads and ``listeners`` as
-        # the sole write target.
-        in_keys = set(instance.inputs().keys())
-        out_keys = set(instance.outputs().keys())
-        in_topo = {k: v for k, v in topology.items() if k in in_keys}
-        out_topo = {k: v for k, v in topology.items() if k in out_keys}
-        return instance, topology, 'step', in_topo, out_topo
-
     if step_name == 'mark_d_period':
         from viva_ecoli_core.steps.division import MarkDPeriod
         instance = MarkDPeriod(config={}, core=core)
@@ -1826,17 +1774,7 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         # variability in the dry-mass division threshold. Division itself CRC32-
         # namespaces this by b'CellDivision', so the raw master_seed is fine here.
         div_config.setdefault('seed', master_seed)
-        # ``expectedDryMassIncreaseDict`` is a live-object attribute. The normal
-        # composite path hands in a ``CachedConfigLoader`` whose mock ``sim_data``
-        # already carries it (from the bundle); the live-object path reads it off
-        # the real ``loader.sim_data``. A raw DB-backed loader
-        # (``LoadSimData.from_param_db``) has ``sim_data = None``, so fall back to
-        # the raw chassis delegate — the same source the non-cached getters and
-        # the ``unique_update`` branch use. Live/mock paths are unchanged.
-        sim_data = getattr(loader, 'sim_data', None)
-        if sim_data is None and hasattr(loader, '_raw_loader'):
-            sim_data = loader._raw_loader('division').sim_data
-        dry_mass_inc = getattr(sim_data, 'expectedDryMassIncreaseDict', {})
+        dry_mass_inc = _dry_mass_inc_from(loader)
         from viva_ecoli_core.library.unit_bridge import unum_to_pint
         dry_mass_inc = {k: unum_to_pint(v) for k, v in dry_mass_inc.items()}
         div_config.setdefault('dry_mass_inc_dict', dry_mass_inc)

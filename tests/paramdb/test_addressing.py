@@ -126,6 +126,13 @@ def test_key_changes_on_fit_env_var(monkeypatch):
 
 
 # --- store / resolve_or_build ----------------------------------------------
+def _write_artifact(target_dir):
+    """Tiny but REAL full artifact (resolve_or_build now splits it into a shared
+    base + thin overlay, which reads the DB)."""
+    write_param_db({"cfg": {"x": 1}}, target_dir)
+    Path(target_dir, "chassis.pkl").write_bytes(__import__("pickle").dumps(__import__("types").SimpleNamespace(condition="basal")))
+
+
 def test_resolve_hit_and_miss(tmp_path):
     calls: list[str] = []
 
@@ -133,13 +140,13 @@ def test_resolve_hit_and_miss(tmp_path):
         calls.append(str(target_dir))
         # A trivial marker DB — resolve uses the DB file as the completeness
         # marker; we never run the real fit here.
-        Path(target_dir, DB_FILENAME).write_text("marker")
+        _write_artifact(target_dir)
 
     bp = {"mode": "fast", "seed": 0}
 
     d1 = resolve_or_build(bp, build_fn, store_root=tmp_path)
     assert len(calls) == 1                      # miss -> built once
-    assert (Path(d1) / DB_FILENAME).exists()
+    assert (Path(d1) / "base_ref.json").exists()
 
     d2 = resolve_or_build(bp, build_fn, store_root=tmp_path)
     assert len(calls) == 1                      # hit -> build_fn NOT called again
