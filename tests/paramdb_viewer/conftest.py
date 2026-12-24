@@ -2,11 +2,28 @@
 
 ``built_db`` points at a materialized parameter DB in this worktree's ``out/``
 (built by the ParCa CLI). Tests skip cleanly when none is present.
+
+The viewer is a vivarium-workbench plugin, but vivarium_workbench is NOT an engine
+dependency (and the engine CI installs the engine without it). Tests that load the
+plugin through the workbench, discover it, or drive its routes through a workbench
+TestClient only make sense where the workbench is installed; collect-ignore them
+when it is absent so the engine suite stays green headless. The pure tests
+(resolve, snapshot, manifest) still run.
 """
 import glob
 import os
 
 import pytest
+
+try:  # pragma: no cover - trivial import probe
+    import vivarium_workbench  # noqa: F401
+except ModuleNotFoundError:
+    collect_ignore_glob = [
+        "test_integration_load.py",
+        "test_plugin_discovery.py",
+        "test_routes_configs.py",
+        "test_routes_tree.py",
+    ]
 
 _HERE = os.path.dirname(__file__)
 _STORE = os.path.abspath(os.path.join(_HERE, "..", "..", "out", "paramdb_store"))
