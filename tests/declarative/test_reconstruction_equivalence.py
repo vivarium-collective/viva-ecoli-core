@@ -11,11 +11,12 @@ from pathlib import Path
 import numpy as np
 import sympy
 
-from viva_ecoli_core.declarative import load_model_spec
-from viva_ecoli_core.declarative.compile import compile_rates, to_factory_config
+from viva_ecoli_core.declarative import load_model_spec, default_tcs_model_path
+from viva_ecoli_core.declarative.compile import (
+    assemble_stoichiometry, compile_rates, to_factory_config,
+)
 
-_ROOT = Path(__file__).resolve().parents[2]
-_MODEL = _ROOT / "model" / "tcs.yaml"
+_MODEL = default_tcs_model_path()
 _FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tcs_reconstruction_rates.json"
 
 
@@ -31,6 +32,17 @@ def test_compiled_rates_structurally_identical_to_reconstruction():
     n_diff = sum(1 for j in range(recon.shape[0])
                  if sympy.simplify(compiled[j] - recon[j]) != 0)
     assert n_diff == 0, f"{n_diff} reaction(s) differ from the reconstruction"
+
+
+def test_compiled_stoichiometry_matches_reconstruction():
+    # dy/dt = S . r(y). With rate_rev=0 for every reaction, the PRODUCT species
+    # enter the dynamics only through S, not through symbolic_rates -- so the rate
+    # equivalence test alone cannot catch a wrong products: coefficient. Pin S too.
+    fx = _fixture()
+    _, _, _, S = assemble_stoichiometry(load_model_spec(_MODEL))
+    recon_S = np.asarray(fx["reconstruction_stoichiometry"], dtype=np.int64)
+    assert S.shape == recon_S.shape == (fx["n_species"], fx["n_reactions"])
+    np.testing.assert_array_equal(S, recon_S)
 
 
 def test_compiled_rates_match_sampled_values():

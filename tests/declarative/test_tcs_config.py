@@ -55,6 +55,16 @@ def test_tcs_conservation_is_statically_discharged():
     assert conservation_discharged(spec) is True
 
 
+def test_tcs_model_ships_as_package_data():
+    # The authoritative model file must live inside the package, or a non-editable
+    # (wheel/git) install of the engine cannot find it and config-building crashes.
+    from importlib.resources import files
+    p = files("viva_ecoli_core.declarative").joinpath("models", "tcs.yaml")
+    assert p.is_file(), "model/tcs.yaml is not shipped as viva_ecoli_core package data"
+    # default_tcs_model_path must resolve under the package, not the repo root
+    assert "viva_ecoli_core" in default_tcs_model_path()
+
+
 def test_conservation_discharged_false_for_nonconserving_network(tmp_path):
     # a reaction that creates mass from nothing (no reactants) is not conserved
     p = tmp_path / "m.yaml"

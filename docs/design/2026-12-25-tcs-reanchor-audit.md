@@ -19,26 +19,53 @@ the model file or its compiler busts stale caches.
 
 ## Measured re-anchor delta: **exactly zero**
 
-The compiled model file reproduces the reconstruction's `symbolic_rates`
-**structurally**: `sympy.simplify(compiled[j] - reconstruction[j]) == 0` for all
-**29/29** reactions (`tests/declarative/test_reconstruction_equivalence.py`,
-pinned against a committed srepr snapshot of the native `95b0b45` reconstruction).
-The Jacobian delta is likewise exactly zero. Because the rate law is identical and
-the solver path (`two_component_system.ode_solver` factory →
-`moleculesToNextTimeStep`) is unchanged, the simulation output is unchanged — the
-re-anchor delta is zero, not merely within tolerance. (A 2.4e-7 figure seen during
-development was pure `lambdify` floating-point evaluation-order noise, not a model
-difference.)
+`dy/dt = S · r(y)`, so the full right-hand side is pinned by verifying **both**
+factors against the reconstruction (committed snapshot of the native `95b0b45`
+reconstruction, `tests/declarative/test_reconstruction_equivalence.py`):
 
-## Conservation: statically discharged
+- **Rate law `r(y)`:** `sympy.simplify(compiled[j] - reconstruction[j]) == 0` for all
+  **29/29** reactions, and the Jacobian delta is exactly zero.
+- **Stoichiometry `S`:** `assemble_stoichiometry(model)` equals the reconstruction's
+  `stoich_matrix()` **element-for-element** (41×29). This is verified separately and
+  deliberately: **every TCS reaction has `rate_rev == 0`**, so the product (S>0)
+  species do not appear in `symbolic_rates` at all — they enter the dynamics only
+  through `S`. A rate-law-only check would therefore miss a wrong `products:`
+  coefficient; pinning `S` closes that gap.
+
+Because both `r(y)` and `S` are identical and the solver path
+(`two_component_system.ode_solver` factory → `moleculesToNextTimeStep`) and the
+reconstruction-sourced bookkeeping are unchanged, the simulation RHS is provably
+identical — the re-anchor delta is zero, not merely within tolerance. (A 2.4e-7
+figure seen during development was pure `lambdify` floating-point evaluation-order
+noise, not a model difference.) End-to-end confirmation against the external parity
+bundle remains pending (it cannot be run locally).
+
+## Conservation
 
 TCS has **22 conserved moieties** over 41 species (the integer left null space of
-`S`), and `M @ S == 0` exactly (`conservation_discharged`). Mass conservation is
-therefore discharged at build time, which is stronger than a runtime sample check.
+the model's `S`). Note `conservation_discharged` checks `M @ S == 0`, which holds
+for *any* `S` by construction — it is a self-consistency guard (the network has a
+non-trivial conservation structure and the `tcs_ode_data` guard refuses a fully
+open network), **not** an independent proof that the model matches the
+reconstruction. That equivalence is established by the `S`-equality and rate-law
+tests above. Because the model's `S` equals the reconstruction's and `M @ S == 0`,
+the continuous ODE conserves every moiety by construction — stronger than a runtime
+sample check.
+
 The runtime env-gated contract boundary (`VIVARIUM_WORKBENCH_CONTRACTS`) enforces
 **non-negativity** of the applied counts; a runtime moiety-drift check is
 deliberately *not* done because the process applies integer-rounded count changes
 and rounding would false-positive it.
+
+## Contract wiring (scope note)
+
+The TCS `Step` keeps its pre-existing class-level `ProcessContract` (the method-true
+statement in `two_component_system.py`). `declarative.contract.build_contract`
+renders an equivalent contract *from the model file* for introspection, but is not
+attached to the Step at runtime, and `check_pre` is not wired. Runtime enforcement
+is limited to the env-gated non-negativity check plus the build-time conservation
+and equivalence guarantees. Fuller runtime contract attachment (`build_contract`
+on the Step, `check_pre`) is a deliberate follow-up, not part of this pilot.
 
 ## `inputs_hash` / goldens
 

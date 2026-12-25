@@ -9,7 +9,7 @@ order, since the bookkeeping fields are indexed by that order.
 """
 from __future__ import annotations
 
-from pathlib import Path
+from importlib.resources import files
 
 from viva_ecoli_core.declarative.compile import to_factory_config
 from viva_ecoli_core.declarative.contract import conservation_discharged
@@ -17,8 +17,9 @@ from viva_ecoli_core.declarative.model_spec import load_model_spec
 
 
 def default_tcs_model_path() -> str:
-    """Path to the authoritative TCS model file at the repo/workspace root."""
-    return str(Path(__file__).resolve().parents[2] / "model" / "tcs.yaml")
+    """Path to the authoritative TCS model file, shipped as package data so it
+    resolves in editable *and* wheel/git installs (``importlib.resources``)."""
+    return str(files("viva_ecoli_core.declarative").joinpath("models", "tcs.yaml"))
 
 
 def tcs_ode_data(
