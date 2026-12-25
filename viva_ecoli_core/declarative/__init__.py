@@ -14,9 +14,13 @@ from viva_ecoli_core.declarative.tcs_config import (
 from viva_ecoli_core.declarative.equilibrium_config import (
     default_equilibrium_model_path, equilibrium_ode_data,
 )
+from viva_ecoli_core.declarative.model_manifest import (
+    default_manifest_path, generate_manifest,
+)
 
 __all__ = [
     "ModelSpec", "Reaction", "Symbol", "Feature", "SpecError", "load_model_spec",
     "default_tcs_model_path", "tcs_ode_data",
     "default_equilibrium_model_path", "equilibrium_ode_data",
+    "default_manifest_path", "generate_manifest",
 ]

@@ -1,0 +1,90 @@
+# GENERATED — do not hand-edit. Regenerate via model_manifest.generate_manifest().
+# Validated against the live registry by tests/declarative/test_model_manifest.py.
+model: ecoli_baseline
+description: The baseline E. coli whole-cell model, written out as its param-DB provenance surface. Each
+  entry is a config that ParCa materializes into the param DB and the sim consumes; declarative processes
+  also name the model file that states their rate law.
+provenance: ParCa -> materialize (core._CACHE_CONFIG_NAMES) -> LoadSimData.get_config_by_name -> param
+  DB -> sim
+processes:
+- param_db_config: post-division-mass-listener
+  builder: get_mass_listener_config
+  model_file:
+- param_db_config: ecoli-mass-listener
+  builder: get_mass_listener_config
+  model_file:
+- param_db_config: media_update
+  builder: get_media_update_config
+  model_file:
+- param_db_config: exchange_data
+  builder: get_exchange_data_config
+  model_file:
+- param_db_config: ecoli-tf-unbinding
+  builder: get_tf_unbinding_config
+  model_file:
+- param_db_config: ecoli-tf-binding
+  builder: get_tf_config
+  model_file:
+- param_db_config: ecoli-equilibrium
+  builder: get_equilibrium_config
+  model_file: declarative/models/equilibrium.yaml
+- param_db_config: ecoli-two-component-system
+  builder: get_two_component_system_config
+  model_file: declarative/models/tcs.yaml
+- param_db_config: ecoli-rna-maturation
+  builder: get_rna_maturation_config
+  model_file:
+- param_db_config: ecoli-transcript-initiation
+  builder: get_transcript_initiation_config
+  model_file:
+- param_db_config: ecoli-polypeptide-initiation
+  builder: get_polypeptide_initiation_config
+  model_file:
+- param_db_config: ecoli-chromosome-replication
+  builder: get_chromosome_replication_config
+  model_file:
+- param_db_config: ecoli-protein-degradation
+  builder: get_protein_degradation_config
+  model_file:
+- param_db_config: ecoli-rna-degradation
+  builder: get_rna_degradation_config
+  model_file:
+- param_db_config: ecoli-complexation
+  builder: get_complexation_config
+  model_file:
+- param_db_config: ecoli-transcript-elongation
+  builder: get_transcript_elongation_config
+  model_file:
+- param_db_config: ecoli-polypeptide-elongation
+  builder: get_polypeptide_elongation_config
+  model_file:
+- param_db_config: ecoli-chromosome-structure
+  builder: get_chromosome_structure_config
+  model_file:
+- param_db_config: ecoli-metabolism
+  builder: get_metabolism_config
+  model_file:
+- param_db_config: RNA_counts_listener
+  builder: get_rna_counts_listener_config
+  model_file:
+- param_db_config: rna_synth_prob_listener
+  builder: get_rna_synth_prob_listener_config
+  model_file:
+- param_db_config: monomer_counts_listener
+  builder: get_monomer_counts_listener_config
+  model_file:
+- param_db_config: dna_supercoiling_listener
+  builder: get_dna_supercoiling_listener_config
+  model_file:
+- param_db_config: ribosome_data_listener
+  builder: get_ribosome_data_listener_config
+  model_file:
+- param_db_config: rnap_data_listener
+  builder: get_rnap_data_listener_config
+  model_file:
+- param_db_config: unique_molecule_counts
+  builder: get_unique_molecule_counts_config
+  model_file:
+- param_db_config: allocator
+  builder: get_allocator_config
+  model_file:
