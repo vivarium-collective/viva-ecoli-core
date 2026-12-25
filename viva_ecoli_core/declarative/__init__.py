@@ -17,10 +17,14 @@ from viva_ecoli_core.declarative.equilibrium_config import (
 from viva_ecoli_core.declarative.model_manifest import (
     default_manifest_path, generate_manifest,
 )
+from viva_ecoli_core.declarative.model_compiler import (
+    appropriate_modules, compile_from_manifest, contract_coverage_gaps,
+)
 
 __all__ = [
     "ModelSpec", "Reaction", "Symbol", "Feature", "SpecError", "load_model_spec",
     "default_tcs_model_path", "tcs_ode_data",
     "default_equilibrium_model_path", "equilibrium_ode_data",
     "default_manifest_path", "generate_manifest",
+    "appropriate_modules", "compile_from_manifest", "contract_coverage_gaps",
 ]
