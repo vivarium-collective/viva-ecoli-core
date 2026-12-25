@@ -16,6 +16,10 @@ from viva_ecoli_core.library.function_registry import build_biomass_concentratio
 from viva_ecoli_core.library.filepath import ROOT_PATH
 from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
 from viva_ecoli_core.declarative.tcs_config import tcs_ode_data
+from viva_ecoli_core.declarative.equilibrium_config import (
+    default_equilibrium_model_path, equilibrium_ode_data,
+)
+from viva_ecoli_core.declarative.model_spec import load_model_spec as _load_model_spec
 
 from viva_ecoli_core.processes.polypeptide_elongation import MICROMOLAR_UNITS
 from viva_ecoli_core.library.parameters import param_store
@@ -1361,22 +1365,7 @@ class LoadSimData:
             ),
             "fluxesAndMoleculesToSS": {
                 "_function": "equilibrium.ode_solver",
-                "_data": {
-                    "stoich_matrix": self.sim_data.process.equilibrium._stoichMatrix.tolist(),
-                    "rates_fwd": self.sim_data.process.equilibrium.rates_fwd.tolist(),
-                    "rates_rev": self.sim_data.process.equilibrium.rates_rev.tolist(),
-                    "integrate_dt_mask": self.sim_data.process.equilibrium.integrate_dt_mask.tolist(),
-                    "mets_to_rxn_fluxes": self.sim_data.process.equilibrium.mets_to_rxn_fluxes.tolist(),
-                    "Rp": self.sim_data.process.equilibrium.Rp.tolist(),
-                    "Pp": self.sim_data.process.equilibrium.Pp.tolist(),
-                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
-                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.equilibrium.symbolic_rates),
-                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
-                        self.sim_data.process.equilibrium.symbolic_rates_jacobian),
-                    # Names for the negative-steady-state guard's message, so a
-                    # failure says WHICH molecule went negative (source-engine#784).
-                    "molecule_names": list(self.sim_data.process.equilibrium.molecule_names),
-                },
+                "_data": self._equilibrium_ode_data(),
             },
             "moleculeNames": self.sim_data.process.equilibrium.molecule_names,
             "seed": self._seedFromName("Equilibrium"),
@@ -1386,6 +1375,40 @@ class LoadSimData:
         }
 
         return equilibrium_config
+
+    def _equilibrium_ode_data(self):
+        """The equilibrium ``_data`` block. When the reconstruction's network matches
+        the base model file (the default), source the rate law from the authoritative
+        ``equilibrium.yaml`` so it flows ParCa -> materialize -> param DB -> sim. When a
+        feature (e.g. the tetracycline ``marR-tet`` augmentation) has grown the network
+        beyond the base, fall back to the reconstruction-direct build unchanged."""
+        eq = self.sim_data.process.equilibrium
+        recon_names = [str(m) for m in eq.molecule_names]
+        base_species = [str(s) for s in _load_model_spec(default_equilibrium_model_path()).species]
+        if recon_names == base_species:
+            return equilibrium_ode_data(
+                molecule_names=eq.molecule_names,
+                integrate_dt_mask=eq.integrate_dt_mask,
+                mets_to_rxn_fluxes=eq.mets_to_rxn_fluxes,
+                Rp=eq.Rp,
+                Pp=eq.Pp,
+            )
+        # A feature augmented the base network (its extra species are absent from the
+        # base model file). Keep the reconstruction-direct build until the feature's
+        # rate law is surfaced into the model file and verifiable against a build with
+        # it enabled.
+        return {
+            "stoich_matrix": eq._stoichMatrix.tolist(),
+            "rates_fwd": eq.rates_fwd.tolist(),
+            "rates_rev": eq.rates_rev.tolist(),
+            "integrate_dt_mask": eq.integrate_dt_mask.tolist(),
+            "mets_to_rxn_fluxes": eq.mets_to_rxn_fluxes.tolist(),
+            "Rp": eq.Rp.tolist(),
+            "Pp": eq.Pp.tolist(),
+            "symbolic_rates_srepr": matrix_to_srepr(eq.symbolic_rates),
+            "symbolic_rates_jacobian_srepr": matrix_to_srepr(eq.symbolic_rates_jacobian),
+            "molecule_names": list(eq.molecule_names),
+        }
 
     def get_protein_degradation_config(self, time_step=1):
         protein_degradation_config = {

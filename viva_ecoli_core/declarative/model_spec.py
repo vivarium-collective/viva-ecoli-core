@@ -56,6 +56,21 @@ class Reaction:
 
 
 @dataclass
+class Feature:
+    """An optional, conditionally-activated extension to the base network.
+
+    A feature surfaces a previously-buried imperative augmentation into the
+    declarative layer: its reactions are compiled into the network only when
+    sim_data enables the feature. ``adds_species`` are state variables absent
+    from the base ``species`` list (so the base compiles unchanged)."""
+    name: str
+    description: str = ""
+    reference: str = ""
+    adds_species: list[str] = field(default_factory=list)
+    reactions: list[Reaction] = field(default_factory=list)
+
+
+@dataclass
 class ModelSpec:
     name: str
     symbols: dict[str, Symbol]
@@ -64,6 +79,7 @@ class ModelSpec:
     reactions: list[Reaction]
     kinetics: str = "explicit"
     contract: dict = field(default_factory=dict)
+    features: dict[str, Feature] = field(default_factory=dict)
 
     def allowed_names(self) -> set[str]:
         """Names a rate law may reference: species and parameters."""
@@ -105,7 +121,24 @@ def load_model_spec(path: str) -> ModelSpec:
         else:
             spec.reactions.append(_parse_explicit(path, rr, sp_set, allowed))
 
+    for fname, fraw in (raw.get("features") or {}).items():
+        spec.features[str(fname)] = _parse_feature(path, str(fname), fraw, sp_set)
+
     return spec
+
+
+def _parse_feature(path, fname, fraw, base_species) -> Feature:
+    """Parse one optional feature. Its reactions are mass-action over the base
+    species plus the feature's own ``adds_species``."""
+    if not isinstance(fraw, dict):
+        raise SpecError(f"feature {fname!r} in {path!r} is not a mapping")
+    adds = [str(s) for s in (fraw.get("adds_species") or [])]
+    relaxed = set(base_species) | set(adds)
+    reactions = [_parse_mass_action(path, rr, relaxed)
+                 for rr in (fraw.get("reactions") or [])]
+    return Feature(name=fname, description=str(fraw.get("description", "")),
+                   reference=str(fraw.get("reference", "")),
+                   adds_species=adds, reactions=reactions)
 
 
 def _parse_explicit(path, rr, sp_set, allowed) -> Reaction:

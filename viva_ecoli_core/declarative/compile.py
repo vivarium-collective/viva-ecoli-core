@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 import sympy
 
-from viva_ecoli_core.declarative.model_spec import ModelSpec
+from viva_ecoli_core.declarative.model_spec import ModelSpec, SpecError
 from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
 
 
@@ -68,13 +68,58 @@ def _compile_mass_action(spec: ModelSpec):
     return rates, rates.jacobian(y)
 
 
+def _compile_equilibrium(spec: ModelSpec):
+    """Generate equilibrium rates over indexed ``y[i]`` with **symbolic** rate
+    constants ``kf[j]``/``kr[j]`` (not baked), mirroring the reconstruction's
+    ``_make_rates``: the reverse flux is scaled by ``kr[j] ** fwd_stoich`` for a
+    dissociation (max reactant stoichiometry > 1), and each reaction must have a
+    single product (stoichiometry 1). The Jacobian is taken over ``y`` only.
+    The numeric ``rate_fwd``/``rate_rev`` are bound to ``kf``/``kr`` at runtime by
+    ``build_ode.rates(t, y, kf, kr)``."""
+    _, _, _, S = assemble_stoichiometry(spec)
+    n_s, n_r = S.shape
+    y = _index_symbols(n_s)
+    kf = [sympy.Symbol(f"kf[{j}]") for j in range(n_r)]
+    kr = [sympy.Symbol(f"kr[{j}]") for j in range(n_r)]
+    rates = []
+    for j, rxn in enumerate(spec.reactions):
+        col = S[:, j]
+        # Float stoichiometry exponents, byte-for-byte matching the reconstruction's
+        # _make_rates (which indexes a float stoich_matrix) so the compiled srepr is
+        # identical to the engine's -- required for param-DB equivalence.
+        fwd_stoich = 1.0
+        reactant_flux = kf[j]
+        for i in np.where(col < 0)[0]:
+            stoich = float(-col[i])
+            if stoich == 1:
+                reactant_flux *= y[i]
+            else:
+                if stoich > fwd_stoich:
+                    fwd_stoich = stoich
+                reactant_flux *= y[i] ** stoich
+        product_flux = kr[j] ** fwd_stoich if fwd_stoich > 1 else kr[j]
+        for i in np.where(col > 0)[0]:
+            stoich = float(col[i])
+            if stoich != 1:
+                raise SpecError(
+                    f"equilibrium reaction {rxn.id!r} must have a single product "
+                    f"(stoichiometry 1); got {stoich}")
+            product_flux *= y[i]
+        rates.append(reactant_flux - product_flux)
+    rates = sympy.Matrix(rates)
+    return rates, rates.jacobian(y)
+
+
 def compile_rates(spec: ModelSpec):
     """Return ``(rates, jacobian)`` as ``sympy.Matrix`` objects.
 
-    Mass-action specs generate rates over indexed ``y[i]`` symbols (matching the
-    reconstruction). Explicit specs sympify each ``rate`` expression with
-    parameters substituted (free symbols are exactly the species). ``jacobian``
+    ``equilibrium_mass_action`` specs keep symbolic ``kf[j]``/``kr[j]`` constants
+    (matching ``build_ode.rates``). ``mass_action`` specs generate rates over
+    indexed ``y[i]`` with numeric constants baked (matching ``build_ode.derivatives``).
+    Explicit specs sympify each ``rate`` with parameters substituted. ``jacobian``
     is ``dr/dy``."""
+    if spec.kinetics == "equilibrium_mass_action":
+        return _compile_equilibrium(spec)
     if spec.kinetics == "mass_action" or any(r.is_mass_action for r in spec.reactions):
         return _compile_mass_action(spec)
     species_syms = _species_symbols(spec)

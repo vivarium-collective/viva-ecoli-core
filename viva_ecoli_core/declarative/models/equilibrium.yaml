@@ -1,0 +1,813 @@
+# Equilibrium binding -- AUTHORITATIVE declarative model file.
+#
+# Statement of the equilibrium method: 110 species, 40 reactions. sim_data's
+# get_equilibrium_config sources the rate law (stoichiometry, kf/kr constants,
+# symbolic_rates) from THIS file, which flows ParCa -> materialize -> param DB -> sim.
+# Mass-action with SYMBOLIC rate constants kf/kr (reverse scaled by kr^fwd_stoich for
+# dissociation). Feature-tagged reactions (e.g. marR-tet, tetracycline) are included
+# only when sim_data enables that feature -- surfacing what was a buried imperative
+# augmentation. Generated once from the native 95b0b45 reconstruction; equivalence
+# (byte-exact srepr + exact stoichiometry) pinned by test_equilibrium_equivalence.py.
+name: equilibrium
+kinetics: equilibrium_mass_action
+symbols:
+  CPLX-123[c]:
+    unit: count
+    description: ''
+  PC00033[c]:
+    unit: count
+    description: ''
+  HYPOXANTHINE[c]:
+    unit: count
+    description: ''
+  CPLX-125[c]:
+    unit: count
+    description: ''
+  TRP[c]:
+    unit: count
+    description: ''
+  PC00007[c]:
+    unit: count
+    description: ''
+  CPLX-172[c]:
+    unit: count
+    description: ''
+  PC00003[c]:
+    unit: count
+    description: ''
+  ARABINOSE[c]:
+    unit: count
+    description: ''
+  CPLX0-10427[c]:
+    unit: count
+    description: ''
+  G6812-MONOMER[c]:
+    unit: count
+    description: ''
+  GLT[c]:
+    unit: count
+    description: ''
+  CPLX0-10428[c]:
+    unit: count
+    description: ''
+  GLN[c]:
+    unit: count
+    description: ''
+  CPLX0-11559[c]:
+    unit: count
+    description: ''
+  G7133-MONOMER[c]:
+    unit: count
+    description: ''
+  ADP-D-GLUCOSE[c]:
+    unit: count
+    description: ''
+  CPLX0-11744[c]:
+    unit: count
+    description: ''
+  CPLX0-7796[c]:
+    unit: count
+    description: ''
+  S-ADENOSYLMETHIONINE[c]:
+    unit: count
+    description: ''
+  CPLX0-226[c]:
+    unit: count
+    description: ''
+  PC00004[c]:
+    unit: count
+    description: ''
+  CAMP[c]:
+    unit: count
+    description: ''
+  CPLX0-228[c]:
+    unit: count
+    description: ''
+  PC00005[c]:
+    unit: count
+    description: ''
+  ARG[c]:
+    unit: count
+    description: ''
+  CPLX0-7605[c]:
+    unit: count
+    description: ''
+  PD04099[c]:
+    unit: count
+    description: ''
+  PYRUVATE[c]:
+    unit: count
+    description: ''
+  CPLX0-7670[c]:
+    unit: count
+    description: ''
+  CPLX0-7669[c]:
+    unit: count
+    description: ''
+  LYS[c]:
+    unit: count
+    description: ''
+  CPLX0-7735[c]:
+    unit: count
+    description: ''
+  CPLX0-7733[c]:
+    unit: count
+    description: ''
+  ASN[c]:
+    unit: count
+    description: ''
+  CPLX0-7752[c]:
+    unit: count
+    description: ''
+  CPLX0-7759[c]:
+    unit: count
+    description: ''
+  HOMO-CYS[c]:
+    unit: count
+    description: ''
+  CPLX0-8027[c]:
+    unit: count
+    description: ''
+  ADENINE[c]:
+    unit: count
+    description: ''
+  PD04032[c]:
+    unit: count
+    description: ''
+  CPLX0-8051[c]:
+    unit: count
+    description: ''
+  CPLX0-7740[c]:
+    unit: count
+    description: ''
+  CYTIDINE[c]:
+    unit: count
+    description: ''
+  CPLX0-8060[c]:
+    unit: count
+    description: ''
+  PD00339[c]:
+    unit: count
+    description: ''
+  GLY[c]:
+    unit: count
+    description: ''
+  CPLX0-8309[c]:
+    unit: count
+    description: ''
+  G7244-MONOMER[c]:
+    unit: count
+    description: ''
+  CPLX0-9318[c]:
+    unit: count
+    description: ''
+  4-AMINO-BUTYRATE[c]:
+    unit: count
+    description: ''
+  MONOMER-2720[c]:
+    unit: count
+    description: ''
+  G7071-MONOMER[c]:
+    unit: count
+    description: ''
+  APS[c]:
+    unit: count
+    description: ''
+  MONOMER-51[c]:
+    unit: count
+    description: ''
+  ACETOACETYL-COA[c]:
+    unit: count
+    description: ''
+  PD01520[c]:
+    unit: count
+    description: ''
+  MONOMER-54[c]:
+    unit: count
+    description: ''
+  PD03576[c]:
+    unit: count
+    description: ''
+  GLYCEROL-3P[c]:
+    unit: count
+    description: ''
+  MONOMER-55[c]:
+    unit: count
+    description: ''
+  PD03585[c]:
+    unit: count
+    description: ''
+  GLUCONATE[c]:
+    unit: count
+    description: ''
+  MONOMER-59[c]:
+    unit: count
+    description: ''
+  EG11088-MONOMER[c]:
+    unit: count
+    description: ''
+  MONOMER0-155[c]:
+    unit: count
+    description: ''
+  PD00353[c]:
+    unit: count
+    description: ''
+  LEU[c]:
+    unit: count
+    description: ''
+  MONOMER0-160[c]:
+    unit: count
+    description: ''
+  PD03831[c]:
+    unit: count
+    description: ''
+  ATP[c]:
+    unit: count
+    description: ''
+  MONOMER0-162[c]:
+    unit: count
+    description: ''
+  PD00413[c]:
+    unit: count
+    description: ''
+  TYR[c]:
+    unit: count
+    description: ''
+  MONOMER0-163[c]:
+    unit: count
+    description: ''
+  PHE[c]:
+    unit: count
+    description: ''
+  MONOMER0-4565[c]:
+    unit: count
+    description: ''
+  ADP[c]:
+    unit: count
+    description: ''
+  MONOMER0-941[c]:
+    unit: count
+    description: ''
+  EG11149-MONOMER[c]:
+    unit: count
+    description: ''
+  WATER[c]:
+    unit: count
+    description: ''
+  Pi[p]:
+    unit: count
+    description: ''
+  PROTON[c]:
+    unit: count
+    description: ''
+  PUTA-CPLXBND[c]:
+    unit: count
+    description: ''
+  PUTA-CPLX[c]:
+    unit: count
+    description: ''
+  PRO[c]:
+    unit: count
+    description: ''
+  FNR-4FE-4S-CPLX[c]:
+    unit: count
+    description: ''
+  CPLX0-7797[c]:
+    unit: count
+    description: ''
+  4FE-4S[c]:
+    unit: count
+    description: ''
+  CPLX0-7796APO[c]:
+    unit: count
+    description: ''
+  ARCB-OXYGEN-CPLX[i]:
+    unit: count
+    description: ''
+  ARCB-CPLX[i]:
+    unit: count
+    description: ''
+  OXYGEN-MOLECULE[p]:
+    unit: count
+    description: ''
+  BAES-INDOLE-CPLX[i]:
+    unit: count
+    description: ''
+  BAES-MONOMER[i]:
+    unit: count
+    description: ''
+  INDOLE[p]:
+    unit: count
+    description: ''
+  BASS-FE+3-CPLX[i]:
+    unit: count
+    description: ''
+  BASS-MONOMER[i]:
+    unit: count
+    description: ''
+  FE+3[p]:
+    unit: count
+    description: ''
+  DCUS-SUC-CPLX[c]:
+    unit: count
+    description: ''
+  DCUS-MONOMER[c]:
+    unit: count
+    description: ''
+  SUC[p]:
+    unit: count
+    description: ''
+  NARX-NITRATE-CPLX[i]:
+    unit: count
+    description: ''
+  NARX-CPLX[i]:
+    unit: count
+    description: ''
+  NITRATE[p]:
+    unit: count
+    description: ''
+  PHOQ-CA+2-CPLX[i]:
+    unit: count
+    description: ''
+  CPLX0-8168[i]:
+    unit: count
+    description: ''
+  CA+2[p]:
+    unit: count
+    description: ''
+  PHOR-Pi-CPLX[c]:
+    unit: count
+    description: ''
+  PHOR-CPLX[c]:
+    unit: count
+    description: ''
+species:
+- CPLX-123[c]
+- PC00033[c]
+- HYPOXANTHINE[c]
+- CPLX-125[c]
+- TRP[c]
+- PC00007[c]
+- CPLX-172[c]
+- PC00003[c]
+- ARABINOSE[c]
+- CPLX0-10427[c]
+- G6812-MONOMER[c]
+- GLT[c]
+- CPLX0-10428[c]
+- GLN[c]
+- CPLX0-11559[c]
+- G7133-MONOMER[c]
+- ADP-D-GLUCOSE[c]
+- CPLX0-11744[c]
+- CPLX0-7796[c]
+- S-ADENOSYLMETHIONINE[c]
+- CPLX0-226[c]
+- PC00004[c]
+- CAMP[c]
+- CPLX0-228[c]
+- PC00005[c]
+- ARG[c]
+- CPLX0-7605[c]
+- PD04099[c]
+- PYRUVATE[c]
+- CPLX0-7670[c]
+- CPLX0-7669[c]
+- LYS[c]
+- CPLX0-7735[c]
+- CPLX0-7733[c]
+- ASN[c]
+- CPLX0-7752[c]
+- CPLX0-7759[c]
+- HOMO-CYS[c]
+- CPLX0-8027[c]
+- ADENINE[c]
+- PD04032[c]
+- CPLX0-8051[c]
+- CPLX0-7740[c]
+- CYTIDINE[c]
+- CPLX0-8060[c]
+- PD00339[c]
+- GLY[c]
+- CPLX0-8309[c]
+- G7244-MONOMER[c]
+- CPLX0-9318[c]
+- 4-AMINO-BUTYRATE[c]
+- MONOMER-2720[c]
+- G7071-MONOMER[c]
+- APS[c]
+- MONOMER-51[c]
+- ACETOACETYL-COA[c]
+- PD01520[c]
+- MONOMER-54[c]
+- PD03576[c]
+- GLYCEROL-3P[c]
+- MONOMER-55[c]
+- PD03585[c]
+- GLUCONATE[c]
+- MONOMER-59[c]
+- EG11088-MONOMER[c]
+- MONOMER0-155[c]
+- PD00353[c]
+- LEU[c]
+- MONOMER0-160[c]
+- PD03831[c]
+- ATP[c]
+- MONOMER0-162[c]
+- PD00413[c]
+- TYR[c]
+- MONOMER0-163[c]
+- PHE[c]
+- MONOMER0-4565[c]
+- ADP[c]
+- MONOMER0-941[c]
+- EG11149-MONOMER[c]
+- WATER[c]
+- Pi[p]
+- PROTON[c]
+- PUTA-CPLXBND[c]
+- PUTA-CPLX[c]
+- PRO[c]
+- FNR-4FE-4S-CPLX[c]
+- CPLX0-7797[c]
+- 4FE-4S[c]
+- CPLX0-7796APO[c]
+- ARCB-OXYGEN-CPLX[i]
+- ARCB-CPLX[i]
+- OXYGEN-MOLECULE[p]
+- BAES-INDOLE-CPLX[i]
+- BAES-MONOMER[i]
+- INDOLE[p]
+- BASS-FE+3-CPLX[i]
+- BASS-MONOMER[i]
+- FE+3[p]
+- DCUS-SUC-CPLX[c]
+- DCUS-MONOMER[c]
+- SUC[p]
+- NARX-NITRATE-CPLX[i]
+- NARX-CPLX[i]
+- NITRATE[p]
+- PHOQ-CA+2-CPLX[i]
+- CPLX0-8168[i]
+- CA+2[p]
+- PHOR-Pi-CPLX[c]
+- PHOR-CPLX[c]
+parameters: {}
+reactions:
+- id: CPLX-123_RXN
+  reactants:
+    PC00033[c]: 1
+    HYPOXANTHINE[c]: 1
+  products:
+    CPLX-123[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 9.3e-06
+- id: CPLX-125_RXN
+  reactants:
+    TRP[c]: 1
+    PC00007[c]: 1
+  products:
+    CPLX-125[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 2.169999999997813e-05
+- id: CPLX-172_RXN
+  reactants:
+    PC00003[c]: 1
+    ARABINOSE[c]: 1
+  products:
+    CPLX-172[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.0004
+- id: CPLX0-10427_RXN
+  reactants:
+    G6812-MONOMER[c]: 1
+    GLT[c]: 1
+  products:
+    CPLX0-10427[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-10428_RXN
+  reactants:
+    G6812-MONOMER[c]: 1
+    GLN[c]: 1
+  products:
+    CPLX0-10428[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-11559_RXN
+  reactants:
+    G7133-MONOMER[c]: 1
+    ADP-D-GLUCOSE[c]: 1
+  products:
+    CPLX0-11559[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-11744_RXN
+  reactants:
+    CPLX0-7796[c]: 1
+    S-ADENOSYLMETHIONINE[c]: 1
+  products:
+    CPLX0-11744[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-226_RXN
+  reactants:
+    PC00004[c]: 1
+    CAMP[c]: 1
+  products:
+    CPLX0-226[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.00018387680054142932
+- id: CPLX0-228_RXN
+  reactants:
+    PC00005[c]: 1
+    ARG[c]: 1
+  products:
+    CPLX0-228[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.0007998579730853407
+- id: CPLX0-7605_RXN
+  reactants:
+    PD04099[c]: 1
+    PYRUVATE[c]: 1
+  products:
+    CPLX0-7605[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.0001562
+- id: CPLX0-7670_RXN
+  reactants:
+    CPLX0-7669[c]: 1
+    LYS[c]: 1
+  products:
+    CPLX0-7670[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.0005360000000054302
+- id: CPLX0-7735_RXN
+  reactants:
+    CPLX0-7733[c]: 1
+    ASN[c]: 1
+  products:
+    CPLX0-7735[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-7752_RXN
+  reactants:
+    CPLX0-7759[c]: 1
+    HOMO-CYS[c]: 1
+  products:
+    CPLX0-7752[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-8027_RXN
+  reactants:
+    ADENINE[c]: 1
+    PD04032[c]: 1
+  products:
+    CPLX0-8027[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-8051_RXN
+  reactants:
+    CPLX0-7740[c]: 1
+    CYTIDINE[c]: 1
+  products:
+    CPLX0-8051[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 5.83451169092175e-05
+- id: CPLX0-8060_RXN
+  reactants:
+    PD00339[c]: 1
+    GLY[c]: 1
+  products:
+    CPLX0-8060[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-8309_RXN
+  reactants:
+    PYRUVATE[c]: 1
+    G7244-MONOMER[c]: 1
+  products:
+    CPLX0-8309[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-9318_RXN
+  reactants:
+    G6812-MONOMER[c]: 1
+    4-AMINO-BUTYRATE[c]: 1
+  products:
+    CPLX0-9318[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: MONOMER-2720_RXN
+  reactants:
+    G7071-MONOMER[c]: 1
+    APS[c]: 1
+  products:
+    MONOMER-2720[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: MONOMER-51_ACETOACETYL-COA_RXN
+  reactants:
+    ACETOACETYL-COA[c]: 1
+    PD01520[c]: 1
+  products:
+    MONOMER-51[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: MONOMER-54_RXN
+  reactants:
+    PD03576[c]: 1
+    GLYCEROL-3P[c]: 1
+  products:
+    MONOMER-54[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 2.0e-05
+- id: MONOMER-55_RXN
+  reactants:
+    PD03585[c]: 1
+    GLUCONATE[c]: 1
+  products:
+    MONOMER-55[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: MONOMER-59_RXN
+  reactants:
+    PYRUVATE[c]: 1
+    EG11088-MONOMER[c]: 1
+  products:
+    MONOMER-59[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: MONOMER0-155_RXN
+  reactants:
+    PD00353[c]: 1
+    LEU[c]: 1
+  products:
+    MONOMER0-155[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.00018999999999533556
+- id: MONOMER0-160_RXN
+  reactants:
+    PD03831[c]: 1
+    ATP[c]: 1
+  products:
+    MONOMER0-160[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 2.9e-08
+- id: MONOMER0-162_RXN
+  reactants:
+    PD00413[c]: 1
+    TYR[c]: 1
+  products:
+    MONOMER0-162[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.699999999985191e-05
+- id: MONOMER0-163_RXN
+  reactants:
+    PD00413[c]: 1
+    PHE[c]: 1
+  products:
+    MONOMER0-163[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.369e-05
+- id: MONOMER0-4565_RXN
+  reactants:
+    PD03831[c]: 1
+    ADP[c]: 1
+  products:
+    MONOMER0-4565[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-07
+- id: MONOMER0-941_RXN
+  reactants:
+    GLY[c]: 1
+    EG11149-MONOMER[c]: 1
+  products:
+    MONOMER0-941[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: DNAA-INTRINSIC-HYDROLYSIS-RXN
+  reactants:
+    MONOMER0-160[c]: 1
+    WATER[c]: 1
+  products:
+    MONOMER0-4565[c]: 1
+    Pi[p]: 1
+    PROTON[c]: 1
+  rate_fwd: 1.4e-05
+  rate_rev: 1.0e-15
+- id: PUTA-CPLXBND_RXN
+  reactants:
+    PUTA-CPLX[c]: 1
+    PRO[c]: 2
+  products:
+    PUTA-CPLXBND[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.0003900000000177863
+- id: FNR-4FE-4S_RXN
+  reactants:
+    CPLX0-7797[c]: 1
+    4FE-4S[c]: 1
+  products:
+    FNR-4FE-4S-CPLX[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: CPLX0-7796_EQUILIBRIUM_RXN
+  reactants:
+    S-ADENOSYLMETHIONINE[c]: 2
+    CPLX0-7796APO[c]: 1
+  products:
+    CPLX0-7796[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 0.0008450151431637673
+- id: ARCB-OXYGEN_RXN
+  reactants:
+    ARCB-CPLX[i]: 1
+    OXYGEN-MOLECULE[p]: 1
+  products:
+    ARCB-OXYGEN-CPLX[i]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: BAES-INDOLE_RXN
+  reactants:
+    BAES-MONOMER[i]: 1
+    INDOLE[p]: 1
+  products:
+    BAES-INDOLE-CPLX[i]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: BASS-FE+3_RXN
+  reactants:
+    BASS-MONOMER[i]: 1
+    FE+3[p]: 1
+  products:
+    BASS-FE+3-CPLX[i]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: DCUS-SUC_RXN
+  reactants:
+    DCUS-MONOMER[c]: 1
+    SUC[p]: 1
+  products:
+    DCUS-SUC-CPLX[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-06
+- id: NARX-NITRATE_RXN
+  reactants:
+    NARX-CPLX[i]: 1
+    NITRATE[p]: 1
+  products:
+    NARX-NITRATE-CPLX[i]: 1
+  rate_fwd: 1.0
+  rate_rev: 3.5e-05
+- id: PHOQ-CA+2_RXN
+  reactants:
+    CPLX0-8168[i]: 1
+    CA+2[p]: 1
+  products:
+    PHOQ-CA+2-CPLX[i]: 1
+  rate_fwd: 1.0
+  rate_rev: 3.7e-05
+- id: PHOR-Pi-CPLX_RXN
+  reactants:
+    Pi[p]: 1
+    PHOR-CPLX[c]: 1
+  products:
+    PHOR-Pi-CPLX[c]: 1
+  rate_fwd: 1.0
+  rate_rev: 1.0e-08
+features:
+  tetracycline:
+    description: MarR-tetracycline equilibrium binding; enabled when data/marA_binding/gene_fc.csv is
+      present (mar_regulon).
+    reference: sim_data.py _have_gene_fc block; Viveiros et al. 2007
+    adds_species:
+    - CPLX0-7710[c]
+    - tetracycline[c]
+    - marR-tet[c]
+    reactions:
+    - id: marR-tet
+      reactants:
+        CPLX0-7710[c]: 1
+        tetracycline[c]: 1
+      products:
+        marR-tet[c]: 1
+      rate_fwd: 1.0
+      rate_rev: 1.0e-06
+      note: rate_rev=1e-6 tuned for full MarR inactivation at 1.5 mg/L tetracycline
+contract:
+  math:
+  - dy/dt = S . r(y)   (reaction-network ODE at equilibrium binding)
+  - r_j(y) = kf_j * prod_i y_i^max(-S_ij,0) - kr_j^fwd_stoich_j * prod_i y_i^max(S_ij,0)
+  assumptions:
+  - mass-action with symbolic forward/reverse constants kf/kr (bound at runtime)
+  - reverse flux scaled by kr^(max reactant stoichiometry) for dissociation
+  - single product (stoichiometry 1) per reaction
+  - feature-tagged reactions are active only when that feature is enabled in sim_data
+  requires:
+  - y0 >= 0
+  ensures:
+  - y >= 0
+  - per-moiety mass conservation (moieties = left null space of S)
+  references:
+  - vEcoli reconstruction equilibrium._make_rates

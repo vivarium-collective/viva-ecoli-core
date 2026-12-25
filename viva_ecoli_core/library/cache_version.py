@@ -154,9 +154,11 @@ INPUT_FILES: tuple[str, ...] = (
     # the compiler changes the config baked into sim_data, so all three key the
     # cache — a cache built against an old rate law must not verify clean.
     "viva_ecoli_core/declarative/models/tcs.yaml",
+    "viva_ecoli_core/declarative/models/equilibrium.yaml",
     "viva_ecoli_core/declarative/model_spec.py",
     "viva_ecoli_core/declarative/compile.py",
     "viva_ecoli_core/declarative/tcs_config.py",
+    "viva_ecoli_core/declarative/equilibrium_config.py",
     # Unum↔pint migration boundary — regressions here are the whole reason
     # this module exists.
     "viva_ecoli_core/library/unit_bridge.py",
