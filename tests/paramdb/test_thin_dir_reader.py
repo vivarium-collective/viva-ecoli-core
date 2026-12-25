@@ -100,6 +100,36 @@ def test_base_content_mismatch_raises(tmp_path):
         open_and_validate(store / "fit1")
 
 
+def test_base_array_tamper_raises(tmp_path):
+    # Review-Focus #5 end-to-end: an array-content change in the base (not a
+    # param row) must also trip the open-time gate, since arrays.parquet bytes
+    # are folded into base_content_fingerprint.
+    import json
+    store, _ = _build(tmp_path, _variant())
+    arr = store / "BASE" / "arrays" / "arrays.parquet"
+    raw = bytearray(arr.read_bytes())
+    raw[-1] ^= 0x01  # flip one byte of the base array payload
+    arr.write_bytes(bytes(raw))
+    with pytest.raises(ParamDBMissingBase, match="base_content_sha256"):
+        open_and_validate(store / "fit1")
+
+
+def test_legacy_thin_without_content_sha_fails_loud(tmp_path):
+    # A thin dir built BEFORE the chassis-free change recorded only
+    # base_chassis_sha256 (no base_content_sha256). It must fail loud on open —
+    # not silently skip the tamper gate (R1 loud-fail philosophy) — so a corrupt
+    # legacy base can never open unverified.
+    import json
+    store, _ = _build(tmp_path, _variant())
+    ref_path = store / "fit1" / ov.BASE_REF_FILENAME
+    ref = json.loads(ref_path.read_text())
+    ref.pop("base_content_sha256", None)          # simulate a pre-I2 thin dir
+    ref["base_chassis_sha256"] = "legacy-sha"
+    ref_path.write_text(json.dumps(ref))
+    with pytest.raises(ParamDBMissingBase, match="base_content_sha256"):
+        open_and_validate(store / "fit1")
+
+
 def test_legacy_full_dir_loads_unchanged(tmp_path):
     d = _stage(tmp_path, "legacy", _variant())
     assert not (d / "base_ref.json").exists()
