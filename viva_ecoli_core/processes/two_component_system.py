@@ -35,6 +35,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 
 from bigraph_schema.contract import ProcessContract
+from viva_ecoli_core.declarative.contract import contracts_enabled, check_post
 from viva_ecoli_core.library.schema import bulk_name_to_idx, counts
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 
@@ -299,4 +300,15 @@ class TwoComponentSystem(Step):
                     method="BDF", min_time_step=states["timestep"],
                     jit=self.jit)
 
-        return {"bulk": [(self.molecule_idx, all_changes.astype(int))]}
+        all_changes_int = all_changes.astype(int)
+
+        # Env-gated contract boundary check (VIVARIUM_WORKBENCH_CONTRACTS): the
+        # applied counts stay non-negative. Per-moiety mass conservation is
+        # discharged statically at build (M @ S == 0); a runtime moiety-drift
+        # check would false-positive on the integer rounding above, so an empty
+        # moiety matrix is passed and only y >= 0 is enforced here.
+        if contracts_enabled():
+            y1 = molecule_counts + all_changes_int
+            check_post(molecule_counts, y1, np.empty((0, y1.shape[0])))
+
+        return {"bulk": [(self.molecule_idx, all_changes_int)]}
