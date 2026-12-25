@@ -34,9 +34,25 @@ class Symbol:
 
 @dataclass
 class Reaction:
+    """A reaction in one of two forms.
+
+    * explicit    — ``stoichiometry`` + an infix ``rate`` expression.
+    * mass-action — ``reactants``/``products`` + ``rate_fwd``/``rate_rev``; the
+      net stoichiometry is derived (reactants negative, products positive) and
+      the rate is generated as mass-action over the *net* stoichiometry, matching
+      the reconstruction's ``_make_y_dy``.
+    """
     id: str
     stoichiometry: dict[str, int]
-    rate: str
+    rate: str | None = None
+    reactants: dict[str, int] | None = None
+    products: dict[str, int] | None = None
+    rate_fwd: float | None = None
+    rate_rev: float | None = None
+
+    @property
+    def is_mass_action(self) -> bool:
+        return self.rate_fwd is not None
 
 
 @dataclass
@@ -46,6 +62,7 @@ class ModelSpec:
     species: list[str]
     parameters: dict[str, float]
     reactions: list[Reaction]
+    kinetics: str = "explicit"
     contract: dict = field(default_factory=dict)
 
     def allowed_names(self) -> set[str]:
@@ -76,27 +93,58 @@ def load_model_spec(path: str) -> ModelSpec:
 
     spec = ModelSpec(
         name=name, symbols=symbols, species=species, parameters=parameters,
-        reactions=[], contract=raw.get("contract") or {},
+        reactions=[], kinetics=str(raw.get("kinetics", "explicit")),
+        contract=raw.get("contract") or {},
     )
     allowed = spec.allowed_names()
+    sp_set = set(species)
 
     for rr in raw_reactions:
-        try:
-            rid = str(rr["id"])
-            stoich = {str(k): int(v) for k, v in rr["stoichiometry"].items()}
-            rate = str(rr["rate"])
-        except (KeyError, TypeError, ValueError) as e:
-            raise SpecError(f"malformed reaction in {path!r}: {e}") from e
-
-        bad = set(stoich) - set(species)
-        if bad:
-            raise SpecError(
-                f"reaction {rid!r} stoichiometry names undeclared species {sorted(bad)}")
-
-        _validate_rate(rid, rate, allowed)
-        spec.reactions.append(Reaction(id=rid, stoichiometry=stoich, rate=rate))
+        if "reactants" in rr or "products" in rr or "rate_fwd" in rr:
+            spec.reactions.append(_parse_mass_action(path, rr, sp_set))
+        else:
+            spec.reactions.append(_parse_explicit(path, rr, sp_set, allowed))
 
     return spec
+
+
+def _parse_explicit(path, rr, sp_set, allowed) -> Reaction:
+    try:
+        rid = str(rr["id"])
+        stoich = {str(k): int(v) for k, v in rr["stoichiometry"].items()}
+        rate = str(rr["rate"])
+    except (KeyError, TypeError, ValueError) as e:
+        raise SpecError(f"malformed reaction in {path!r}: {e}") from e
+    bad = set(stoich) - sp_set
+    if bad:
+        raise SpecError(
+            f"reaction {rid!r} stoichiometry names undeclared species {sorted(bad)}")
+    _validate_rate(rid, rate, allowed)
+    return Reaction(id=rid, stoichiometry=stoich, rate=rate)
+
+
+def _parse_mass_action(path, rr, sp_set) -> Reaction:
+    try:
+        rid = str(rr["id"])
+        reactants = {str(k): int(v) for k, v in (rr.get("reactants") or {}).items()}
+        products = {str(k): int(v) for k, v in (rr.get("products") or {}).items()}
+        rate_fwd = float(rr["rate_fwd"])
+        rate_rev = float(rr["rate_rev"])
+    except (KeyError, TypeError, ValueError) as e:
+        raise SpecError(f"malformed mass-action reaction in {path!r}: {e}") from e
+    bad = (set(reactants) | set(products)) - sp_set
+    if bad:
+        raise SpecError(
+            f"reaction {rid!r} names undeclared species {sorted(bad)}")
+    # net stoichiometry: products minus reactants (reactants consumed)
+    stoich: dict[str, int] = {}
+    for sp_name, c in reactants.items():
+        stoich[sp_name] = stoich.get(sp_name, 0) - c
+    for sp_name, c in products.items():
+        stoich[sp_name] = stoich.get(sp_name, 0) + c
+    stoich = {k: v for k, v in stoich.items() if v != 0}
+    return Reaction(id=rid, stoichiometry=stoich, reactants=reactants,
+                    products=products, rate_fwd=rate_fwd, rate_rev=rate_rev)
 
 
 def _validate_rate(rid: str, rate: str, allowed: set[str]) -> None:

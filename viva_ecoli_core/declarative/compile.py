@@ -18,6 +18,7 @@ import numpy as np
 import sympy
 
 from viva_ecoli_core.declarative.model_spec import ModelSpec
+from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
 
 
 def assemble_stoichiometry(spec: ModelSpec):
@@ -39,13 +40,43 @@ def _species_symbols(spec: ModelSpec) -> list[sympy.Symbol]:
     return [sympy.Symbol(s) for s in spec.species]
 
 
+def _index_symbols(n: int) -> list[sympy.Symbol]:
+    """The reconstruction's indexed state symbols ``y[0] .. y[n-1]``."""
+    return list(sympy.symbols([f"y[{i}]" for i in range(n)]))
+
+
+def _compile_mass_action(spec: ModelSpec):
+    """Generate mass-action rates over indexed ``y[i]`` symbols, mirroring the
+    reconstruction's ``_make_y_dy``: for each reaction,
+    ``rate_fwd * prod(y[i]^|S<0|) - rate_rev * prod(y[i]^S>0)`` over the *net*
+    stoichiometry ``S``. Reproduces ``symbolic_rates`` structurally."""
+    _, _, _, S = assemble_stoichiometry(spec)
+    y = _index_symbols(len(spec.species))
+    rates = []
+    for j, rxn in enumerate(spec.reactions):
+        col = S[:, j]
+        reactant_flux = sympy.Float(rxn.rate_fwd)
+        for i in np.where(col < 0)[0]:
+            stoich = int(-col[i])
+            reactant_flux *= y[i] if stoich == 1 else y[i] ** stoich
+        product_flux = sympy.Float(rxn.rate_rev)
+        for i in np.where(col > 0)[0]:
+            stoich = int(col[i])
+            product_flux *= y[i] if stoich == 1 else y[i] ** stoich
+        rates.append(reactant_flux - product_flux)
+    rates = sympy.Matrix(rates)
+    return rates, rates.jacobian(y)
+
+
 def compile_rates(spec: ModelSpec):
     """Return ``(rates, jacobian)`` as ``sympy.Matrix`` objects.
 
-    ``rates`` is the ``(n_reactions, 1)`` rate vector ``r(y)`` with parameters
-    substituted to their numeric values (so free symbols are exactly the
-    species). ``jacobian`` is ``dr/dy`` over the species, ordered by
-    ``spec.species``."""
+    Mass-action specs generate rates over indexed ``y[i]`` symbols (matching the
+    reconstruction). Explicit specs sympify each ``rate`` expression with
+    parameters substituted (free symbols are exactly the species). ``jacobian``
+    is ``dr/dy``."""
+    if spec.kinetics == "mass_action" or any(r.is_mass_action for r in spec.reactions):
+        return _compile_mass_action(spec)
     species_syms = _species_symbols(spec)
     local = {s: sympy.Symbol(s) for s in spec.allowed_names()}
     param_subs = {sympy.Symbol(k): v for k, v in spec.parameters.items()}
@@ -58,3 +89,23 @@ def compile_rates(spec: ModelSpec):
     rates = sympy.Matrix(rate_exprs)
     jacobian = rates.jacobian(species_syms)
     return rates, jacobian
+
+
+def to_factory_config(spec: ModelSpec) -> dict:
+    """Emit the *mathematical* fields the ``two_component_system.ode_solver``
+    factory consumes: sparse stoichiometry, forward/reverse rate constants, and
+    the symbolic rate + Jacobian as srepr text (reusing
+    ``symbolic_ode.matrix_to_srepr``). The factory's solver-bookkeeping fields
+    (independent-molecule indexes, ATP masks, dependency matrix) are not part of
+    the rate law and are supplied separately by the caller."""
+    I, J, V, _ = assemble_stoichiometry(spec)
+    rates, jacobian = compile_rates(spec)
+    return {
+        "stoich_matrix_I": I.tolist(),
+        "stoich_matrix_J": J.tolist(),
+        "stoich_matrix_V": V.tolist(),
+        "rates_fwd": [r.rate_fwd for r in spec.reactions],
+        "rates_rev": [r.rate_rev for r in spec.reactions],
+        "symbolic_rates_srepr": matrix_to_srepr(rates),
+        "symbolic_rates_jacobian_srepr": matrix_to_srepr(jacobian),
+    }

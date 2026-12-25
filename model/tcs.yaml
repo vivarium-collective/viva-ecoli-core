@@ -1,37 +1,462 @@
 # Two-component system (TCS) — declarative model file.
 #
-# PLACEHOLDER STRUCTURE (Task 1). The real phosphotransfer reactions and rate
-# laws are transcribed from the reconstruction's symbolic_rates in Task 3
-# (reconstruction-equivalence), and this file becomes authoritative in Task 5.
+# AUTHORITATIVE, human-readable statement of the TCS mathematical method:
+#   41 molecular species, 29 mass-action reactions.
+# Each reaction is mass-action over its NET stoichiometry; the compiler
+# (viva_ecoli_core.declarative.compile) regenerates the symbolic rate vector
+# r(y) and Jacobian dr/dy, reproducing the reconstruction's symbolic_rates.
+# Generated once from the native 95b0b45 reconstruction; equivalence is pinned
+# by tests/declarative/test_reconstruction_equivalence.py.
 name: two_component_system
-
+kinetics: mass_action
 symbols:
-  k_f: {unit: "1/s", description: forward (phosphorylation) rate constant}
-  k_r: {unit: "1/s", description: reverse (dephosphorylation) rate constant}
-  HK:  {unit: count, description: histidine kinase}
-  HKp: {unit: count, description: phosphorylated histidine kinase}
-  ATP: {unit: count, description: ATP}
-
-species: [HK, HKp, ATP]
-
-parameters:
-  k_f: 1.0
-  k_r: 0.5
-
+  PHOSPHO-ARCB-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK
+  ADP[c]:
+    unit: count
+    description: ADP
+  PROTON[c]:
+    unit: count
+    description: PROTON
+  ARCB-CPLX[i]:
+    unit: count
+    description: HK
+  ATP[c]:
+    unit: count
+    description: ATP
+  PHOSPHO-ARCA[c]:
+    unit: count
+    description: PHOSPHO-RR
+  ARCA-MONOMER[c]:
+    unit: count
+    description: RR
+  Pi[c]:
+    unit: count
+    description: Pi
+  WATER[c]:
+    unit: count
+    description: WATER
+  PHOSPHO-BAES-INDOLE-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  BAES-INDOLE-CPLX[i]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-BAER[c]:
+    unit: count
+    description: PHOSPHO-RR
+  BAER-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-BAES[i]:
+    unit: count
+    description: PHOSPHO-HK
+  BAES-MONOMER[i]:
+    unit: count
+    description: HK
+  PHOSPHO-BASS-FE+3-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  BASS-FE+3-CPLX[i]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-BASR[c]:
+    unit: count
+    description: PHOSPHO-RR
+  BASR-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-BASS[i]:
+    unit: count
+    description: PHOSPHO-HK
+  BASS-MONOMER[i]:
+    unit: count
+    description: HK
+  PHOSPHO-DCUS-SUC-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  DCUS-SUC-CPLX[c]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-DCUR[c]:
+    unit: count
+    description: PHOSPHO-RR
+  DCUR-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-DCUS[i]:
+    unit: count
+    description: PHOSPHO-HK
+  DCUS-MONOMER[c]:
+    unit: count
+    description: HK
+  PHOSPHO-NARX-NITRATE-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  NARX-NITRATE-CPLX[i]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-NARL[c]:
+    unit: count
+    description: PHOSPHO-RR
+  NARL-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-NARX[i]:
+    unit: count
+    description: PHOSPHO-HK
+  NARX-CPLX[i]:
+    unit: count
+    description: HK
+  PHOSPHO-PHOQ[i]:
+    unit: count
+    description: PHOSPHO-HK
+  CPLX0-8168[i]:
+    unit: count
+    description: HK
+  PHOSPHO-PHOP[c]:
+    unit: count
+    description: PHOSPHO-RR
+  PHOP-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-PHOR[i]:
+    unit: count
+    description: PHOSPHO-HK
+  PHOR-CPLX[c]:
+    unit: count
+    description: HK
+  PHOSPHO-PHOB[c]:
+    unit: count
+    description: PHOSPHO-RR
+  PHOB-MONOMER[c]:
+    unit: count
+    description: RR
+species:
+- PHOSPHO-ARCB-CPLX[i]
+- ADP[c]
+- PROTON[c]
+- ARCB-CPLX[i]
+- ATP[c]
+- PHOSPHO-ARCA[c]
+- ARCA-MONOMER[c]
+- Pi[c]
+- WATER[c]
+- PHOSPHO-BAES-INDOLE-CPLX[i]
+- BAES-INDOLE-CPLX[i]
+- PHOSPHO-BAER[c]
+- BAER-MONOMER[c]
+- PHOSPHO-BAES[i]
+- BAES-MONOMER[i]
+- PHOSPHO-BASS-FE+3-CPLX[i]
+- BASS-FE+3-CPLX[i]
+- PHOSPHO-BASR[c]
+- BASR-MONOMER[c]
+- PHOSPHO-BASS[i]
+- BASS-MONOMER[i]
+- PHOSPHO-DCUS-SUC-CPLX[i]
+- DCUS-SUC-CPLX[c]
+- PHOSPHO-DCUR[c]
+- DCUR-MONOMER[c]
+- PHOSPHO-DCUS[i]
+- DCUS-MONOMER[c]
+- PHOSPHO-NARX-NITRATE-CPLX[i]
+- NARX-NITRATE-CPLX[i]
+- PHOSPHO-NARL[c]
+- NARL-MONOMER[c]
+- PHOSPHO-NARX[i]
+- NARX-CPLX[i]
+- PHOSPHO-PHOQ[i]
+- CPLX0-8168[i]
+- PHOSPHO-PHOP[c]
+- PHOP-MONOMER[c]
+- PHOSPHO-PHOR[i]
+- PHOR-CPLX[c]
+- PHOSPHO-PHOB[c]
+- PHOB-MONOMER[c]
+parameters: {}
 reactions:
-  - id: phosphorylation
-    stoichiometry: {HK: -1, HKp: 1, ATP: -1}
-    rate: "k_f*HK*ATP - k_r*HKp"
-
+- id: tcs_rxn_0
+  reactants:
+    ARCB-CPLX[i]: 1
+    ATP[c]: 1
+  products:
+    PHOSPHO-ARCB-CPLX[i]: 1
+    ADP[c]: 1
+    PROTON[c]: 1
+  rate_fwd: 500.0
+  rate_rev: 0.0
+- id: tcs_rxn_1
+  reactants:
+    PHOSPHO-ARCB-CPLX[i]: 1
+    ARCA-MONOMER[c]: 1
+  products:
+    ARCB-CPLX[i]: 1
+    PHOSPHO-ARCA[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_2
+  reactants:
+    PHOSPHO-ARCA[c]: 1
+    WATER[c]: 1
+  products:
+    ARCA-MONOMER[c]: 1
+    Pi[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
+- id: tcs_rxn_3
+  reactants:
+    ATP[c]: 1
+    BAES-INDOLE-CPLX[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-BAES-INDOLE-CPLX[i]: 1
+  rate_fwd: 170000.0
+  rate_rev: 0.0
+- id: tcs_rxn_4
+  reactants:
+    PHOSPHO-BAES-INDOLE-CPLX[i]: 1
+    BAER-MONOMER[c]: 1
+  products:
+    BAES-INDOLE-CPLX[i]: 1
+    PHOSPHO-BAER[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_5
+  reactants:
+    WATER[c]: 1
+    PHOSPHO-BAER[c]: 1
+  products:
+    Pi[c]: 1
+    BAER-MONOMER[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
+- id: tcs_rxn_6
+  reactants:
+    ATP[c]: 1
+    BAES-MONOMER[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-BAES[i]: 1
+  rate_fwd: 0.0001
+  rate_rev: 0.0
+- id: tcs_rxn_7
+  reactants:
+    BAER-MONOMER[c]: 1
+    PHOSPHO-BAES[i]: 1
+  products:
+    PHOSPHO-BAER[c]: 1
+    BAES-MONOMER[i]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_8
+  reactants:
+    ATP[c]: 1
+    BASS-FE+3-CPLX[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-BASS-FE+3-CPLX[i]: 1
+  rate_fwd: 170000.0
+  rate_rev: 0.0
+- id: tcs_rxn_9
+  reactants:
+    PHOSPHO-BASS-FE+3-CPLX[i]: 1
+    BASR-MONOMER[c]: 1
+  products:
+    BASS-FE+3-CPLX[i]: 1
+    PHOSPHO-BASR[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_10
+  reactants:
+    WATER[c]: 1
+    PHOSPHO-BASR[c]: 1
+  products:
+    Pi[c]: 1
+    BASR-MONOMER[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
+- id: tcs_rxn_11
+  reactants:
+    ATP[c]: 1
+    BASS-MONOMER[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-BASS[i]: 1
+  rate_fwd: 0.0001
+  rate_rev: 0.0
+- id: tcs_rxn_12
+  reactants:
+    BASR-MONOMER[c]: 1
+    PHOSPHO-BASS[i]: 1
+  products:
+    PHOSPHO-BASR[c]: 1
+    BASS-MONOMER[i]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_13
+  reactants:
+    ATP[c]: 1
+    DCUS-SUC-CPLX[c]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-DCUS-SUC-CPLX[i]: 1
+  rate_fwd: 170000.0
+  rate_rev: 0.0
+- id: tcs_rxn_14
+  reactants:
+    PHOSPHO-DCUS-SUC-CPLX[i]: 1
+    DCUR-MONOMER[c]: 1
+  products:
+    DCUS-SUC-CPLX[c]: 1
+    PHOSPHO-DCUR[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_15
+  reactants:
+    WATER[c]: 1
+    PHOSPHO-DCUR[c]: 1
+  products:
+    Pi[c]: 1
+    DCUR-MONOMER[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
+- id: tcs_rxn_16
+  reactants:
+    ATP[c]: 1
+    DCUS-MONOMER[c]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-DCUS[i]: 1
+  rate_fwd: 0.0001
+  rate_rev: 0.0
+- id: tcs_rxn_17
+  reactants:
+    DCUR-MONOMER[c]: 1
+    PHOSPHO-DCUS[i]: 1
+  products:
+    PHOSPHO-DCUR[c]: 1
+    DCUS-MONOMER[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_18
+  reactants:
+    ATP[c]: 1
+    NARX-NITRATE-CPLX[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-NARX-NITRATE-CPLX[i]: 1
+  rate_fwd: 170000.0
+  rate_rev: 0.0
+- id: tcs_rxn_19
+  reactants:
+    PHOSPHO-NARX-NITRATE-CPLX[i]: 1
+    NARL-MONOMER[c]: 1
+  products:
+    NARX-NITRATE-CPLX[i]: 1
+    PHOSPHO-NARL[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_20
+  reactants:
+    WATER[c]: 1
+    PHOSPHO-NARL[c]: 1
+  products:
+    Pi[c]: 1
+    NARL-MONOMER[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
+- id: tcs_rxn_21
+  reactants:
+    ATP[c]: 1
+    NARX-CPLX[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-NARX[i]: 1
+  rate_fwd: 0.0001
+  rate_rev: 0.0
+- id: tcs_rxn_22
+  reactants:
+    NARL-MONOMER[c]: 1
+    PHOSPHO-NARX[i]: 1
+  products:
+    PHOSPHO-NARL[c]: 1
+    NARX-CPLX[i]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_23
+  reactants:
+    ATP[c]: 1
+    CPLX0-8168[i]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-PHOQ[i]: 1
+  rate_fwd: 500.0
+  rate_rev: 0.0
+- id: tcs_rxn_24
+  reactants:
+    PHOSPHO-PHOQ[i]: 1
+    PHOP-MONOMER[c]: 1
+  products:
+    CPLX0-8168[i]: 1
+    PHOSPHO-PHOP[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_25
+  reactants:
+    WATER[c]: 1
+    PHOSPHO-PHOP[c]: 1
+  products:
+    Pi[c]: 1
+    PHOP-MONOMER[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
+- id: tcs_rxn_26
+  reactants:
+    ATP[c]: 1
+    PHOR-CPLX[c]: 1
+  products:
+    ADP[c]: 1
+    PROTON[c]: 1
+    PHOSPHO-PHOR[i]: 1
+  rate_fwd: 500.0
+  rate_rev: 0.0
+- id: tcs_rxn_27
+  reactants:
+    PHOSPHO-PHOR[i]: 1
+    PHOB-MONOMER[c]: 1
+  products:
+    PHOR-CPLX[c]: 1
+    PHOSPHO-PHOB[c]: 1
+  rate_fwd: 100000000.0
+  rate_rev: 0.0
+- id: tcs_rxn_28
+  reactants:
+    WATER[c]: 1
+    PHOSPHO-PHOB[c]: 1
+  products:
+    Pi[c]: 1
+    PHOB-MONOMER[c]: 1
+  rate_fwd: 0.01
+  rate_rev: 0.0
 contract:
   math:
-    - "dy/dt = S . r(y)   (reaction-network ODE, y = species counts/concentrations)"
-  conserved_moieties:
-    total_HK: {HK: 1, HKp: 1}
+  - dy/dt = S . r(y)   (reaction-network ODE over molecule counts/concentrations)
+  - r_j(y) = rate_fwd_j * prod_i y_i^max(-S_ij,0) - rate_rev_j * prod_i y_i^max(S_ij,0)  (mass action)
   requires:
-    - "y0 >= 0"
-    - "S well-formed (species x reactions)"
+  - y0 >= 0
   ensures:
-    - "y >= 0"
-    - "per-moiety mass conservation"
-  references: []
+  - y >= 0
+  - per-moiety mass conservation (moieties = left null space of S)
+  references:
+  - vEcoli reconstruction two_component_system._make_y_dy (mass-action over net stoichiometry)
