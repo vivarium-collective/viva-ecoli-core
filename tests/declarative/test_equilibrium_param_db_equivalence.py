@@ -34,6 +34,8 @@ def test_yaml_sourced_equilibrium_data_byte_equals_reconstruction(legacy_cache_d
     direct = _reconstruction_direct_data(eq)
     yaml_sourced = equilibrium_ode_data(
         molecule_names=list(eq.molecule_names),
+        rates_fwd=eq.rates_fwd,
+        rates_rev=eq.rates_rev,
         integrate_dt_mask=eq.integrate_dt_mask,
         mets_to_rxn_fluxes=eq.mets_to_rxn_fluxes,
         Rp=eq.Rp,

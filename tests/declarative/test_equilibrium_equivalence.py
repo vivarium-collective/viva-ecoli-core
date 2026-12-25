@@ -37,6 +37,15 @@ def test_compiled_equilibrium_stoichiometry_matches_reconstruction():
     assert np.array_equal(S, expected)
 
 
+def test_model_rate_constants_match_reconstruction():
+    """The model file's documented rate constants must match the reconstruction's
+    (ParCa) values. Pins the numerics bundle-free, so a stale/corrupted rate in the
+    hand-generated YAML fails here instead of silently materializing a bad param DB."""
+    fx, spec = _load()
+    assert [r.rate_fwd for r in spec.reactions] == fx["reconstruction_rates_fwd"]
+    assert [r.rate_rev for r in spec.reactions] == fx["reconstruction_rates_rev"]
+
+
 def test_tetracycline_feature_constants_are_surfaced():
     """The marR-tet feature's tuned constants (previously buried in sim_data.py)
     are now identifiable in the model file's features block."""

@@ -16,13 +16,22 @@ So a model file read inside `get_equilibrium_config` is a declarative ParCa-side
 
 ## What changed
 
-`get_equilibrium_config` now sources the equilibrium `_data` block (stoichiometry,
-`kf`/`kr` constants, `symbolic_rates`/Jacobian) from `models/equilibrium.yaml` via
-`equilibrium_ode_data`, instead of rebuilding it from imperative reconstruction code.
-The derived solver bookkeeping (`Rp`/`Pp`/`mets_to_rxn_fluxes`/`integrate_dt_mask`)
-is spliced through from the reconstruction unchanged.
+`get_equilibrium_config` now sources the equilibrium rate-law **structure**
+(stoichiometry + the `kf`/`kr`-symbolic `symbolic_rates`/Jacobian, which carry no
+numeric constants) from `models/equilibrium.yaml` via `equilibrium_ode_data`, instead
+of rebuilding it from imperative reconstruction code.
 
-This surfaces the equilibrium rate law into an identifiable, engine-portable file.
+**Rate constants stay flowing from ParCa.** `rates_fwd`/`rates_rev` are ParCa outputs;
+they are **not** frozen in the model file — they flow through from the reconstruction
+unchanged, so a ParCa change reaches the simulation (the governing principle: model
+logic flows ParCa → param DB → sim). The model file *documents* its own rate constants,
+and `equilibrium_ode_data` **fails loud** if those drift from ParCa (a stale YAML that
+must be regenerated) rather than silently overriding the ParCa value. The derived solver
+bookkeeping (`Rp`/`Pp`/`mets_to_rxn_fluxes`/`integrate_dt_mask`) is spliced through
+unchanged.
+
+This surfaces the equilibrium rate law into an identifiable, engine-portable file while
+keeping the fitted numerics owned by ParCa.
 
 ## Equivalence (re-anchor delta = 0)
 
@@ -37,6 +46,19 @@ This surfaces the equilibrium rate law into an identifiable, engine-portable fil
   and asserts every field matches. Verified against the native `95b0b45` build
   (110 species, 40 reactions): **0 mismatched fields**. The materialized param DB —
   and thus the simulation — is unchanged.
+- **Rate constants pinned bundle-free.** `test_model_rate_constants_match_reconstruction`
+  asserts the model file's documented `rates_fwd`/`rates_rev` equal the reconstruction's,
+  so a stale/corrupted numeric in the hand-generated YAML fails in CI without the bundle.
+- **No silent fallback on a bad edit.** The selector uses the YAML path only when the
+  reconstruction's network equals the base; a *feature extension* (strictly more species,
+  base as prefix) falls back to the reconstruction; any other mismatch (an edited/stale
+  base) **fails loud** instead of silently ignoring the authoritative file.
+
+Note on stoichiometry serialization: equilibrium emits a **dense** `stoich_matrix`
+(float64, byte-matching `_stoichMatrix`). (TCS emits sparse `I/J/V`; that serialization
+is order-*equivalent*, not ordered — the same matrix in a different entry order — and the
+factory scatters it order-independently, so the simulation is identical. The TCS guard
+compares the dense matrix, not the sparse order.)
 
 ## The tetracycline `marR-tet` feature (buried assumption, now surfaced)
 

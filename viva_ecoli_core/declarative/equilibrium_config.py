@@ -34,16 +34,28 @@ def default_equilibrium_model_path() -> str:
 
 def equilibrium_ode_data(
     molecule_names,
+    rates_fwd,
+    rates_rev,
     integrate_dt_mask,
     mets_to_rxn_fluxes,
     Rp,
     Pp,
     model_path: str | None = None,
+    spec=None,
 ) -> dict:
-    """Return the ``fluxesAndMoleculesToSS._data`` block, with the rate law sourced
-    from the model file and the solver bookkeeping carried through."""
-    path = model_path or default_equilibrium_model_path()
-    spec = load_model_spec(path)
+    """Return the ``fluxesAndMoleculesToSS._data`` block.
+
+    The model file owns the condition-invariant **rate law / structure** —
+    stoichiometry and the ``kf``/``kr``-symbolic ``symbolic_rates`` (which carry no
+    numeric rate constants). The **numeric rate constants** ``rates_fwd``/``rates_rev``
+    are ParCa outputs and flow through from the reconstruction *unchanged* (not frozen
+    in the model file), so a ParCa change reaches the simulation.
+
+    A fail-loud guard refuses a species order that does not match the reconstruction's
+    ``molecule_names``, and refuses a model file whose documented rate constants have
+    drifted from ParCa (a stale ``equilibrium.yaml`` that must be regenerated)."""
+    if spec is None:
+        spec = load_model_spec(model_path or default_equilibrium_model_path())
 
     model_species = [str(s) for s in spec.species]
     recon_names = [str(m) for m in molecule_names]
@@ -55,16 +67,27 @@ def equilibrium_ode_data(
             f"molecule_names; refusing to mix model rate law with reconstruction "
             f"bookkeeping (first mismatch index {i}).")
 
+    recon_fwd = np.asarray(rates_fwd).tolist()
+    recon_rev = np.asarray(rates_rev).tolist()
+    model_fwd = [r.rate_fwd for r in spec.reactions]
+    model_rev = [r.rate_rev for r in spec.reactions]
+    if model_fwd != recon_fwd or model_rev != recon_rev:
+        raise ValueError(
+            "equilibrium model file rate constants have drifted from the reconstruction "
+            "(ParCa); equilibrium.yaml is stale and must be regenerated. The numeric "
+            "constants are ParCa outputs and must flow from ParCa, not the frozen file.")
+
     rates, jac = compile_rates(spec)
     _, _, _, S = assemble_stoichiometry(spec)
     return {
-        # rate law + constants, from the model file (float64 stoich byte-matches
-        # the reconstruction's _stoichMatrix)
+        # rate-law structure, from the model file (float64 stoich byte-matches
+        # the reconstruction's _stoichMatrix; srepr is kf/kr-symbolic, numeric-free)
         "stoich_matrix": S.astype(np.float64).tolist(),
-        "rates_fwd": [r.rate_fwd for r in spec.reactions],
-        "rates_rev": [r.rate_rev for r in spec.reactions],
         "symbolic_rates_srepr": matrix_to_srepr(rates),
         "symbolic_rates_jacobian_srepr": matrix_to_srepr(jac),
+        # numeric rate constants: ParCa outputs, flowed through from the reconstruction
+        "rates_fwd": recon_fwd,
+        "rates_rev": recon_rev,
         # derived solver bookkeeping, from the reconstruction
         "integrate_dt_mask": np.asarray(integrate_dt_mask).tolist(),
         "mets_to_rxn_fluxes": np.asarray(mets_to_rxn_fluxes).tolist(),

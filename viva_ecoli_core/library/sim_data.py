@@ -1384,19 +1384,37 @@ class LoadSimData:
         beyond the base, fall back to the reconstruction-direct build unchanged."""
         eq = self.sim_data.process.equilibrium
         recon_names = [str(m) for m in eq.molecule_names]
-        base_species = [str(s) for s in _load_model_spec(default_equilibrium_model_path()).species]
+        spec = _load_model_spec(default_equilibrium_model_path())
+        base_species = [str(s) for s in spec.species]
         if recon_names == base_species:
             return equilibrium_ode_data(
                 molecule_names=eq.molecule_names,
+                rates_fwd=eq.rates_fwd,
+                rates_rev=eq.rates_rev,
                 integrate_dt_mask=eq.integrate_dt_mask,
                 mets_to_rxn_fluxes=eq.mets_to_rxn_fluxes,
                 Rp=eq.Rp,
                 Pp=eq.Pp,
+                spec=spec,
             )
-        # A feature augmented the base network (its extra species are absent from the
-        # base model file). Keep the reconstruction-direct build until the feature's
-        # rate law is surfaced into the model file and verifiable against a build with
-        # it enabled.
+        # A feature appends species beyond the base network (e.g. the tetracycline
+        # marR-tet reaction), so the reconstruction is a strict extension of the base.
+        # The base model file can't compile the feature reactions, so fall back to the
+        # reconstruction-direct build for the whole network.
+        is_feature_extension = (
+            len(recon_names) > len(base_species)
+            and recon_names[: len(base_species)] == base_species
+        )
+        if not is_feature_extension:
+            # The base species themselves differ from the model file: either the model
+            # file was edited incorrectly or the reconstruction's base network changed.
+            # Fail loud rather than silently ignore the authoritative file.
+            i = next((k for k, (a, b) in enumerate(zip(recon_names, base_species)) if a != b),
+                     min(len(recon_names), len(base_species)))
+            raise ValueError(
+                f"equilibrium.yaml base species do not match the reconstruction's base "
+                f"network (first mismatch index {i}); the model file is stale or edited "
+                f"— regenerate it from the reconstruction.")
         return {
             "stoich_matrix": eq._stoichMatrix.tolist(),
             "rates_fwd": eq.rates_fwd.tolist(),
