@@ -162,10 +162,7 @@ def _import_targets(source: str, module_name: str, is_package: bool) -> set[str]
         tree = ast.parse(source)
     except SyntaxError:
         return set()
-    if is_package:
-        anchor_parts = module_name.split(".")
-    else:
-        anchor_parts = module_name.split(".")[:-1]
+    anchor_parts = module_name.split(".") if is_package else module_name.split(".")[:-1]
 
     out: set[str] = set()
     for node in ast.walk(tree):

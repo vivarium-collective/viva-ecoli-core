@@ -1,6 +1,5 @@
 from viva_ecoli_core.library.unit_bridge import unum_to_pint
 from viva_ecoli_core.steps.base import V2Step as Step
-from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.types.stores import InPlaceDict, ListenerStore
 
 

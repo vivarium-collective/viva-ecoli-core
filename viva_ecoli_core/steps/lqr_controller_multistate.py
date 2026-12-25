@@ -14,7 +14,6 @@ multiple state errors simultaneously, which is what scalar-on-proxy can't do.
 """
 from __future__ import annotations
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 

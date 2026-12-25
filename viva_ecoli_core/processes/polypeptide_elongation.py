@@ -65,7 +65,6 @@ from viva_ecoli_core.library.aa_supply import (
 from wholecell.utils.random import stochasticRound
 from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.quantity_helpers import as_quantity, fg_magnitude
-from viva_ecoli_core.library.unit_bridge import pint_to_unum
 
 from bigraph_schema import deep_merge
 from bigraph_schema.contract import ProcessContract

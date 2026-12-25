@@ -9,7 +9,6 @@ When this module is not in the composite, TranscriptInitiation falls back
 to media-dependent defaults (environment-dependent rescaling).
 """
 
-import numpy as np
 from viva_ecoli_core.types.quantity import ureg as units
 from viva_ecoli_core.library.quantity_helpers import as_quantity
 

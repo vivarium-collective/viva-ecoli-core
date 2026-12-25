@@ -19,8 +19,6 @@ from scipy.integrate import solve_ivp
 
 from wholecell.utils.random import stochasticRound
 
-from viva_ecoli_core.library.unit_bridge import unum_to_pint
-from viva_ecoli_core.processes.polypeptide.common import MICROMOLAR_UNITS
 
 # Function bodies below normalize every unit-bearing input through
 # unum_to_pint, then convert to MICROMOLAR_UNITS for the numerical math,
@@ -370,10 +368,7 @@ def calculate_trna_charging(
 
     # Remove disabled amino acids from calculations
     n_total_aas = len(aa_conc)
-    if use_disabled_aas:
-        mask = np.ones(n_total_aas, bool)
-    else:
-        mask = params["charging_mask"]
+    mask = np.ones(n_total_aas, bool) if use_disabled_aas else params["charging_mask"]
     synthetase_conc = synthetase_conc[mask]
     original_uncharged_trna_conc = uncharged_trna_conc[mask]
     original_charged_trna_conc = charged_trna_conc[mask]

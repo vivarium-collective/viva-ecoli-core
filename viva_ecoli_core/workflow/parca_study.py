@@ -49,7 +49,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from pathlib import Path
 
 from viva_ecoli_core.library.cache_version import StaleCacheError, verify_cache_version
 

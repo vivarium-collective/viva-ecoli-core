@@ -17,7 +17,7 @@ import json
 from typing import Any
 
 from discovery_engine.card_grade import (  # moved to the shared home
-    dig, grade_card, verdict_json, render_verdict_html, _slug_group,
+    grade_card,
 )
 
 _COLOR = {"within_tol": "#1a7f37", "drift": "#ef6c00",

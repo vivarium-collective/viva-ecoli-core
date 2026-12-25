@@ -44,10 +44,7 @@ where f is a fitted attenuation function. RNAPs that stop early are
 recycled and their partial transcripts are discarded.
 """
 
-from os import makedirs
 import numpy as np
-from copy import deepcopy
-import warnings
 
 # Engine removed
 
@@ -61,10 +58,8 @@ from viva_ecoli_core.library.schema import (
     attrs,
     bulk_name_to_idx,
 )
-from viva_ecoli_core.library.data_predicates import monotonically_increasing
 # topology_registry removed
 from viva_ecoli_core.steps.partition import PartitionedProcess
-from ecoli.processes.unique_update import UniqueUpdate
 from viva_ecoli_core.library.schema_types import RNA_ARRAY, ACTIVE_RNAP_ARRAY
 from viva_ecoli_core.library.transcription import (
     get_attenuation_stop_probabilities, make_elongation_rates)
