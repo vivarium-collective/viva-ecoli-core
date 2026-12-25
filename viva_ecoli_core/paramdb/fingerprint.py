@@ -315,7 +315,7 @@ def _provenance_identity() -> tuple[tuple[str, str | None], ...]:
 #: initial_state.json. The fit that produces sim_data (steps 01-09;
 #: step_05_fit_condition uses a LOCAL ``for seed in range(N_SEEDS)`` loop
 #: independent of build_params seed) does not consume it, so parameters.duckdb
-#: and chassis.pkl are seed-invariant. The runtime probe and the downstream
+#: and arrays.parquet are seed-invariant. The runtime probe and the downstream
 #: base-match assert are belt-and-suspenders, not the proof.
 NEUTRALIZE_SEED: bool = True
 

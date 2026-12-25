@@ -48,8 +48,8 @@ class SimInputWriteStep(Step):
 
     config_schema = {
         'cache_dir': {'_type': 'string', '_default': 'out/cache'},
-        # Optional: also materialize the parameter DB + raw chassis here
-        # (<paramdb_dir>/{parameters.duckdb,arrays/,chassis.pkl,meta.json}).
+        # Optional: also materialize the parameter DB here
+        # (<paramdb_dir>/{parameters.duckdb,arrays/,meta.json}).
         # Additive to the legacy bundle; '' = off.
         'paramdb_dir': {'_type': 'string', '_default': ''},
         'seed': {'_type': 'integer', '_default': 0},
