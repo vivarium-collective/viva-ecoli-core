@@ -148,6 +148,15 @@ def probe_context() -> dict:
 INPUT_FILES: tuple[str, ...] = (
     # LoadSimData: turns sim_data into process configs.
     "viva_ecoli_core/library/sim_data.py",
+    # The declarative TCS model file is now the AUTHORITATIVE source of the
+    # two-component-system rate law (sim_data sources moleculesToNextTimeStep._data
+    # from it via declarative.tcs_config). Editing the model file, the loader or
+    # the compiler changes the config baked into sim_data, so all three key the
+    # cache — a cache built against an old rate law must not verify clean.
+    "model/tcs.yaml",
+    "viva_ecoli_core/declarative/model_spec.py",
+    "viva_ecoli_core/declarative/compile.py",
+    "viva_ecoli_core/declarative/tcs_config.py",
     # Unum↔pint migration boundary — regressions here are the whole reason
     # this module exists.
     "viva_ecoli_core/library/unit_bridge.py",

@@ -46,6 +46,18 @@ def moiety_matrix(spec: ModelSpec) -> np.ndarray:
     return np.array(rows, dtype=float)
 
 
+def conservation_discharged(spec: ModelSpec, atol: float = 1e-9) -> bool:
+    """Static discharge of per-moiety mass conservation: every conserved moiety
+    ``m`` (a left-null-space row of ``S``) satisfies ``m @ S == 0`` exactly, so
+    the continuous ODE conserves it by construction. Returns False if the network
+    has no conserved moieties (e.g. an open synthesis reaction)."""
+    _, _, _, S = assemble_stoichiometry(spec)
+    M = moiety_matrix(spec)
+    if M.shape[0] == 0:
+        return False
+    return bool(np.allclose(M @ S, 0.0, atol=atol))
+
+
 def build_contract(spec: ModelSpec) -> ProcessContract:
     """Render the method-true :class:`ProcessContract` for ``spec``."""
     contract = spec.contract or {}

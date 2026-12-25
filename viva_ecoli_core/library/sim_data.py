@@ -15,6 +15,7 @@ from viva_ecoli_core.library.fitting import normalize
 from viva_ecoli_core.library.function_registry import build_biomass_concentrations_data
 from viva_ecoli_core.library.filepath import ROOT_PATH
 from viva_ecoli_core.library.symbolic_ode import matrix_to_srepr
+from viva_ecoli_core.declarative.tcs_config import tcs_ode_data
 
 from viva_ecoli_core.processes.polypeptide_elongation import MICROMOLAR_UNITS
 from viva_ecoli_core.library.parameters import param_store
@@ -1324,23 +1325,22 @@ class LoadSimData:
             # TODO -- wcEcoli has this in 1/mmol, why?
             "n_avogadro": unum_to_pint(self.sim_data.constants.n_avogadro).to(1 / units.mmol).magnitude,
             "cell_density": unum_to_pint(self.sim_data.constants.cell_density).to(units.g / units.L).magnitude,
+            # The RATE LAW (stoichiometry, forward/reverse constants, symbolic
+            # rates + Jacobian) is sourced from the authoritative declarative
+            # model file ``model/tcs.yaml``; the engine's solver-bookkeeping
+            # fields are carried through from the reconstruction. tcs_ode_data
+            # fails loud if the model file's species order drifts from the
+            # reconstruction's molecule_names, or if the network stops conserving
+            # mass per moiety. See docs/design/2026-12-25-tcs-reanchor-audit.md.
             "moleculesToNextTimeStep": {
                 "_function": "two_component_system.ode_solver",
-                "_data": {
-                    "stoich_matrix_I": self.sim_data.process.two_component_system._stoichMatrixI.tolist(),
-                    "stoich_matrix_J": self.sim_data.process.two_component_system._stoichMatrixJ.tolist(),
-                    "stoich_matrix_V": self.sim_data.process.two_component_system._stoichMatrixV.tolist(),
-                    "rates_fwd": self.sim_data.process.two_component_system.rates_fwd.tolist(),
-                    "rates_rev": self.sim_data.process.two_component_system.rates_rev.tolist(),
-                    "independent_molecule_indexes": self.sim_data.process.two_component_system.independent_molecule_indexes.tolist(),
-                    "atp_reaction_reactant_mask": self.sim_data.process.two_component_system.atp_reaction_reactant_mask.tolist(),
-                    "independent_molecules_atp_index": int(self.sim_data.process.two_component_system.independent_molecules_atp_index),
-                    "dependency_matrix": self.sim_data.process.two_component_system.dependency_matrix.tolist(),
-                    # Symbolic sympy matrices as lossless text; the factory recompiles via build_ode.
-                    "symbolic_rates_srepr": matrix_to_srepr(self.sim_data.process.two_component_system.symbolic_rates),
-                    "symbolic_rates_jacobian_srepr": matrix_to_srepr(
-                        self.sim_data.process.two_component_system.symbolic_rates_jacobian),
-                },
+                "_data": tcs_ode_data(
+                    molecule_names=self.sim_data.process.two_component_system.molecule_names,
+                    independent_molecule_indexes=self.sim_data.process.two_component_system.independent_molecule_indexes.tolist(),
+                    atp_reaction_reactant_mask=self.sim_data.process.two_component_system.atp_reaction_reactant_mask.tolist(),
+                    independent_molecules_atp_index=int(self.sim_data.process.two_component_system.independent_molecules_atp_index),
+                    dependency_matrix=self.sim_data.process.two_component_system.dependency_matrix.tolist(),
+                ),
             },
             "moleculeNames": self.sim_data.process.two_component_system.molecule_names,
             "seed": self._seedFromName("TwoComponentSystem"),
