@@ -173,6 +173,10 @@ class TranscriptElongation(PartitionedProcess):
                 "reads whether tRNA attenuation is enabled and its stop-probability "
                 "function / attenuated-RNA indices / location lookup."
             ),
+            'timestep': (
+                "reads the tick length dt (s) used to build the per-sequence RNAP "
+                "elongation-rate array (nucleotides added per transcript this tick)."
+            ),
         },
         outputs={
             'bulk': (

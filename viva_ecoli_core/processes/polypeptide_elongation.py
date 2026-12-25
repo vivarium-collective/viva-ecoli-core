@@ -205,6 +205,7 @@ class BasePolypeptideElongation(PartitionedProcess):
             "bulk_total": "reads unpartitioned total counts (amino-acid pool sizes, enzyme/tRNA totals) for supply and concentration calculations",
             "polypeptide_elongation": "declared bidirectional process_state port; this process only WRITES it (gtp_to_hydrolyze, aa_count_diff, aa_exchange_rates carried to the metabolism process) — calculate_request/evolve_state never read it, so it is not an input in practice",
             "timestep": "tick length dt (s); elongation is capped at 22 aa/tick",
+            "boundary": "reads boundary.external[aa] media amino-acid concentrations (mM); consumed by the steady-state variant (SteadyStatePolypeptideElongation) for mechanistic AA-transport-limited elongation, and unused by the Base model",
         },
         outputs={
             "bulk": "consumes amino acids used (−aas_used); releases water per peptide bond formed (+nElongations − nInitialized, a condensation product); produces terminated protein monomers; and releases one 30S and one 50S per terminated ribosome (plus charging/ppGpp reactant changes in subclasses)",

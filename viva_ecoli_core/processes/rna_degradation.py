@@ -178,6 +178,7 @@ class RnaDegradation(PartitionedProcess):
             "RNAs": "reads unique mRNA entries (TU_index, can_translate, is_full_transcript) to add translatable mRNAs to the degradation pool, deactivate cleaved mRNAs, and delete full inactive transcripts",
             "listeners": "reads mass.cell_mass to convert molecule counts to concentrations (V = cell_mass/cell_density) for the Michaelis–Menten rates",
             "timestep": "tick length dt (s) scaling the per-class degradation draws and the exoRNase capacity",
+            "active_ribosome": "read-only port to the active-ribosome unique store (translating 70S complexes), wired and declared in the input schema; available to the degradation logic (the current update path does not consume it)",
         },
         outputs={
             "bulk": "decrements degraded bulk RNAs, adds endo-cleavage fragment bases + PPi (endo cleavage consumes no water — its stoich water row is 0), then digests fragment bases into NMPs (+H⁺), consuming one H2O per fragment base in the exonucleolytic step",
