@@ -163,11 +163,59 @@ Pilot deliverables:
    the per-axis delta vs the prior TCS, regenerate the affected goldens, ship the
    audit note.
 
+## Recon addendum (2026-12-25) — existing symbolic infrastructure revises the scope
+
+Deep recon found the engine is **further along than this design assumed**. The
+symbolic machinery already exists and must be *extended*, not rebuilt:
+
+- `library/symbolic_ode.py` already stores rate laws as **`sympy.srepr` text** in the
+  config and rebuilds them at load (`matrix_to_srepr` / `srepr_to_matrix`,
+  `tcs_rates`, `equilibrium_rates`), with a legacy dill fallback.
+- `sim_data.py::get_two_component_system_config` already emits
+  `symbolic_rates_srepr` **and `symbolic_rates_jacobian_srepr`** into the config —
+  so the **rate law and its Jacobian are already symbolic and serialized** to `.pbg`.
+- The sympy matrices are **built in the reconstruction**
+  (`processes/parca/.../dataclasses/process/two_component_system.py`, lines ~400–454:
+  `self.symbolic_rates = rates`, `self.symbolic_rates_jacobian = J`), compiled by
+  `wholecell/utils/build_ode.py`.
+
+So three design goals are **already met**: symbolic rate laws, auto-derived Jacobian,
+`.pbg` serialization. The **real remaining gap** is narrower:
+
+1. **No authored, human-readable model file.** The symbolic form is *computed in the
+   reconstruction* and serialized as `srepr` (lossless but machine text — it does not
+   "read as the math"). There is no `model/tcs.yaml` that a human authors and that is
+   the source of truth.
+2. **No formal contract.** The method/requires/ensures are prose in the schema, not a
+   `bigraph_schema.ProcessContract` with checkable predicates.
+3. **The model is not yet authoritative.** sim_data derives the symbolic rates from the
+   reconstruction; under option B the *model file* should be the source the config
+   compiles from.
+
+**Revised pilot scope (supersedes the four TCS deliverables above where they conflict):**
+
+- (a) `model/tcs.yaml`: the TCS reactions as **readable infix rate-law expressions**
+  (`k_f*HK*ATP - k_r*HKp`) + stoichiometry + parameters + contract — the same math the
+  reconstruction builds at lines ~400–454, authored and legible.
+- (b) A **front-half compiler** `readable model file → sympy.Matrix`, feeding the
+  **existing** `symbolic_ode`/`build_ode`/`two_component_system.ode_solver` path
+  unchanged. Reuse the back half; do not duplicate it.
+- (c) A `bigraph_schema.ProcessContract` built from the file's contract section,
+  checked at the process boundary (env-gated).
+- (d) **Equivalence check (the re-anchor measurement):** the model-file-derived
+  `sympy.Matrix` must be numerically equivalent to the reconstruction-built
+  `symbolic_rates`/`_jacobian` on sampled states. Same math + same solver ⇒ the delta is
+  expected ~0, making this pilot *nearly parity-preserving*; any residual is recorded.
+- (e) Make the model file **authoritative** for TCS: the config sources its symbolic
+  rates from the compiled model file, not the reconstruction object.
+
 ## Reuse inventory
 
 | Need | Reuse | Note |
 |---|---|---|
 | Symbolic rate law + Jacobian | **sympy 1.14** (installed) | `sympify`/`lambdify`/`diff` |
+| srepr round-trip + ODE compile | **library/symbolic_ode.py + wholecell/build_ode.py** (exist) | reuse the back half; the model-file compiler feeds these |
+| TCS solver factory | **function_registry `two_component_system.ode_solver`** (exists) | consumes `symbolic_rates_srepr`; keep the path |
 | ODE integration | **scipy.solve_ivp** (in use) | keep the stiff cascade |
 | Method contract | **bigraph_schema.ProcessContract** | `math`/`symbols`/`predicates` |
 | Foreign-format export (later) | **libsbml 5.22** (installed) | MathML round-trip proof |
