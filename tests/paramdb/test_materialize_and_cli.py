@@ -36,19 +36,14 @@ def sim_data_obj(live):
 
 def test_materialize_from_bundle_matches_live(live, sim_data_obj, tmp_path):
     out = materialize_param_db(sim_data_obj, tmp_path, build_params=BP)
-    for f in ("parameters.duckdb", "chassis.pkl", "meta.json"):
+    for f in ("parameters.duckdb", "meta.json"):
         assert (out / f).exists(), f
     assert (out / "arrays").is_dir()
-    db = LoadSimData.from_param_db(out, raw_sim_data_path=str(out / "chassis.pkl"))
+    assert not (out / "chassis.pkl").exists(), "no pickled object is persisted"
+    # the DB alone serves every cached config, with no raw sim_data source.
+    db = LoadSimData.from_param_db(out)
     for n in all_cached_config_names():
         assert_configs_equal(live.get_config_by_name(n), db.get_config_by_name(n), name=n)
-    # chassis: native module paths, loads back to an equivalent object
-    with open(out / "chassis.pkl", "rb") as fh:
-        back = pickle.load(fh)
-    assert type(back).__module__.startswith("viva_ecoli_core")
-    again = LoadSimData(sim_data=back, seed=0)
-    for n in all_cached_config_names()[:3]:
-        assert_configs_equal(live.get_config_by_name(n), again.get_config_by_name(n), name=n)
 
 
 def test_cli_builds_db_at_content_key(sim_data_obj, tmp_path, monkeypatch):
@@ -69,12 +64,12 @@ def test_cli_builds_db_at_content_key(sim_data_obj, tmp_path, monkeypatch):
     parca.main()
     args = parca._build_arg_parser().parse_args(argv[1:])
     key = fit_content_key(parca._build_params(args))
-    # per-key dir is a THIN overlay; DB + chassis live in the shared base dir
+    # per-key dir is a THIN overlay; the DB lives in the shared base dir
     assert (store / key / "base_ref.json").exists()
     import json as _json
     base = store / _json.loads((store / key / "base_ref.json").read_text())["base_key"]
     assert (base / "parameters.duckdb").exists()
-    assert (base / "chassis.pkl").exists()
+    assert not (base / "chassis.pkl").exists(), "base carries no pickled object"
     assert len(calls) == 1
 
     parca.main()  # same params -> cache hit

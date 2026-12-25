@@ -529,12 +529,22 @@ def _load_param_db_core(db_dir: str):
     unique_names = loader.get_unique_names()
     dry_mass_inc_dict = loader.get_dry_mass_inc_dict()
     if unique_names is None and getattr(loader, '_raw_sim_data_path', None):
-        # Legacy DB (no stored extras): fall back to the raw chassis.
+        # Legacy bundle that still ships a chassis.pkl beside the DB: fall back
+        # to it (back-compat). Fresh DBs carry __sim_data_extras__ and never
+        # reach here.
         raw = loader._raw_loader('param_db_bundle').sim_data
         unique_names = list(
             raw.internal_state.unique_molecule
             .unique_molecule_definitions.keys())
         dry_mass_inc_dict = getattr(raw, 'expectedDryMassIncreaseDict', {})
+    elif unique_names is None:
+        # R1: a DB with neither __sim_data_extras__ nor a chassis.pkl cannot
+        # supply the live-object parameters. Fail loud instead of building a
+        # runtime with missing unique_names / dry_mass_inc_dict.
+        raise RuntimeError(
+            f"parameter DB {db_dir!r} has no __sim_data_extras__ and no "
+            "chassis.pkl to fall back to; it predates chassis-free bundles. "
+            "Re-materialize it (materialize_param_db now stores the extras).")
     if loader.get_unique_names() is not None:
         # Fresh DB (carries ``__sim_data_extras__``): the canonical runtime must
         # build NO raw/live sim_data. Fail loudly if anything constructed one.

@@ -1,22 +1,25 @@
 """Base + thin-overlay split of a freshly built parameter-DB dir.
 
 A full build writes ``parameters.duckdb`` + ``arrays/arrays.parquet`` +
-``chassis.pkl`` + ``meta.json`` (+ ``initial_state.json``, ``cache_version.json``).
-Almost all of that is condition-invariant. :func:`split_to_base_overlay` stores
-the invariant artifact ONCE under a shared base dir and leaves the per-condition
-dir as a thin overlay.
+``meta.json`` (+ ``initial_state.json``, ``cache_version.json``). No pickled
+object is persisted. Almost all of the DB content is condition-invariant;
+:func:`split_to_base_overlay` stores the invariant artifact ONCE under a shared
+base dir and leaves the per-condition dir as a thin overlay. Base-sharing is
+proved by the condition-invariant ``meta.json`` ``source_content_sha256``
+(``base_fingerprint.neutralized_source_sha256``, computed at materialize from the
+transient object), and the base is tamper-gated by ``base_content_sha256``
+(``base_fingerprint.base_content_fingerprint`` over the persisted DB content).
 
 On-disk contract (consumed by the Task-3 reader)
 ------------------------------------------------
 Base dir ``<store_root>/<base_key>/``: ``parameters.duckdb``,
-``arrays/arrays.parquet``, ``chassis.pkl``, ``meta.json`` (first builder's).
+``arrays/arrays.parquet``, ``meta.json`` (first builder's).
 
 Thin dir ``<store_root>/<fit_content_key>/``:
 
-* ``base_ref.json``  ``{"base_key": ..., "base_chassis_sha256": ...}`` (also the
-  completeness marker). The base chassis is condition-NEUTRAL (``.condition`` =
-  basal default; see ``write_neutral_chassis``); verify the served chassis against
-  this sha, not the thin ``meta.json``.
+* ``base_ref.json``  ``{"base_key": ..., "base_content_sha256": ...}`` (also the
+  completeness marker). ``base_content_sha256`` is recomputed over the base DB
+  content at open to catch base corruption.
 * ``overlay.duckdb`` tables ``meta`` (schema_version), ``params`` (same columns
   as the base ``params``) and ``overlay_meta(config_name, mode)``.
 * ``overlay_arrays.parquet`` (omitted when empty) same columns as the base
@@ -111,12 +114,6 @@ def _read_arrays(path: Path) -> dict:
     }
 
 
-def _files_equal(a: Path, b: Path) -> bool:
-    import filecmp
-
-    return filecmp.cmp(a, b, shallow=False)
-
-
 def _basal_condition_default() -> str:
     """The ``condition`` a basal (``condition=None``) build leaves on
     ``sim_data``: ``LoadSimData.__init__`` always assigns its own ``condition``
@@ -129,29 +126,6 @@ def _basal_condition_default() -> str:
     return inspect.signature(LoadSimData.__init__).parameters["condition"].default
 
 
-def write_neutral_chassis(src, dst, *, condition=None) -> None:
-    """Write a condition-NEUTRAL copy of the pickled chassis ``src`` to ``dst``.
-
-    CONTRACT: ``LoadSimData.__init__`` sets ``sim_data.condition`` and the
-    materialized ``chassis.pkl`` is that mutated object, so a raw chassis bakes
-    its condition in. ``.condition`` is the ONLY per-condition mutation to
-    sim_data. The shared base therefore stores the chassis re-pickled with
-    ``.condition`` set to the basal default (== what a ``condition=None`` build
-    yields). The reader re-applies a non-basal condition via
-    ``LoadSimData(sim_data_path=<base chassis>, condition=X)``; a basal thin dir
-    needs no re-apply. Both the stored base chassis and the byte-compare basis are
-    this neutral form (unpickle -> set -> re-pickle, identically for every
-    condition, so the compare is on equal footing).
-    """
-    import pickle
-
-    with open(src, "rb") as fh:
-        obj = pickle.load(fh)
-    obj.condition = _basal_condition_default() if condition is None else condition
-    with open(dst, "wb") as fh:
-        pickle.dump(obj, fh, protocol=pickle.HIGHEST_PROTOCOL)
-
-
 def file_sha256(path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -161,54 +135,32 @@ def file_sha256(path) -> str:
 
 
 def assert_base_invariants(stage_dir, base_dir) -> None:
-    """Fail loud if the freshly built invariant artifact disagrees with an
-    existing base. The condition-NEUTRALIZED chassis (see
-    :func:`write_neutral_chassis`) must be byte-identical to the stored base
-    chassis. The DB/arrays are *meant* to differ by condition and are covered by
-    the diff + round-trip check instead, so any variation is captured exactly
-    rather than assumed away.
+    """Fail loud if the freshly built fit disagrees with an existing shared base.
+    The condition-invariant ``source_content_sha256`` recorded in this fit's
+    ``meta.json`` (computed at materialize from the transient object, before it
+    is discarded) must equal the base's. The DB/arrays are *meant* to differ by
+    condition and are covered by the diff + round-trip check instead.
     """
-    import tempfile
-
-    stage_dir, base_dir = Path(stage_dir), Path(base_dir)
-    stored = base_dir / CHASSIS_FILENAME
-    fd, tmp = tempfile.mkstemp(prefix=".neutral-", suffix=".pkl", dir=str(stage_dir))
-    os.close(fd)
-    try:
-        write_neutral_chassis(stage_dir / CHASSIS_FILENAME, tmp)
-        ok = stored.exists() and _files_equal(Path(tmp), stored)
-    finally:
-        os.unlink(tmp)
-    if not ok:
-        raise BaseArtifactMismatch(
-            f"condition-neutral chassis built at {stage_dir} differs from the "
-            f"stored base at {base_dir}; refusing to overwrite the base or "
-            "silently proceed. The seed/condition-invariance assumption behind "
-            "the shared base is violated (or pickling is non-deterministic).")
-    _assert_source_hash_invariant(stage_dir, base_dir)
-
-
-def _assert_source_hash_invariant(stage_dir, base_dir) -> None:
-    """Chassis-free invariance proof: the ``source_content_sha256`` recorded in
-    this condition's ``meta.json`` (at materialize) must equal the base's. This
-    is the replacement for the neutral-chassis byte-compare; both run until the
-    chassis is removed. Skipped only if either meta lacks the hash (legacy)."""
     import json
 
     stage_meta = Path(stage_dir) / META_FILENAME
     base_meta = Path(base_dir) / META_FILENAME
-    if not (stage_meta.exists() and base_meta.exists()):
-        return
-    want = json.loads(base_meta.read_text()).get("source_content_sha256")
-    got = json.loads(stage_meta.read_text()).get("source_content_sha256")
+    want = json.loads(base_meta.read_text()).get("source_content_sha256") \
+        if base_meta.exists() else None
+    got = json.loads(stage_meta.read_text()).get("source_content_sha256") \
+        if stage_meta.exists() else None
     if want is None or got is None:
-        return
+        raise BaseArtifactMismatch(
+            f"cannot prove base-sharing for the fit staged at {stage_dir}: a "
+            f"source_content_sha256 is missing from its or the base {base_dir} "
+            "meta.json (re-materialize the DB; it predates the chassis-free "
+            "invariance hash).")
     if got != want:
         raise BaseArtifactMismatch(
             f"source_content_sha256 for the fit staged at {stage_dir} ({got}) "
             f"differs from the shared base at {base_dir} ({want}); the "
             "seed/condition-invariance assumption behind the shared base is "
-            "violated. Refusing to proceed.")
+            "violated. Refusing to overwrite the base or proceed silently.")
 
 
 def compute_overlay(base_dir, cond_dir, overlay_dir) -> dict:
@@ -455,7 +407,6 @@ def split_to_base_overlay(staging_dir, store_root, base_key: str,
         (tmp / schema.ARRAYS_SUBDIR).mkdir(parents=True, exist_ok=True)
         shutil.copy2(staging_dir / schema.DB_FILENAME, tmp / schema.DB_FILENAME)
         shutil.copy2(_arrays_path(staging_dir), _arrays_path(tmp))
-        write_neutral_chassis(staging_dir / CHASSIS_FILENAME, tmp / CHASSIS_FILENAME)
         if (staging_dir / META_FILENAME).exists():
             shutil.copy2(staging_dir / META_FILENAME, tmp / META_FILENAME)
         landed_now = True
@@ -477,10 +428,9 @@ def split_to_base_overlay(staging_dir, store_root, base_key: str,
     with open(overlay_dir / BASE_REF_FILENAME, "w", encoding="utf-8") as fh:
         # base_content_sha256: a hash over the base's PERSISTED DB content
         # (params rows + arrays), recomputable at open — the chassis-free tamper
-        # gate. base_chassis_sha256 is kept until the chassis is removed.
+        # gate the base chassis sha used to provide.
         from viva_ecoli_core.paramdb.base_fingerprint import base_content_fingerprint
         json.dump({"base_key": base_key,
-                   "base_chassis_sha256": file_sha256(base_dir / CHASSIS_FILENAME),
                    "base_content_sha256": base_content_fingerprint(base_dir)},
                   fh)
     for name in PASSTHROUGH_FILES:

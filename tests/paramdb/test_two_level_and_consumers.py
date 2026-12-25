@@ -57,9 +57,11 @@ def test_identical_params_reuse_db(tmp_path):
     def build_fn(target_dir):
         calls.append(target_dir)
         # Only the sentinel file ``ParamStore.is_hit`` looks for is needed to
-        # make the stored key a "hit"; no real DB build / fit is run.
+        # make the stored key a "hit"; no real DB build / fit is run. The
+        # source hash lets the base-sharing invariance proof pass.
         write_param_db({"cfg": {"x": 1}}, target_dir)
-        (Path(target_dir) / "chassis.pkl").write_bytes(__import__("pickle").dumps(__import__("types").SimpleNamespace(condition="basal")))
+        (Path(target_dir) / "meta.json").write_text(
+            '{"source_content_sha256": "S"}')
 
     d1 = resolve_or_build(dict(BP), build_fn, store_root=store)
     assert (d1 / "base_ref.json").exists()
@@ -90,37 +92,32 @@ def materialized_db(live, tmp_path_factory):
 
 def test_composite_build_path_reads_db(live, materialized_db):
     """The composite-build DB-consumption seam (``_helpers.get_config_by_name``)
-    resolves cached names from the DB and non-cached names via the chassis,
-    both matching the live path; the ``_helpers`` 'division' branch builds."""
-    chassis = materialized_db / "chassis.pkl"
-    assert chassis.exists()
-    db = LoadSimData.from_param_db(materialized_db, raw_sim_data_path=str(chassis))
+    resolves cached names from the DB with NO pickled object. Non-cached names
+    are no longer served from a param DB (R2): they raise a clear error, which
+    the ``_helpers`` 'division' branch catches exactly as before."""
+    assert not (materialized_db / "chassis.pkl").exists()
+    db = LoadSimData.from_param_db(materialized_db)
 
     # Cached names _helpers pulls: served from the DB, bit-for-bit == live.
     for name in HELPERS_CACHED_NAMES:
         assert_configs_equal(
             live.get_config_by_name(name), db.get_config_by_name(name), name=name)
-    # The cached path never needed the raw chassis object.
+    # The cached path never built a raw loader.
     assert db._raw_loader_instance is None
 
-    # A non-cached name delegates to the chassis and matches live. ``ecoli-mass``
-    # stands in as a real non-cached config (``'division'`` — the brief's example
-    # — is not a real config: it is handled below via the actual _helpers branch).
+    # A non-cached name (``ecoli-mass``) is NOT served from a chassis-free param
+    # DB: it raises a clear error naming the config and pointing at a live loader.
     from viva_ecoli_core.paramdb.equivalence import all_cached_config_names
     assert "ecoli-mass" not in all_cached_config_names()
-    assert_configs_equal(
-        live.get_config_by_name("ecoli-mass"),
-        db.get_config_by_name("ecoli-mass"),
-        name="ecoli-mass")
-    assert db._raw_loader_instance is not None  # chassis delegate exercised
+    with pytest.raises(RuntimeError, match="not one of the cached configs"):
+        db.get_config_by_name("ecoli-mass")
 
-    # Exercise the real _helpers 'division' branch with the DB-backed loader.
-    # 'division' is NOT a cached config and NOT in LoadSimData's getter map, so
-    # it resolves through the chassis delegate and raises (caught by the branch),
-    # exactly as on the live path — the branch then builds Division from defaults.
+    # The real _helpers 'division' branch: 'division' is not a cached config, so
+    # on the DB loader it raises (caught by the branch, which builds defaults) —
+    # live raises KeyError, the DB loader raises the chassis-free RuntimeError.
     with pytest.raises(KeyError):
         live.get_config_by_name("division")
-    with pytest.raises(KeyError):
+    with pytest.raises(RuntimeError):
         db.get_config_by_name("division")
 
     from viva_ecoli_core.composites._helpers import _get_special_step

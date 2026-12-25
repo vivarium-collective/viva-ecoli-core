@@ -1,26 +1,27 @@
 """Materialize the parameter DB from a fitted ``SimulationDataEcoli``.
 
 Fit-time forward path (replaces the dill/cPickle bundle dump for new fits): run
-the cached getters against the live fitted object, write the DB (Task 2 writer),
-export the raw chassis (``chassis.pkl``, pickled under native ``viva_ecoli_core``
-module paths, for the live-object consumers) and a ``meta.json`` provenance
-record. Layout::
+the cached getters against the live fitted object and write the DB (Task 2
+writer) plus a ``meta.json`` provenance record. No pickled object is persisted:
+the DB (+ ``arrays/`` + ``__sim_data_extras__``) is the sole data authority, and
+``meta.json`` carries a condition-invariant ``source_content_sha256`` computed
+from the transient object so compaction can still prove base-sharing. Layout::
 
-    <out_dir>/{parameters.duckdb, arrays/, chassis.pkl, meta.json}
+    <out_dir>/{parameters.duckdb, arrays/, meta.json}
 """
 from __future__ import annotations
 
 import json
 import os
-import pickle
 from pathlib import Path
 
-CHASSIS_FILENAME = "chassis.pkl"
+from viva_ecoli_core.paramdb import schema
+
 META_FILENAME = "meta.json"
 
 
 def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
-    """Write DB + raw chassis + meta for ``sim_data_obj`` into ``out_dir``."""
+    """Write DB + meta for ``sim_data_obj`` into ``out_dir`` (no pickled object)."""
     from viva_ecoli_core.library.run_provenance import chassis_provenance
     from viva_ecoli_core.library.sim_data import LoadSimData
     from viva_ecoli_core.paramdb.equivalence import all_cached_config_names
@@ -57,13 +58,13 @@ def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
     }
     write_param_db(configs, out, sim_data_extras=extras)
 
-    chassis = out / CHASSIS_FILENAME
-    with open(chassis, "wb") as fh:
-        pickle.dump(sim_data_obj, fh, protocol=pickle.HIGHEST_PROTOCOL)
-
     from viva_ecoli_core.paramdb.base_fingerprint import neutralized_source_sha256
 
-    meta = chassis_provenance(chassis, build=bp)
+    # No pickled object is persisted. meta.json provenance now describes the DB
+    # (the authoritative artifact); the condition-invariant source hash, computed
+    # from the transient object before it is discarded, carries the base-sharing
+    # guarantee the chassis byte-compare used to.
+    meta = chassis_provenance(out / schema.DB_FILENAME, build=bp)
     meta["configs"] = sorted(configs)
     # Condition-invariant source hash: proves two conditions off the same fit
     # share a base, WITHOUT persisting the object. Computed from the transient

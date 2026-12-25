@@ -107,10 +107,14 @@ def test_assert_source_hash_invariant_fails_on_mismatch(tmp_path):
     (a / "meta.json").write_text(json.dumps({"source_content_sha256": "aaa"}))
     (b / "meta.json").write_text(json.dumps({"source_content_sha256": "bbb"}))
     with pytest.raises(ov.BaseArtifactMismatch, match="source_content_sha256"):
-        ov._assert_source_hash_invariant(a, b)
+        ov.assert_base_invariants(a, b)
     # equal hashes pass
     (b / "meta.json").write_text(json.dumps({"source_content_sha256": "aaa"}))
-    ov._assert_source_hash_invariant(a, b)
+    ov.assert_base_invariants(a, b)
+    # a missing source hash cannot prove base-sharing -> fails loud
+    (a / "meta.json").write_text(json.dumps({"build": "x"}))
+    with pytest.raises(ov.BaseArtifactMismatch, match="source_content_sha256"):
+        ov.assert_base_invariants(a, b)
 
 
 def test_neutralized_source_sha256_condition_invariant(sim_data_obj):

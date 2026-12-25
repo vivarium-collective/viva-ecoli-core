@@ -87,10 +87,16 @@ def test_missing_base_raises_typed(tmp_path):
     assert issubclass(ParamDBMissingBase, ParamDBStale)
 
 
-def test_chassis_sha_mismatch_raises(tmp_path):
+def test_base_content_mismatch_raises(tmp_path):
+    import duckdb
     store, _ = _build(tmp_path, _variant())
-    (store / "BASE" / "chassis.pkl").write_bytes(b"tampered")
-    with pytest.raises(ParamDBMissingBase):
+    con = duckdb.connect(str(store / "BASE" / "parameters.duckdb"))
+    row = con.execute("SELECT config_name, node_id FROM params "
+                      "WHERE value IS NOT NULL LIMIT 1").fetchone()
+    con.execute("UPDATE params SET value = '\"__tampered__\"' "
+                "WHERE config_name = ? AND node_id = ?", [row[0], row[1]])
+    con.close()
+    with pytest.raises(ParamDBMissingBase, match="base_content_sha256"):
         open_and_validate(store / "fit1")
 
 
@@ -100,17 +106,18 @@ def test_legacy_full_dir_loads_unchanged(tmp_path):
     r = ParamDBReader(d)
     assert r.get_config("cfg-a")["p7"] == 123.5
     assert r.get_config("cfg-arr")["w"].flags.writeable
+    # no pickled object is persisted, so no chassis to resolve
     chassis, cond = resolve_chassis(d)
-    assert chassis == str(d / "chassis.pkl") and cond is None
+    assert chassis is None and cond is None
 
 
-def test_resolve_chassis_thin_points_at_base_with_condition(tmp_path):
+def test_resolve_chassis_thin_threads_condition_without_a_pickle(tmp_path):
     store, _ = _build(tmp_path, _variant())
     t = store / "fit1"
     (t / "cache_version.json").write_text(
         json.dumps({"build_params": {"condition": "with_aa"}}))
     chassis, cond = resolve_chassis(t)
-    assert chassis == str(store / "BASE" / "chassis.pkl") and cond == "with_aa"
+    assert chassis is None and cond == "with_aa"
     (t / "cache_version.json").write_text(json.dumps({"build_params": {"condition": None}}))
     assert resolve_chassis(t)[1] is None
 
@@ -134,7 +141,7 @@ def test_load_param_db_loader_threads_condition_and_fixed_media(tmp_path, monkey
     (t / "cache_version.json").write_text(json.dumps(
         {"build_params": {"condition": "with_aa", "fixed_media": "M9"}}))
     loader = load_param_db_loader(str(t))
-    assert loader._raw_sim_data_path == str(store / "BASE" / "chassis.pkl")
+    assert loader._raw_sim_data_path is None   # no pickled object to fall back to
     assert loader._raw_loader_kw["condition"] == "with_aa"
     assert loader._raw_loader_kw["fixed_media"] == "M9"
     (t / "cache_version.json").write_text(json.dumps({"build_params": {}}))
@@ -142,11 +149,6 @@ def test_load_param_db_loader_threads_condition_and_fixed_media(tmp_path, monkey
     assert "condition" not in kw and "fixed_media" not in kw
 
 
-def test_missing_base_chassis_only_raises(tmp_path):
-    store, _ = _build(tmp_path, _variant())
-    (store / "BASE" / "chassis.pkl").unlink()
-    with pytest.raises(ParamDBMissingBase):
-        open_and_validate(store / "fit1")
 
 
 def test_stray_overlay_rows_not_duplicated(tmp_path):

@@ -29,13 +29,13 @@ def _clear_db_memo():
 
 @pytest.fixture(scope="module")
 def native_db_dir(legacy_cache_dir, tmp_path_factory):
-    """Materialize a native parameter DB (+ chassis.pkl + initial_state.json)
-    from the reference bundle object — the db_dir under test."""
+    """Materialize a native parameter DB (no pickled object) from the reference
+    bundle object — the db_dir under test."""
     ref = live_loader(str(legacy_cache_dir)).sim_data
     out = tmp_path_factory.mktemp("memo_db")
     db = materialize_param_db(ref, out, build_params=BP)
     assert (db / "parameters.duckdb").exists()
-    assert (db / "chassis.pkl").exists()
+    assert not (db / "chassis.pkl").exists()
     assert (db / "initial_state.json").exists()
     return db
 

@@ -46,39 +46,57 @@ pickle. Legacy (pre-extras) DBs and non-cached getters fail loud without it.
 
 ---
 
-### Task 1: `base_content_fingerprint` + re-based invariance (chassis still written)
+### Task 1: two hashes replace the chassis's dual role (chassis still written)
+
+**Refinement (ledgered):** the chassis served BOTH a cross-condition invariance
+proof AND a base tamper gate. No single persisted DB artifact is
+condition-invariant (the DB holds condition-specific derived configs), so these
+split into two hashes:
+- `source_content_sha256` — computed at **materialize** from the transient
+  object as `sha256(neutralize_bytes(sim_data_obj))` (the same neutralized-pickle
+  bytes the chassis compare used today, hashed in-memory and **not persisted**);
+  stored in `meta.json`. Drives the cross-condition invariance proof.
+- `base_content_sha256` — `base_content_fingerprint(dir)` over the **persisted**
+  base DB+arrays+extras (recomputable at open). Drives the tamper gate.
 
 **Files:**
 - Create: `viva_ecoli_core/paramdb/base_fingerprint.py`
-- Modify: `viva_ecoli_core/paramdb/overlay.py` (`assert_base_invariants`,
-  `split_to_base_overlay` base_ref write), `viva_ecoli_core/paramdb/resolve.py`
-  (`_validate_thin_base`)
+- Modify: `viva_ecoli_core/paramdb/materialize.py` (compute + store
+  `source_content_sha256` in meta — chassis file still written this task),
+  `viva_ecoli_core/paramdb/overlay.py` (`assert_base_invariants` →
+  stored-source-hash compare; `split_to_base_overlay` writes
+  `base_content_sha256`), `viva_ecoli_core/paramdb/resolve.py`
+  (`_validate_thin_base` recompute+compare `base_content_sha256`)
 - Test: `tests/paramdb/test_base_fingerprint.py`
 
 **Interfaces:**
-- Produces: `base_content_fingerprint(dir: str | Path) -> str` (hex sha256 over
-  canonicalized params rows + arrays.parquet bytes + extras JSON).
-- `base_ref.json` gains `base_content_sha256`; `base_chassis_sha256` kept this
-  task (removed in Task 2/4) for a clean bisect.
+- Produces: `base_content_fingerprint(dir) -> str` (hex sha256 over ordered
+  params rows + arrays.parquet bytes + extras); `neutralized_source_sha256(sim_data_obj) -> str`.
+- `meta.json` gains `source_content_sha256`; `base_ref.json` gains
+  `base_content_sha256`. `base_chassis_sha256` + chassis file kept this task
+  (removed in Task 2/4) for a clean bisect.
 
-- [ ] Step 1: Write `test_fingerprint_condition_invariant` — materialize (or
-  use fixtures for) two conditions sharing a base; assert
-  `base_content_fingerprint(base_a) == base_content_fingerprint(base_b)` and
-  that mutating one param row changes the fingerprint.
-- [ ] Step 2: Run it → FAIL (module missing).
-- [ ] Step 3: Implement `base_content_fingerprint` reading the base
-  `parameters.duckdb` `params` table (ordered), `arrays/arrays.parquet` bytes,
-  and `__sim_data_extras__`, hashing a canonical serialization.
+- [ ] Step 1: Write `test_base_fingerprint_detects_db_drift` — fingerprint of a
+  base dir is stable on recompute and CHANGES when a param row / array byte /
+  extra is mutated.
+- [ ] Step 2: Run → FAIL (module missing).
+- [ ] Step 3: Implement `base_content_fingerprint` (ordered params table dump +
+  `arrays/arrays.parquet` bytes + extras) and `neutralized_source_sha256`
+  (reuse `overlay.write_neutral_chassis`'s neutralize logic on an in-memory
+  buffer).
 - [ ] Step 4: Run → PASS.
-- [ ] Step 5: Write `test_assert_base_invariants_db_content` — a staging dir
-  whose DB/arrays match the base passes; one with a changed param row raises
-  `BaseArtifactMismatch`.
+- [ ] Step 5: Write `test_assert_base_invariants_uses_stored_source_hash` — two
+  staging dirs with equal stored `source_content_sha256` pass; differing ones
+  raise `BaseArtifactMismatch`; and `test_thin_open_detects_base_tamper` — a
+  thin dir whose base DB row was mutated fails `ParamDBMissingBase` at open.
 - [ ] Step 6: Run → FAIL.
-- [ ] Step 7: Re-point `assert_base_invariants` onto `base_content_fingerprint`;
-  write `base_content_sha256` in `split_to_base_overlay`; gate
-  `_validate_thin_base` on it (keep the chassis gate too for now).
+- [ ] Step 7: Store `source_content_sha256` in materialize meta; re-point
+  `assert_base_invariants` onto the stored source hashes; write
+  `base_content_sha256` in `split_to_base_overlay`; recompute+gate it in
+  `_validate_thin_base` (keep the chassis gate too for now).
 - [ ] Step 8: Run new tests + existing `test_overlay_writer.py`,
-  `test_thin_dir_reader.py` → PASS.
+  `test_thin_dir_reader.py`, `test_materialize_and_cli.py`,
+  `test_compression_integration.py` → PASS.
 - [ ] Step 9: Commit.
 
 ### Task 2: Stop writing `chassis.pkl`

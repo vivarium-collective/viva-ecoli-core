@@ -166,19 +166,8 @@ def _validate_thin_base(db_dir: Path) -> None:
         raise ParamDBMissingBase(
             f"thin parameter DB {db_dir} references base {ref.get('base_key')!r} "
             f"but {absent} are missing. Rebuild the DB.")
-    want = ref.get("base_chassis_sha256")
-    chassis = base / "chassis.pkl"
-    if want and not chassis.exists():
-        raise ParamDBMissingBase(
-            f"thin DB {db_dir} records a base chassis sha but {chassis} is missing. "
-            "Rebuild the DB.")
-    if want and overlay.file_sha256(chassis) != want:
-        raise ParamDBMissingBase(
-            f"base chassis {chassis} does not match the sha256 recorded by "
-            f"thin DB {db_dir}. Rebuild the DB.")
-    # Chassis-free tamper gate: recompute the base DB-content fingerprint and
-    # compare to what the thin dir recorded. Catches base DB/array corruption
-    # without the pickle. (Both gates run until the chassis is removed.)
+    # Tamper gate: recompute the base DB-content fingerprint and compare to what
+    # the thin dir recorded. Catches base DB/array corruption without a pickle.
     want_content = ref.get("base_content_sha256")
     if want_content:
         from viva_ecoli_core.paramdb.base_fingerprint import base_content_fingerprint

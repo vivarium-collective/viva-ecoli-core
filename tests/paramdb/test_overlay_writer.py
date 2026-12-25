@@ -38,10 +38,16 @@ def _basal():
 
 
 def _stage(tmp, name, configs, chassis=CHASSIS):
+    """A staging dir as materialize now writes it: DB + arrays + meta (with a
+    condition-invariant ``source_content_sha256``), and NO pickled object. The
+    ``chassis`` bytes only seed the source hash — two 'conditions' of the same
+    FakeSimData hash equal (invariant modulo ``.condition``)."""
+    from viva_ecoli_core.paramdb.base_fingerprint import neutralized_source_sha256
     d = Path(tmp) / name
     write_param_db(configs, d)
-    (d / "chassis.pkl").write_bytes(chassis)
-    (d / "meta.json").write_text(json.dumps({"build": name}))
+    src = neutralized_source_sha256(pickle.loads(chassis))
+    (d / "meta.json").write_text(
+        json.dumps({"build": name, "source_content_sha256": src}))
     (d / "initial_state.json").write_text(json.dumps({"s": name}))
     (d / "cache_version.json").write_text(json.dumps({"v": 4}))
     return d
@@ -90,10 +96,10 @@ def test_thin_dir_layout(tmp_path):
         "base_ref.json", "overlay.duckdb", "initial_state.json",
         "cache_version.json", "meta.json"])
     assert json.loads((t / "base_ref.json").read_text())["base_key"] == "BASE"
-    assert json.loads((t / "meta.json").read_text()) == {"build": "s1"}
+    assert json.loads((t / "meta.json").read_text())["build"] == "s1"
     base = store / "BASE"
     assert {p.name for p in base.iterdir()} == {
-        "parameters.duckdb", "arrays", "chassis.pkl", "meta.json"}
+        "parameters.duckdb", "arrays", "meta.json"}
 
 
 def test_structural_diff_uses_config_mode(tmp_path):
@@ -153,14 +159,15 @@ def test_base_promoted_once_and_unchanged(tmp_path):
     assert base_db.read_bytes() == before and base_db.stat().st_mtime_ns == mtime
 
 
-def test_mismatched_chassis_fails_loud(tmp_path):
+def test_mismatched_source_fails_loud(tmp_path):
     store = tmp_path / "store"
     _split(tmp_path, store, _stage(tmp_path, "s0", _basal()), "fit0")
-    before = (store / "BASE" / "chassis.pkl").read_bytes()
+    before = (store / "BASE" / "parameters.duckdb").read_bytes()
+    # a genuinely different source object -> different source_content_sha256
     bad = _stage(tmp_path, "s1", _basal(), chassis=pickle.dumps(types.SimpleNamespace(condition="x", d=1)))
     with pytest.raises(ov.BaseArtifactMismatch):
         ov.split_to_base_overlay(bad, store, "BASE", "fit1")
-    assert (store / "BASE" / "chassis.pkl").read_bytes() == before   # not overwritten
+    assert (store / "BASE" / "parameters.duckdb").read_bytes() == before  # base not overwritten
 
 
 def test_roundtrip_check_catches_bad_overlay(tmp_path):
@@ -197,8 +204,10 @@ def test_resolve_or_build_two_conditions_share_base(tmp_path):
             calls.append(target)
             d = Path(target)
             write_param_db(cfgs, d)
-            (d / "chassis.pkl").write_bytes(CHASSIS)
-            (d / "meta.json").write_text("{}")
+            # same source object across conditions -> same source hash -> shares
+            # the base (configs still differ per condition).
+            (d / "meta.json").write_text(
+                json.dumps({"source_content_sha256": "SHARED"}))
         return build_fn
 
     bp = {"mode": "fast", "seed": 0, "condition": None, "fixed_media": None}
@@ -220,22 +229,21 @@ def test_resolve_or_build_two_conditions_share_base(tmp_path):
     assert modes == {"cfg-b": "row"}
 
 
-def test_chassis_condition_neutralized_across_conditions(tmp_path):
-    from viva_ecoli_core.paramdb.overlay import _basal_condition_default
+def test_same_source_shares_base_across_conditions(tmp_path):
+    from viva_ecoli_core.paramdb.base_fingerprint import base_content_fingerprint
 
     store = tmp_path / "store"
     mk = lambda c: pickle.dumps(FakeSimData(c), protocol=pickle.HIGHEST_PROTOCOL)
-    assert mk("basal") != mk("with_aa")            # raw chassis differ
+    assert mk("basal") != mk("with_aa")            # raw objects differ by condition
     _split(tmp_path, store, _stage(tmp_path, "s0", _basal(), chassis=mk("with_aa")), "fit0")
-    # a different condition's raw chassis must NOT raise (neutral compare)
+    # a different condition of the SAME object (invariant modulo .condition) shares
     t = _split(tmp_path, store, _stage(tmp_path, "s1", _basal(), chassis=mk("no_oxygen")), "fit1")
-    stored = pickle.loads((store / "BASE" / "chassis.pkl").read_bytes())
-    assert stored.condition == _basal_condition_default()
-    assert stored.table == {"a": [1, 2, 3], "b": (4, 5)}
+    assert not (store / "BASE" / "chassis.pkl").exists()   # no pickled object persisted
     ref = json.loads((t / "base_ref.json").read_text())
     assert ref["base_key"] == "BASE"
-    assert ref["base_chassis_sha256"] == ov.file_sha256(store / "BASE" / "chassis.pkl")
-    # genuinely different chassis content still fails loud
+    assert "base_chassis_sha256" not in ref
+    assert ref["base_content_sha256"] == base_content_fingerprint(store / "BASE")
+    # a genuinely different source object still fails loud
     other = FakeSimData("x"); other.table = {"a": [9]}
     bad = _stage(tmp_path, "s2", _basal(), chassis=pickle.dumps(other))
     with pytest.raises(ov.BaseArtifactMismatch):
