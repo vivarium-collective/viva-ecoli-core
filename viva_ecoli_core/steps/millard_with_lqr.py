@@ -10,9 +10,6 @@ lqr-growth-rate-tracking primary test in pdmp-01 can finally be
 evaluated against a real coupled run (not just an algebra demo).
 """
 from __future__ import annotations
-import math
-from pathlib import Path
-from typing import Any
 
 from process_bigraph import Process
 from viva_ecoli_core.types.stores import InPlaceDict

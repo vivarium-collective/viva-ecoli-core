@@ -383,10 +383,7 @@ def bulk_numpy_updater(
     # Bulk updates are lists of tuples, where first value
     # in each tuple is an array of indices to update and
     # second value is array of updates to apply
-    if not current.flags.owndata:
-        result = current.copy()
-    else:
-        result = current
+    result = current.copy() if not current.flags.owndata else current
     # Numpy arrays are read-only outside of updater
     result.flags.writeable = True
     for idx, value in update:
@@ -562,9 +559,7 @@ class UniqueNumpyUpdater:
                         update_val[0], np.ndarray
                     ):
                         self.delete_updates.extend(update_val)
-                    elif isinstance(update_val[0], int):
-                        self.delete_updates.append(update_val)
-                    elif isinstance(update_val[0], np.integer):
+                    elif isinstance(update_val[0], (int, np.integer)):
                         self.delete_updates.append(update_val)
                     else:
                         raise ValueError(
@@ -584,10 +579,7 @@ class UniqueNumpyUpdater:
         if not update.get("update", False):
             return current
 
-        if not current.flags.owndata:
-            result = current.copy()
-        else:
-            result = current
+        result = current.copy() if not current.flags.owndata else current
         # Numpy arrays are read-only outside of updater
         result.flags.writeable = True
         active_mask = result["_entryState"].view(np.bool_)

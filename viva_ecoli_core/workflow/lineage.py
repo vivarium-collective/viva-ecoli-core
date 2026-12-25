@@ -979,15 +979,14 @@ class LineageProcess(Process):
                     f"unobserved -- refusing to report it as a completed generation."
                 )
             self._assert_history_landed(em, where, num_emits)
-        elif self._is_xarray():
-            if self._xarray_emits <= 0:
-                raise RuntimeError(
-                    f"LineageProcess: {where} completed but 0 populated emits "
-                    f"reached the XArrayEmitter (store={self._xarray_store!r}). "
-                    f"An empty view (every declared leaf filtered out of the "
-                    f"composite state) leaves a metadata-only zarr store with no "
-                    f"data chunk -- refusing to report it as a completed generation."
-                )
+        elif self._is_xarray() and self._xarray_emits <= 0:
+            raise RuntimeError(
+                f"LineageProcess: {where} completed but 0 populated emits "
+                f"reached the XArrayEmitter (store={self._xarray_store!r}). "
+                f"An empty view (every declared leaf filtered out of the "
+                f"composite state) leaves a metadata-only zarr store with no "
+                f"data chunk -- refusing to report it as a completed generation."
+            )
 
     @staticmethod
     def _assert_history_landed(em, where: str, num_emits: int) -> None:

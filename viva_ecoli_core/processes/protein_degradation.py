@@ -56,11 +56,6 @@ import numpy as np
 # simulate_process removed
 
 from bigraph_schema.contract import ProcessContract
-from viva_ecoli_core.library.data_predicates import (
-    monotonically_increasing,
-    monotonically_decreasing,
-    all_nonnegative,
-)
 from viva_ecoli_core.library.schema import counts, bulk_name_to_idx
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step

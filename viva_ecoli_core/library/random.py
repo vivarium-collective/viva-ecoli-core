@@ -111,10 +111,7 @@ def make_elongation_rates(
         size, base, amplified, ceiling, variable_elongation
     )
 
-    if random:
-        lengths = stochasticRound(random, lengths)
-    else:
-        lengths = np.round(lengths)
+    lengths = stochasticRound(random, lengths) if random else np.round(lengths)
 
     return lengths.astype(np.int64)
 

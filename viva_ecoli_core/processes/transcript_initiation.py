@@ -56,15 +56,10 @@ from viva_ecoli_core.library.schema import (
     counts,
     attrs,
     bulk_name_to_idx,
-    MetadataArray,
 )
 
 from viva_ecoli_core.types.quantity import ureg as units
-from wholecell.utils.random import stochasticRound
-from wholecell.utils.unit_struct_array import UnitStructArray
 
-from viva_ecoli_core.library.data_predicates import monotonically_decreasing, all_nonnegative
-from scipy.stats import chisquare
 
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 from viva_ecoli_core.library.transcription import make_elongation_rates

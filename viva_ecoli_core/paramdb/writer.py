@@ -9,7 +9,6 @@ see :mod:`viva_ecoli_core.paramdb.schema` for the node kinds and
 from __future__ import annotations
 
 import json
-import os
 import types
 from pathlib import Path
 

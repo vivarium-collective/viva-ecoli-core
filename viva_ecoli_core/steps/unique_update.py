@@ -1,5 +1,4 @@
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
-from viva_ecoli_core.library.schema import numpy_schema
 from viva_ecoli_core.library.schema_types import UNIQUE_TYPES
 
 

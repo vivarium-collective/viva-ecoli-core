@@ -296,10 +296,7 @@ def build_jax_model(sbml_path: str) -> JaxModel:
                 terms.append(f"-v{j}")
             else:
                 terms.append(f"({coef!r} * v{j})")
-        if not terms:
-            inner = "0.0"
-        else:
-            inner = " + ".join(terms).replace("+ -", "- ")
+        inner = "0.0" if not terms else " + ".join(terms).replace("+ -", "- ")
         vol = float(state_comp_vol[i])
         if vol == 1.0:
             src_lines.append(f"        ({inner}),  # d{sid}/dt")

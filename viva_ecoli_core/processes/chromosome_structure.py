@@ -56,7 +56,6 @@ from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 from viva_ecoli_core.library.schema import (
     attrs,
     bulk_name_to_idx,
-    get_free_indices,
 )
 from viva_ecoli_core.library.schema_types import (
     ACTIVE_REPLISOME_ARRAY,
