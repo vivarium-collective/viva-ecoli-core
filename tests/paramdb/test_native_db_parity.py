@@ -76,7 +76,7 @@ def native_db_dir(reference_sim_data, legacy_cache_dir, tmp_path_factory):
     db = materialize_param_db(reference_sim_data, out, build_params=BP)
     # Prereq wiring must have produced all three the composite build needs.
     assert (db / "parameters.duckdb").exists()
-    assert (db / "chassis.pkl").exists()
+    assert not (db / "chassis.pkl").exists()  # no pickled object persisted
     assert (db / "initial_state.json").exists()  # regenerated (production path)
     # Hold the founder to the golden's provenance (see docstring).
     shutil.copy(str(legacy_cache_dir / "initial_state.json"),
@@ -122,8 +122,7 @@ def test_non_unit_time_step_substitution_from_db(native_db_dir, reference_sim_da
     1 -> N, and (b) the whole DB-served config equals the live getter at that
     same non-1 time_step. Without this the Task-2 substitution is unverified.
     """
-    db = LoadSimData.from_param_db(
-        str(native_db_dir), raw_sim_data_path=str(native_db_dir / "chassis.pkl"))
+    db = LoadSimData.from_param_db(str(native_db_dir))
     live = LoadSimData(sim_data=reference_sim_data, seed=0)
 
     N = 3

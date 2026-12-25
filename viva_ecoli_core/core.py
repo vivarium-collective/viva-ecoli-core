@@ -470,8 +470,10 @@ def _is_param_db_dir(cache_dir) -> bool:
 
 
 def load_param_db_loader(db_dir: str):
-    """DB-backed ``LoadSimData``: cached configs from the DB, everything else
-    delegated to the raw ``chassis.pkl`` exported beside it (if present)."""
+    """DB-backed ``LoadSimData``: cached configs and the ``__sim_data_extras__``
+    live-object parameters come from the DB. Only a LEGACY bundle that still
+    ships a ``chassis.pkl`` beside the DB gets a raw-object delegate (back-compat
+    for pre-chassis-free dirs); fresh bundles have none."""
     from viva_ecoli_core.library.sim_data import LoadSimData
     from viva_ecoli_core.paramdb.resolve import open_and_validate
 
@@ -491,24 +493,21 @@ def load_param_db_loader(db_dir: str):
 def _load_param_db_core(db_dir: str):
     """Heavy DB-bundle load — memoized by ``db_dir``.
 
-    Builds the DB-backed ``LoadSimData`` (one ``ParamDBReader``, one lazily
-    -loaded ~300MB ``chassis.pkl``) and decodes all 27 cached configs ONCE,
-    plus the chassis-derived ``unique_names`` / ``dry_mass_inc_dict`` and the
-    founder ``initial_state``. In a colony run every daughter rebuilds its
-    baseline from the same ``db_dir``, so without this memo the chassis was
-    reloaded and the 27 configs re-decoded per daughter.
+    Builds the DB-backed ``LoadSimData`` (one ``ParamDBReader``) and decodes all
+    27 cached configs ONCE, plus the DB-sourced ``unique_names`` /
+    ``dry_mass_inc_dict`` (from ``__sim_data_extras__``) and the founder
+    ``initial_state``. In a colony run every daughter rebuilds its baseline from
+    the same ``db_dir``, so without this memo the 27 configs were re-decoded per
+    daughter.
 
     This mirrors ``_load_cache_bundle_cached`` exactly: the heavy objects are
     shared read-only across calls and ONLY the mutated ``initial_state`` is
     deep-copied (in ``_load_param_db_bundle``). Sharing is safe because the
     baseline/colony build path wraps these in a ``CachedConfigLoader`` whose
-    mock ``sim_data`` carries ``unique_names`` / ``dry_mass_inc_dict`` (so
-    daughters never touch the shared chassis), and it deep-copies ``configs``
-    before any ``config_overrides`` mutation — the SAME read-only contract the
-    legacy path already relies on. The chassis itself is only ever read here
-    (``.unique_molecule_definitions.keys()`` / ``expectedDryMassIncreaseDict``),
-    never mutated per daughter. ``maxsize=2`` bounds memory (a colony reuses a
-    single ``db_dir``; each entry pins one ~300MB chassis).
+    mock ``sim_data`` carries ``unique_names`` / ``dry_mass_inc_dict``, and it
+    deep-copies ``configs`` before any ``config_overrides`` mutation — the SAME
+    read-only contract the legacy path already relies on. ``maxsize=2`` bounds
+    memory (a colony reuses a single ``db_dir``).
 
     NOTE: the ``open_and_validate`` schema gate (inside ``load_param_db_loader``)
     now runs ONCE per ``db_dir`` rather than per call — intentional, and safe
@@ -520,21 +519,29 @@ def _load_param_db_core(db_dir: str):
     configs = {n: loader.get_config_by_name(n) for n in _CACHE_CONFIG_NAMES}
     apply_legacy_shims(configs)
     # ``unique_names`` / ``dry_mass_inc_dict`` are live-object parameters the
-    # composite generators read straight off the bundle (ecoli_baseline.py);
-    # they are NOT stored in the parameter DB. Derive them from the raw chassis
-    # exported beside the DB (``chassis.pkl``) — the SAME delegate the non-cached
-    # getters use — exactly as the live build-cache path reads them off
-    # ``loader.sim_data`` (see ``_write_sim_input_bundle``). Chassis-absent DB
-    # dirs (config-only consumers) simply omit these keys.
+    # composite generators read straight off the bundle (ecoli_baseline.py).
+    # A fresh bundle stores them in the DB's ``__sim_data_extras__`` (the getters
+    # below return them with no raw object). A legacy bundle that predates the
+    # extras falls back to a chassis.pkl shipped beside the DB, if one is present.
     unique_names = loader.get_unique_names()
     dry_mass_inc_dict = loader.get_dry_mass_inc_dict()
     if unique_names is None and getattr(loader, '_raw_sim_data_path', None):
-        # Legacy DB (no stored extras): fall back to the raw chassis.
+        # Legacy bundle that still ships a chassis.pkl beside the DB: fall back
+        # to it (back-compat). Fresh DBs carry __sim_data_extras__ and never
+        # reach here.
         raw = loader._raw_loader('param_db_bundle').sim_data
         unique_names = list(
             raw.internal_state.unique_molecule
             .unique_molecule_definitions.keys())
         dry_mass_inc_dict = getattr(raw, 'expectedDryMassIncreaseDict', {})
+    elif unique_names is None:
+        # R1: a DB with neither __sim_data_extras__ nor a chassis.pkl cannot
+        # supply the live-object parameters. Fail loud instead of building a
+        # runtime with missing unique_names / dry_mass_inc_dict.
+        raise RuntimeError(
+            f"parameter DB {db_dir!r} has no __sim_data_extras__ and no "
+            "chassis.pkl to fall back to; it predates chassis-free bundles. "
+            "Re-materialize it (materialize_param_db now stores the extras).")
     if loader.get_unique_names() is not None:
         # Fresh DB (carries ``__sim_data_extras__``): the canonical runtime must
         # build NO raw/live sim_data. Fail loudly if anything constructed one.

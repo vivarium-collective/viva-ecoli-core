@@ -116,8 +116,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--paramdb-store", type=str, default=None, metavar="DIR",
         help="Content-addressed parameter-DB store root (default: "
              "$VIVA_ECOLI_CORE_PARAMDB_STORE or out/paramdb_store). The fit "
-             "materializes <DIR>/<key>/{parameters.duckdb,arrays/,chassis.pkl,"
-             "meta.json}; an identical earlier fit is reused without re-running. "
+             "materializes <DIR>/<key>/{parameters.duckdb,arrays/,meta.json}; "
+             "an identical earlier fit is reused without re-running. "
              "A store HIT skips the fit entirely and does NOT refresh the "
              "legacy out/cache bundle or parca_state.pkl.")
     return parser

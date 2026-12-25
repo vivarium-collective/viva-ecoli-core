@@ -166,16 +166,23 @@ def _validate_thin_base(db_dir: Path) -> None:
         raise ParamDBMissingBase(
             f"thin parameter DB {db_dir} references base {ref.get('base_key')!r} "
             f"but {absent} are missing. Rebuild the DB.")
-    want = ref.get("base_chassis_sha256")
-    chassis = base / "chassis.pkl"
-    if want and not chassis.exists():
+    # Tamper gate: recompute the base DB-content fingerprint and compare to what
+    # the thin dir recorded. Catches base DB/array corruption without a pickle.
+    # A thin dir with no recorded hash is a pre-chassis-free (legacy) dir whose
+    # base can no longer be tamper-verified: fail loud (R1 philosophy) rather
+    # than silently skip the gate, so a corrupt legacy base never opens unchecked.
+    want_content = ref.get("base_content_sha256")
+    if not want_content:
         raise ParamDBMissingBase(
-            f"thin DB {db_dir} records a base chassis sha but {chassis} is missing. "
-            "Rebuild the DB.")
-    if want and overlay.file_sha256(chassis) != want:
+            f"thin parameter DB {db_dir} records no base_content_sha256 in its "
+            f"{overlay.BASE_REF_FILENAME}; it predates chassis-free bundles and "
+            f"its base can no longer be verified. Re-compact (re-materialize) the "
+            f"store.")
+    from viva_ecoli_core.paramdb.base_fingerprint import base_content_fingerprint
+    if base_content_fingerprint(base) != want_content:
         raise ParamDBMissingBase(
-            f"base chassis {chassis} does not match the sha256 recorded by "
-            f"thin DB {db_dir}. Rebuild the DB.")
+            f"base content at {base} does not match the base_content_sha256 "
+            f"recorded by thin DB {db_dir}. Rebuild the DB.")
 
 
 SCHEMA_DB = "parameters.duckdb"

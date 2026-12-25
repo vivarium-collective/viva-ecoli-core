@@ -718,9 +718,11 @@ class LoadSimData:
         if self._raw_loader_instance is None:
             if self._raw_sim_data_path is None:
                 raise RuntimeError(
-                    f"Config '{name}' is not stored in the parameter DB; a raw "
-                    "sim_data source is required (pass raw_sim_data_path to "
-                    "LoadSimData.from_param_db)."
+                    f"config '{name}' is not one of the cached configs stored in "
+                    "the parameter DB, and a chassis-free param-DB loader has no "
+                    "raw sim_data to delegate to. Non-cached getters are not "
+                    "served from a param DB; build a live loader "
+                    "(LoadSimData(sim_data=...)) for them."
                 )
             self._raw_loader_instance = LoadSimData(
                 sim_data_path=self._raw_sim_data_path, **self._raw_loader_kw

@@ -61,12 +61,16 @@ def test_guard_raises_if_raw_built_on_fresh_db(native_db_dir, monkeypatch):
     core._load_param_db_core.cache_clear()
 
 
-def test_legacy_db_reaches_raw_fallback(native_db_dir, raw_spy, monkeypatch):
-    # Simulate a pre-change DB: no stored extras -> chassis fallback is the path.
+def test_legacy_db_without_chassis_fails_loud(native_db_dir, monkeypatch):
+    # R1: simulate a pre-extras DB (no __sim_data_extras__). With no chassis.pkl
+    # to fall back to, the runtime cannot supply unique_names/dry_mass and must
+    # fail loud rather than build a half-populated bundle.
     monkeypatch.setattr(LoadSimData, "get_unique_names", lambda self: None)
     monkeypatch.setattr(LoadSimData, "get_dry_mass_inc_dict", lambda self: None)
-    _, _, unique_names, _, _ = core._load_param_db_core(str(native_db_dir))
-    assert raw_spy == ["param_db_bundle"] and unique_names
+    core._load_param_db_core.cache_clear()
+    with pytest.raises(RuntimeError, match="predates chassis-free|[Rr]e-materialize"):
+        core._load_param_db_core(str(native_db_dir))
+    core._load_param_db_core.cache_clear()
 
 
 @pytest.mark.parametrize("name,golden", [

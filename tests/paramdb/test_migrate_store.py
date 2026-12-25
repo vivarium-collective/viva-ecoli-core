@@ -12,8 +12,9 @@ from viva_ecoli_core.paramdb.overlay import BASE_REF_FILENAME
 
 def _full(store, name, condition="basal", chassis=CHASSIS, configs=None):
     d = _stage(store, name, configs if configs is not None else _basal(), chassis=chassis)
-    (d / "meta.json").write_text(json.dumps(
-        {"build": {"condition": condition, "seed": 0, "mode": "fast"}}))
+    meta = json.loads((d / "meta.json").read_text())  # keep source_content_sha256
+    meta["build"] = {"condition": condition, "seed": 0, "mode": "fast"}
+    (d / "meta.json").write_text(json.dumps(meta))
     return d
 
 

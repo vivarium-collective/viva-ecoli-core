@@ -37,13 +37,15 @@ def _variant():
 
 
 def _builder(cfgs, condition="basal"):
-    chassis = pickle.dumps(FakeSimData(condition), protocol=pickle.HIGHEST_PROTOCOL)
+    # Same source object across conditions (modulo .condition) -> same source
+    # hash -> shares the base; no pickled object is persisted.
+    from viva_ecoli_core.paramdb.base_fingerprint import neutralized_source_sha256
+    src = neutralized_source_sha256(FakeSimData(condition))
 
     def build_fn(target):
         d = Path(target)
         write_param_db(cfgs, d)
-        (d / "chassis.pkl").write_bytes(chassis)
-        (d / "meta.json").write_text("{}")
+        (d / "meta.json").write_text(json.dumps({"source_content_sha256": src}))
         (d / "initial_state.json").write_text(json.dumps({"cond": condition, "x": [1, 2]}))
     return build_fn
 
@@ -80,10 +82,14 @@ def test_second_condition_reuses_base_and_saves_disk(tmp_path, capsys):
     d1 = resolve_or_build(BP, _builder(big), store_root=store)
     d2 = resolve_or_build(BP_AA, _builder(var, "with_aa"), store_root=store)
     ref = json.loads((d2 / "base_ref.json").read_text())
-    bases = [p for p in store.iterdir() if p.is_dir() and (p / "chassis.pkl").exists()]
+    # a base dir holds the shared DB but no initial_state.json (that is a thin's)
+    bases = [p for p in store.iterdir() if p.is_dir()
+             and (p / schema.DB_FILENAME).exists()
+             and not (p / "initial_state.json").exists()]
     assert len(bases) == 1 and bases[0].name == ref["base_key"]
-    for f in (schema.DB_FILENAME, "chassis.pkl", "arrays"):
+    for f in (schema.DB_FILENAME, "arrays"):
         assert not (d2 / f).exists(), f
+    assert not (d2 / "chassis.pkl").exists()
     full = tmp_path / "full"
     _builder(var, "with_aa")(full)
     full_b, thin_b, total = _du(full), _du(d2), _du(store)
@@ -136,10 +142,14 @@ def real_store(real_sim_data, tmp_path_factory):
     return store, out
 
 
-def test_real_chassis_neutralization_deterministic(real_store):
-    # reaching here means the 2nd build did NOT raise BaseArtifactMismatch
+def test_real_base_shared_across_conditions(real_store):
+    # reaching here means the 2nd real build did NOT raise BaseArtifactMismatch:
+    # the condition-invariant source hash proved both conditions share one base,
+    # with NO pickled object persisted.
     store, d = real_store
-    bases = [p for p in store.iterdir() if (p / "chassis.pkl").exists()]
+    bases = [p for p in store.iterdir()
+             if (p / schema.DB_FILENAME).exists()
+             and not (p / "initial_state.json").exists()]
     assert len(bases) == 1
     for n in ("basal", "with_aa"):
         ref = json.loads((d[n] / "base_ref.json").read_text())
@@ -149,17 +159,6 @@ def test_real_chassis_neutralization_deterministic(real_store):
         assert not (t / f).exists(), f
     print(f"\nREAL STORAGE basal_thin={_du(d['basal'])}B with_aa_thin={_du(t)}B "
           f"base={_du(bases[0])}B total={_du(store)}B")
-
-
-def test_real_nonbasal_condition_reapply(real_store, real_sim_data):
-    from viva_ecoli_core.core import load_param_db_loader
-    store, d = real_store
-    loader = load_param_db_loader(str(d["with_aa"]))
-    assert loader._raw_loader_kw.get("condition") == "with_aa"
-    raw = loader._raw_loader("ecoli-mass")    # hydrates the shared base chassis
-    assert raw.sim_data.condition == "with_aa"
-    exp_nutrients = real_sim_data.conditions["with_aa"]["nutrients"]
-    assert raw.media_timeline == ((0, exp_nutrients),)
 
 
 def test_real_nonbasal_cached_configs_equal_full(real_store, real_sim_data, tmp_path):
