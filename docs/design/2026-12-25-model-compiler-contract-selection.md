@@ -50,10 +50,43 @@ contracts. `contract_coverage_gaps()` reports the list. These are small complete
 fixes to each process's contract (declare the missing port) — a tracked follow-up
 that moves the contracts closer to the true method definitions.
 
+## Done: the 5 contracts completed
+
+All five gaps are filled — each process's `ProcessContract` now declares every port
+it wires, with a description grounded in the process's `inputs()`/`outputs()` and
+usage. `contract_coverage_gaps()` is empty; the test asserts every process contract
+covers its wiring. A registry-resolution fix (`impl_class_map` prefers the
+most-derived class on a name collision) also corrected the one collision, so
+`ecoli-polypeptide-elongation` resolves to the concrete `SteadyStatePolypeptideElongation`
+the composite actually wires.
+
+## Done: build-from-manifest (pbg definition)
+
+`model_builder.build_pbg_definition(manifest, loader=None)` compiles the manifest into
+a **process-bigraph composite definition** — for each model-dynamics process a node:
+
+```yaml
+ecoli-equilibrium:
+  _type: step
+  address: local:Equilibrium        # the executable module
+  wiring: {bulk: [bulk], listeners: [listeners], timestep: [timestep], ...}  # topology
+  config: <get_config_by_name>      # ParCa-materialized params, when a loader is given
+  contract_appropriate: true
+```
+
+This is the "select & connect to executable modules" step and the "compiled to the
+process-bigraph definition with specific modules" deliverable: it writes the model's
+module selection + connections out as a pbg definition, faithful to each
+implementation module's own topology, and **cross-checked against the imperative
+builder** — the processes `ecoli_baseline` registers in `PARTITIONED_PROCESSES`
+compile to the same classes. Config is filled from the same param-DB provenance the
+manifest records (bundle-gated test).
+
 ## Scope / follow-ups
 
-- **Complete the 5 contracts** so every process's contract covers its wiring.
-- **Build-from-manifest** — a composite builder that consumes the compiled plan to
-  instantiate + wire the modules, validated against the imperative `ecoli_baseline`
-  builder; the step that makes the manifest the authoritative composite source and,
-  ultimately, engine-portable.
+- **Listener/infrastructure nodes + execution layering** — the builder covers the 15
+  model-dynamics processes; the 9 listeners, 3 infrastructure nodes, and the
+  `BASE_EXECUTION_LAYERS` ordering/partitioning are a later increment.
+- **Run the compiled composite** and assert full output parity with `ecoli_baseline`
+  end-to-end — the step that makes the manifest the authoritative, engine-portable
+  composite source.
