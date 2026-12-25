@@ -1,0 +1,41 @@
+# Hand-authored TEMPLATE for the equilibrium model file.
+# ParCa supplies species/symbols/reactions (the data); this file owns the
+# parts ParCa cannot derive: name, kinetics tag, the contract method
+# statement, and optional features (e.g. tetracycline). model_generate fuses
+# this with the reconstruction to produce the committed equilibrium.yaml.
+name: equilibrium
+kinetics: equilibrium_mass_action
+features:
+  tetracycline:
+    description: MarR-tetracycline equilibrium binding; enabled when data/marA_binding/gene_fc.csv is present (mar_regulon).
+    reference: sim_data.py _have_gene_fc block; Viveiros et al. 2007
+    adds_species:
+    - CPLX0-7710[c]
+    - tetracycline[c]
+    - marR-tet[c]
+    reactions:
+    - id: marR-tet
+      reactants:
+        CPLX0-7710[c]: 1
+        tetracycline[c]: 1
+      products:
+        marR-tet[c]: 1
+      rate_fwd: 1.0
+      rate_rev: 1.0e-06
+      note: rate_rev=1e-6 tuned for full MarR inactivation at 1.5 mg/L tetracycline
+contract:
+  math:
+  - dy/dt = S . r(y)   (reaction-network ODE at equilibrium binding)
+  - r_j(y) = kf_j * prod_i y_i^max(-S_ij,0) - kr_j^fwd_stoich_j * prod_i y_i^max(S_ij,0)
+  assumptions:
+  - mass-action with symbolic forward/reverse constants kf/kr (bound at runtime)
+  - reverse flux scaled by kr^(max reactant stoichiometry) for dissociation
+  - single product (stoichiometry 1) per reaction
+  - feature-tagged reactions are active only when that feature is enabled in sim_data
+  requires:
+  - y0 >= 0
+  ensures:
+  - y >= 0
+  - per-moiety mass conservation (moieties = left null space of S)
+  references:
+  - vEcoli reconstruction equilibrium._make_rates

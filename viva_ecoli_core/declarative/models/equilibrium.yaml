@@ -1,13 +1,9 @@
-# Equilibrium binding -- AUTHORITATIVE declarative model file.
-#
-# Statement of the equilibrium method: 110 species, 40 reactions. sim_data's
-# get_equilibrium_config sources the rate law (stoichiometry, kf/kr constants,
-# symbolic_rates) from THIS file, which flows ParCa -> materialize -> param DB -> sim.
-# Mass-action with SYMBOLIC rate constants kf/kr (reverse scaled by kr^fwd_stoich for
-# dissociation). Feature-tagged reactions (e.g. marR-tet, tetracycline) are included
-# only when sim_data enables that feature -- surfacing what was a buried imperative
-# augmentation. Generated once from the native 95b0b45 reconstruction; equivalence
-# (byte-exact srepr + exact stoichiometry) pinned by test_equilibrium_equivalence.py.
+# GENERATED from the ParCa reconstruction + the model template by
+# viva_ecoli_core.declarative.model_generate -- do not hand-edit.
+# species / symbols / reactions track the reconstruction; name / kinetics /
+# contract / features come from the template. Edit the template (method or
+# features) or ParCa (data), then regenerate. Drift from the reconstruction
+# fails tests/declarative/test_model_generate.py.
 name: equilibrium
 kinetics: equilibrium_mass_action
 symbols:
@@ -778,8 +774,7 @@ reactions:
   rate_rev: 1.0e-08
 features:
   tetracycline:
-    description: MarR-tetracycline equilibrium binding; enabled when data/marA_binding/gene_fc.csv is
-      present (mar_regulon).
+    description: MarR-tetracycline equilibrium binding; enabled when data/marA_binding/gene_fc.csv is present (mar_regulon).
     reference: sim_data.py _have_gene_fc block; Viveiros et al. 2007
     adds_species:
     - CPLX0-7710[c]
