@@ -1,0 +1,37 @@
+# Two-component system (TCS) — declarative model file.
+#
+# PLACEHOLDER STRUCTURE (Task 1). The real phosphotransfer reactions and rate
+# laws are transcribed from the reconstruction's symbolic_rates in Task 3
+# (reconstruction-equivalence), and this file becomes authoritative in Task 5.
+name: two_component_system
+
+symbols:
+  k_f: {unit: "1/s", description: forward (phosphorylation) rate constant}
+  k_r: {unit: "1/s", description: reverse (dephosphorylation) rate constant}
+  HK:  {unit: count, description: histidine kinase}
+  HKp: {unit: count, description: phosphorylated histidine kinase}
+  ATP: {unit: count, description: ATP}
+
+species: [HK, HKp, ATP]
+
+parameters:
+  k_f: 1.0
+  k_r: 0.5
+
+reactions:
+  - id: phosphorylation
+    stoichiometry: {HK: -1, HKp: 1, ATP: -1}
+    rate: "k_f*HK*ATP - k_r*HKp"
+
+contract:
+  math:
+    - "dy/dt = S . r(y)   (reaction-network ODE, y = species counts/concentrations)"
+  conserved_moieties:
+    total_HK: {HK: 1, HKp: 1}
+  requires:
+    - "y0 >= 0"
+    - "S well-formed (species x reactions)"
+  ensures:
+    - "y >= 0"
+    - "per-moiety mass conservation"
+  references: []
