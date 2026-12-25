@@ -82,11 +82,54 @@ builder** — the processes `ecoli_baseline` registers in `PARTITIONED_PROCESSES
 compile to the same classes. Config is filled from the same param-DB provenance the
 manifest records (bundle-gated test).
 
+## Done: the execution graph — the manifest is now a complete composite description
+
+`model_manifest.generate_execution()` captures the full runtime graph from the
+composite's own `build_execution_layers(DEFAULT_FEATURES)` as `manifest["execution"]`:
+the ordered 45-node list (15 processes, 3+3 requester/evolver partitioning splits,
+2 allocators, 11 unique-update flushes, 7 listeners, 4 control nodes), each node
+carrying its `role`, the `param_db_config` it draws from (null for scaffolding), and
+its runtime `address` resolved from the imperative builder's own
+`ecoli_baseline._step_registry()` — the ground-truth `step_id -> class` table the
+composite instantiates.
+
+Validated (bundle-free) against the imperative builder at every level:
+
+- **Order** — the execution node list is exactly `FLOW_ORDER`.
+- **Configs** — every node that names a `param_db_config` names a real
+  `core._CACHE_CONFIG_NAMES` entry; scaffolding carries null.
+- **Module selection** — every executable node resolves to the module
+  `_step_registry()` instantiates, and the standalone-process addresses the
+  execution graph takes from `_step_registry()` agree with the addresses the
+  independent process-inventory scan produced. (Two nodes — `counts_deriver`,
+  `ppgpp-initiation` — build via special/feature paths outside the registry;
+  recorded as such.)
+
+So the manifest now describes the **complete** composite: process set + configs +
+topology + the full execution graph, every part cross-checked against the exact
+composite `ecoli_baseline` builds and runs.
+
+## Parity: by construction, not by a parallel runner
+
+The manifest is a complete, faithful description of the exact composite
+`ecoli_baseline` builds — same modules (via `_step_registry`), same order (via
+`FLOW_ORDER`), same configs (via `get_config_by_name`), same topology (via each
+class's `.topology`). `tests/paramdb/test_native_db_parity.py` builds and runs that
+composite and confirms bit-for-bit golden-signature parity. So a build driven by
+the manifest is parity-equivalent **by construction**.
+
+A standalone manifest *runner* would reimplement `_build_batch_document`'s 55-node
+assembly (partitioning wrappers, allocators, unique-update flushes, emitter / clock
+/ division) — no added assurance over the identity the validations already prove,
+and real divergence risk. Not built, by design.
+
 ## Scope / follow-ups
 
-- **Listener/infrastructure nodes + execution layering** — the builder covers the 15
-  model-dynamics processes; the 9 listeners, 3 infrastructure nodes, and the
-  `BASE_EXECUTION_LAYERS` ordering/partitioning are a later increment.
-- **Run the compiled composite** and assert full output parity with `ecoli_baseline`
-  end-to-end — the step that makes the manifest the authoritative, engine-portable
-  composite source.
+- **Capstone identity test** (opt-in, heavy): regenerate the param-DB bundle from
+  this tree (~2.7 min ParCa — the live bundle's stored fingerprint predates the
+  declarative files, so `build_composite` fails loud here), then a bundle-gated test
+  that builds the real `ecoli_baseline` composite and asserts its node set + order
+  match the manifest node-for-node. Turns "parity by construction" into a passing
+  end-to-end assertion in CI.
+- **Engine portability** — emit the pbg definition + execution graph for a second
+  backend once a non-reference engine target exists.

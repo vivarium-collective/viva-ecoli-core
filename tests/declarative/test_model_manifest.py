@@ -85,6 +85,52 @@ def test_declarative_processes_are_process_kind_with_a_contract():
             assert p["contract"] is True
 
 
+def test_execution_order_matches_the_composite_flow_order():
+    """The manifest's execution graph is exactly the composite's own
+    build_execution_layers(DEFAULT_FEATURES) flattening — so it faithfully
+    describes the runtime structure (splits, allocators, flushes, control)."""
+    from viva_ecoli_core.composites.ecoli_baseline import DEFAULT_FEATURES, FLOW_ORDER
+
+    execution = generate_manifest()["execution"]
+    assert execution["features"] == list(DEFAULT_FEATURES)
+    assert [n["node"] for n in execution["order"]] == list(FLOW_ORDER)
+
+
+def test_execution_nodes_reference_only_real_param_db_configs():
+    """Every node that names a param_db_config names a real one; requester/evolver
+    splits share their base process's config; scaffolding carries null."""
+    execution = generate_manifest()["execution"]
+    cache = set(core._CACHE_CONFIG_NAMES)
+    for n in execution["order"]:
+        if n["param_db_config"] is not None:
+            assert n["param_db_config"] in cache
+        if n["role"] in ("allocator", "unique_update", "control"):
+            assert n["param_db_config"] is None
+
+
+def test_execution_nodes_resolve_to_the_builders_runtime_modules():
+    """Every executable node (not pure scaffolding) resolves to the module the
+    imperative builder instantiates — the manifest selects the same modules the
+    composite runs. Cross-validated: the standalone-process addresses the execution
+    graph takes from ecoli_baseline._step_registry match the addresses the
+    independent process-inventory scan produced."""
+    manifest = generate_manifest()
+    proc_addr = {p["param_db_config"]: p["address"] for p in manifest["processes"]}
+    # built via special/feature paths outside _step_registry (no runtime class table
+    # entry): the counts deriver and the ppGpp feature step.
+    SPECIAL = {"counts_deriver", "ppgpp-initiation"}
+    for n in manifest["execution"]["order"]:
+        if n["role"] in ("allocator", "unique_update", "control"):
+            assert n["address"] is None
+            continue
+        if n["node"] in SPECIAL:
+            continue
+        assert n["address"], f"{n['node']} did not resolve to a runtime module"
+        # standalone processes: the two independent resolution paths must agree
+        if n["role"] == "process" and n["param_db_config"] in proc_addr:
+            assert n["address"] == proc_addr[n["param_db_config"]]
+
+
 def test_committed_manifest_matches_the_generator():
     """The committed YAML is exactly what the generator produces, so a code
     change that moves the surface fails here until the manifest is regenerated."""

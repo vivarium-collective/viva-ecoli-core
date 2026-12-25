@@ -147,6 +147,58 @@ def _dispatch_mapping() -> dict[str, str]:
     return mapping
 
 
+_CONTROL_NODES = {"emitter", "global_clock", "mark_d_period", "division"}
+
+
+def _classify_node(node: str, cache_names) -> tuple[str, str | None]:
+    """Classify an execution-graph node into (role, param_db_config).
+
+    role ∈ {process, requester, evolver, allocator, unique_update, listener,
+    control}. param_db_config is the materialize key the node draws from, or None
+    for pure scaffolding (allocators, unique_updates, control)."""
+    if node.endswith("_requester"):
+        base = node[: -len("_requester")]
+        return "requester", base if base in cache_names else None
+    if node.endswith("_evolver"):
+        base = node[: -len("_evolver")]
+        return "evolver", base if base in cache_names else None
+    if node.startswith("allocator"):
+        return "allocator", None
+    if node.startswith("unique_update"):
+        return "unique_update", None
+    if node in _CONTROL_NODES:
+        return "control", None
+    if "listener" in node or node == "counts_deriver":
+        return "listener", node if node in cache_names else None
+    return "process", node if node in cache_names else None
+
+
+def generate_execution() -> dict:
+    """The full execution graph, generated from the composite's own
+    ``build_execution_layers(DEFAULT_FEATURES)`` — the ordered node list with each
+    node's role and the param-DB config it draws from. This captures the runtime
+    structure (partitioning splits, allocators, unique-update flushes, listeners,
+    control nodes) that the per-process inventory does not."""
+    from viva_ecoli_core import core
+    from viva_ecoli_core.composites.ecoli_baseline import (
+        DEFAULT_FEATURES, FLOW_ORDER, _step_registry,
+    )
+
+    cache_names = set(core._CACHE_CONFIG_NAMES)
+    # the imperative builder's own step_id -> runtime class table (the ground truth
+    # for which module each execution node instantiates; requester/evolver nodes
+    # resolve to the generic partition wrappers).
+    registry = {sid: cls for sid, (cls, _kind) in _step_registry().items()}
+    order = []
+    for node in FLOW_ORDER:
+        role, cfg = _classify_node(node, cache_names)
+        cls = registry.get(node)
+        address = _address_of(cls) if cls is not None else None
+        order.append({"node": node, "role": role,
+                      "param_db_config": cfg, "address": address})
+    return {"features": list(DEFAULT_FEATURES), "order": order}
+
+
 def generate_manifest() -> dict:
     """Build the baseline model manifest from the live registry.
 
@@ -186,4 +238,5 @@ def generate_manifest() -> dict:
             "LoadSimData.get_config_by_name -> param DB -> sim"
         ),
         "processes": processes,
+        "execution": generate_execution(),
     }

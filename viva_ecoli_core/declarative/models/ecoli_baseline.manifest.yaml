@@ -454,3 +454,187 @@ processes:
     - listeners
     allocator_rng:
     - allocator_rng
+execution:
+  features:
+  - ppgpp_regulation
+  order:
+  - node: post-division-mass-listener
+    role: listener
+    param_db_config: post-division-mass-listener
+    address: mass_deriver.PostDivisionMassDeriver
+  - node: unique_update_1
+    role: unique_update
+    param_db_config:
+    address:
+  - node: media_update
+    role: process
+    param_db_config: media_update
+    address: media_update.MediaUpdate
+  - node: unique_update_2
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-tf-unbinding
+    role: process
+    param_db_config: ecoli-tf-unbinding
+    address: tf_unbinding.TfUnbinding
+  - node: exchange_data
+    role: process
+    param_db_config: exchange_data
+    address: exchange_data.ExchangeData
+  - node: unique_update_3
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-equilibrium
+    role: process
+    param_db_config: ecoli-equilibrium
+    address: equilibrium.Equilibrium
+  - node: ecoli-two-component-system
+    role: process
+    param_db_config: ecoli-two-component-system
+    address: two_component_system.TwoComponentSystem
+  - node: ecoli-rna-maturation
+    role: process
+    param_db_config: ecoli-rna-maturation
+    address: rna_maturation.RnaMaturation
+  - node: unique_update_4
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-tf-binding
+    role: process
+    param_db_config: ecoli-tf-binding
+    address: tf_binding.TfBinding
+  - node: unique_update_5
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-protein-degradation
+    role: process
+    param_db_config: ecoli-protein-degradation
+    address: protein_degradation.ProteinDegradation
+  - node: ppgpp-initiation
+    role: process
+    param_db_config:
+    address:
+  - node: ecoli-complexation
+    role: process
+    param_db_config: ecoli-complexation
+    address: complexation.Complexation
+  - node: ecoli-chromosome-replication
+    role: process
+    param_db_config: ecoli-chromosome-replication
+    address: chromosome_replication.ChromosomeReplication
+  - node: ecoli-polypeptide-initiation
+    role: process
+    param_db_config: ecoli-polypeptide-initiation
+    address: polypeptide_initiation.PolypeptideInitiation
+  - node: ecoli-transcript-initiation
+    role: process
+    param_db_config: ecoli-transcript-initiation
+    address: transcript_initiation.TranscriptInitiation
+  - node: ecoli-rna-degradation_requester
+    role: requester
+    param_db_config: ecoli-rna-degradation
+    address: partition.Requester
+  - node: allocator_2
+    role: allocator
+    param_db_config:
+    address:
+  - node: ecoli-rna-degradation_evolver
+    role: evolver
+    param_db_config: ecoli-rna-degradation
+    address: partition.Evolver
+  - node: unique_update_6
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-polypeptide-elongation_requester
+    role: requester
+    param_db_config: ecoli-polypeptide-elongation
+    address: partition.Requester
+  - node: ecoli-transcript-elongation_requester
+    role: requester
+    param_db_config: ecoli-transcript-elongation
+    address: partition.Requester
+  - node: allocator_3
+    role: allocator
+    param_db_config:
+    address:
+  - node: ecoli-polypeptide-elongation_evolver
+    role: evolver
+    param_db_config: ecoli-polypeptide-elongation
+    address: partition.Evolver
+  - node: ecoli-transcript-elongation_evolver
+    role: evolver
+    param_db_config: ecoli-transcript-elongation
+    address: partition.Evolver
+  - node: unique_update_7
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-chromosome-structure
+    role: process
+    param_db_config: ecoli-chromosome-structure
+    address: chromosome_structure.ChromosomeStructure
+  - node: unique_update_8
+    role: unique_update
+    param_db_config:
+    address:
+  - node: ecoli-metabolism
+    role: process
+    param_db_config: ecoli-metabolism
+    address: metabolism.Metabolism
+  - node: unique_update_9
+    role: unique_update
+    param_db_config:
+    address:
+  - node: counts_deriver
+    role: listener
+    param_db_config:
+    address:
+  - node: ecoli-mass-listener
+    role: listener
+    param_db_config: ecoli-mass-listener
+    address: mass_deriver.MassDeriver
+  - node: replication_data_listener
+    role: listener
+    param_db_config:
+    address: replication_data.ReplicationData
+  - node: ribosome_data_listener
+    role: listener
+    param_db_config: ribosome_data_listener
+    address: translation_deriver.TranslationDeriver
+  - node: rna_synth_prob_listener
+    role: listener
+    param_db_config: rna_synth_prob_listener
+    address: rna_synth_prob.RnaSynthProb
+  - node: rnap_data_listener
+    role: listener
+    param_db_config: rnap_data_listener
+    address: rnap_data.RnapData
+  - node: unique_update_10
+    role: unique_update
+    param_db_config:
+    address:
+  - node: emitter
+    role: control
+    param_db_config:
+    address:
+  - node: global_clock
+    role: control
+    param_db_config:
+    address:
+  - node: mark_d_period
+    role: control
+    param_db_config:
+    address:
+  - node: unique_update_11
+    role: unique_update
+    param_db_config:
+    address:
+  - node: division
+    role: control
+    param_db_config:
+    address:
