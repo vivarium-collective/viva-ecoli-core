@@ -61,8 +61,15 @@ def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
     with open(chassis, "wb") as fh:
         pickle.dump(sim_data_obj, fh, protocol=pickle.HIGHEST_PROTOCOL)
 
+    from viva_ecoli_core.paramdb.base_fingerprint import neutralized_source_sha256
+
     meta = chassis_provenance(chassis, build=bp)
     meta["configs"] = sorted(configs)
+    # Condition-invariant source hash: proves two conditions off the same fit
+    # share a base, WITHOUT persisting the object. Computed from the transient
+    # object here (the one place it is in hand); the chassis pickle itself goes
+    # away in a later increment.
+    meta["source_content_sha256"] = neutralized_source_sha256(sim_data_obj)
     tmp = out / (META_FILENAME + ".tmp")
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2, default=str)

@@ -185,6 +185,30 @@ def assert_base_invariants(stage_dir, base_dir) -> None:
             f"stored base at {base_dir}; refusing to overwrite the base or "
             "silently proceed. The seed/condition-invariance assumption behind "
             "the shared base is violated (or pickling is non-deterministic).")
+    _assert_source_hash_invariant(stage_dir, base_dir)
+
+
+def _assert_source_hash_invariant(stage_dir, base_dir) -> None:
+    """Chassis-free invariance proof: the ``source_content_sha256`` recorded in
+    this condition's ``meta.json`` (at materialize) must equal the base's. This
+    is the replacement for the neutral-chassis byte-compare; both run until the
+    chassis is removed. Skipped only if either meta lacks the hash (legacy)."""
+    import json
+
+    stage_meta = Path(stage_dir) / META_FILENAME
+    base_meta = Path(base_dir) / META_FILENAME
+    if not (stage_meta.exists() and base_meta.exists()):
+        return
+    want = json.loads(base_meta.read_text()).get("source_content_sha256")
+    got = json.loads(stage_meta.read_text()).get("source_content_sha256")
+    if want is None or got is None:
+        return
+    if got != want:
+        raise BaseArtifactMismatch(
+            f"source_content_sha256 for the fit staged at {stage_dir} ({got}) "
+            f"differs from the shared base at {base_dir} ({want}); the "
+            "seed/condition-invariance assumption behind the shared base is "
+            "violated. Refusing to proceed.")
 
 
 def compute_overlay(base_dir, cond_dir, overlay_dir) -> dict:
@@ -451,10 +475,13 @@ def split_to_base_overlay(staging_dir, store_root, base_key: str,
     verify_round_trip(base_dir, staging_dir, overlay_dir)
 
     with open(overlay_dir / BASE_REF_FILENAME, "w", encoding="utf-8") as fh:
-        # base_chassis_sha256: the chassis actually SERVED is the base's, so
-        # consumers verify it against this, not the thin meta.json's chassis sha.
+        # base_content_sha256: a hash over the base's PERSISTED DB content
+        # (params rows + arrays), recomputable at open — the chassis-free tamper
+        # gate. base_chassis_sha256 is kept until the chassis is removed.
+        from viva_ecoli_core.paramdb.base_fingerprint import base_content_fingerprint
         json.dump({"base_key": base_key,
-                   "base_chassis_sha256": file_sha256(base_dir / CHASSIS_FILENAME)},
+                   "base_chassis_sha256": file_sha256(base_dir / CHASSIS_FILENAME),
+                   "base_content_sha256": base_content_fingerprint(base_dir)},
                   fh)
     for name in PASSTHROUGH_FILES:
         src = staging_dir / name

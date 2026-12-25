@@ -176,6 +176,16 @@ def _validate_thin_base(db_dir: Path) -> None:
         raise ParamDBMissingBase(
             f"base chassis {chassis} does not match the sha256 recorded by "
             f"thin DB {db_dir}. Rebuild the DB.")
+    # Chassis-free tamper gate: recompute the base DB-content fingerprint and
+    # compare to what the thin dir recorded. Catches base DB/array corruption
+    # without the pickle. (Both gates run until the chassis is removed.)
+    want_content = ref.get("base_content_sha256")
+    if want_content:
+        from viva_ecoli_core.paramdb.base_fingerprint import base_content_fingerprint
+        if base_content_fingerprint(base) != want_content:
+            raise ParamDBMissingBase(
+                f"base content at {base} does not match the base_content_sha256 "
+                f"recorded by thin DB {db_dir}. Rebuild the DB.")
 
 
 SCHEMA_DB = "parameters.duckdb"
