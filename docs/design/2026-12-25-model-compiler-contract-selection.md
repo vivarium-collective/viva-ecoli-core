@@ -109,27 +109,54 @@ So the manifest now describes the **complete** composite: process set + configs 
 topology + the full execution graph, every part cross-checked against the exact
 composite `ecoli_baseline` builds and runs.
 
-## Parity: by construction, not by a parallel runner
+## Done: the capstone — the manifest IS the built composite (end-to-end)
 
-The manifest is a complete, faithful description of the exact composite
-`ecoli_baseline` builds — same modules (via `_step_registry`), same order (via
-`FLOW_ORDER`), same configs (via `get_config_by_name`), same topology (via each
-class's `.topology`). `tests/paramdb/test_native_db_parity.py` builds and runs that
-composite and confirms bit-for-bit golden-signature parity. So a build driven by
-the manifest is parity-equivalent **by construction**.
+`tests/declarative/test_manifest_composite_identity.py` closes the loop: it **builds
+the real `ecoli_baseline` composite** (`build_composite`, full provenance check, no
+bypass) and asserts the live composite's node graph is exactly what
+`generate_manifest()["execution"]` describes:
 
-A standalone manifest *runner* would reimplement `_build_batch_document`'s 55-node
-assembly (partitioning wrappers, allocators, unique-update flushes, emitter / clock
-/ division) — no added assurance over the identity the validations already prove,
-and real divergence risk. Not built, by design.
+- **Node graph + order** — the built single cell's `agents/0` process/step nodes, in
+  build order, equal the manifest's execution order (minus `shape_step`, the
+  single-cell shape/division scaffolding that is not part of `build_execution_layers`).
+- **Module binding** — each built node's `local:` address ends with the
+  `module.Class` address the manifest selected.
+
+So "parity by construction" is now a **passing end-to-end assertion**: the thing that
+builds and runs is the thing the manifest describes.
+
+Bundle-gated on `VIVA_ECOLI_NATIVE_CACHE` (a bundle whose stored fingerprint matches
+this tree — the live reference bundles do not, so `build_composite` fails loud on
+them). Skips without it, like the other bundle-gated tests.
+
+### Regenerating a fingerprint-matching bundle
+
+The raw `SimulationDataEcoli` (ParCa output) is **upstream** of the whole declarative
+layer (selectors, contracts, manifest are all post-ParCa), so no full ParCa re-run is
+needed — hydrate from an existing raw sim_data and let `save_sim_input` re-materialize
+the param DB from this tree and write a fresh fingerprint:
+
+```python
+import pickle
+from viva_ecoli_core.core import save_sim_input
+sim_data = pickle.load(open("<existing>/simData.cPickle", "rb"))  # needs the v2ecoli-alias shim
+save_sim_input(sim_data, bundle_dir="out/cache_manifest", seed=0)
+# VIVA_ECOLI_NATIVE_CACHE=out/cache_manifest pytest tests/declarative/test_manifest_composite_identity.py
+```
+
+(A from-scratch `viva-ecoli-core-parca` build also works and additionally records the
+`derived_from` provenance chain; the hydrate-and-rematerialize path above leaves that
+chain empty — a non-fatal staleness warning — but produces an identical, buildable
+param DB because ParCa output is unchanged.)
+
+## Still a non-goal: a standalone manifest runner
+
+A separate manifest *runner* would reimplement `_build_batch_document`'s 55-node
+assembly (partitioning wrappers, allocators, unique-update flushes, emitter / clock /
+division) — no added assurance over the capstone identity test, and real divergence
+risk. Not built, by design.
 
 ## Scope / follow-ups
 
-- **Capstone identity test** (opt-in, heavy): regenerate the param-DB bundle from
-  this tree (~2.7 min ParCa — the live bundle's stored fingerprint predates the
-  declarative files, so `build_composite` fails loud here), then a bundle-gated test
-  that builds the real `ecoli_baseline` composite and asserts its node set + order
-  match the manifest node-for-node. Turns "parity by construction" into a passing
-  end-to-end assertion in CI.
 - **Engine portability** — emit the pbg definition + execution graph for a second
   backend once a non-reference engine target exists.
