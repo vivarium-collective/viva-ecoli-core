@@ -51,17 +51,15 @@ def _classify(name: str) -> str:
     return "process"
 
 
-def _process_registry() -> dict[str, dict]:
-    """Scan the implementation packages for Process/Step classes that declare a
-    ``name``, returning ``{name: {address, topology, contract}}``.
-
-    Faithful and bundle-free: a module's own ``name`` / ``topology`` / ``contract``
-    class attributes are its self-description; this reads them without building a
-    sim_data bundle or a composite.
-    """
+def impl_class_map() -> dict[str, type]:
+    """``name -> implementation class`` for every Process/Step that declares a
+    ``name``, scanning the implementation packages. On a name collision between a
+    base class and its subclass (both declaring the same ``name``), the
+    **most-derived** class wins — the composite wires the concrete subclass (e.g.
+    ``SteadyStatePolypeptideElongation`` over ``BasePolypeptideElongation``)."""
     import process_bigraph as pb
 
-    reg: dict[str, dict] = {}
+    classes: dict[str, type] = {}
     for pkgname in _IMPL_PACKAGES:
         try:
             pkg = importlib.import_module(pkgname)
@@ -80,14 +78,31 @@ def _process_registry() -> dict[str, dict]:
                 if obj in (pb.Process, pb.Step) or not issubclass(obj, (pb.Process, pb.Step)):
                     continue
                 pname = getattr(obj, "name", None)
-                if not pname or pname in reg:
+                if not pname:
                     continue
-                topo = getattr(obj, "topology", None)
-                reg[pname] = {
-                    "address": f"{modinfo.name}.{obj.__qualname__}",
-                    "topology": {k: list(v) for k, v in dict(topo).items()} if topo else None,
-                    "contract": bool(getattr(obj, "contract", None)),
-                }
+                prev = classes.get(pname)
+                # most-derived wins; a first sighting always registers
+                if prev is None or issubclass(obj, prev):
+                    classes[pname] = obj
+    return classes
+
+
+def _address_of(cls) -> str:
+    return f"{cls.__module__.split('.')[-1]}.{cls.__qualname__}"
+
+
+def _process_registry() -> dict[str, dict]:
+    """``{name: {address, topology, contract}}`` from each implementation class's
+    own ``name`` / ``topology`` / ``contract`` attributes — faithful and bundle-free
+    (no sim_data, no composite)."""
+    reg: dict[str, dict] = {}
+    for pname, obj in impl_class_map().items():
+        topo = getattr(obj, "topology", None)
+        reg[pname] = {
+            "address": _address_of(obj),
+            "topology": {k: list(v) for k, v in dict(topo).items()} if topo else None,
+            "contract": bool(getattr(obj, "contract", None)),
+        }
     return reg
 
 

@@ -312,6 +312,7 @@ class Metabolism(Step):
             "global_time": "Clock read used to gate the update and stamp next_update_time.",
             "timestep": "Integration/flux-to-count timestep dt (s).",
             "next_update_time": "Scheduled next-run time gating update_condition.",
+            "imposed_flux_bounds": "Reads {fba_reaction_id: {'lower'/'upper': value}} externally-imposed reaction flux bounds, applied to the LP before the solve (drug-/mechanism-agnostic: an injected subsystem owns which reaction and what value).",
         },
         outputs={
             "bulk": "Writes stochastically-rounded, zero-floored Δmetabolite counts from the FBA output_molecule_changes.",

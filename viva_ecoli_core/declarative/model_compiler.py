@@ -24,11 +24,7 @@ compete to implement the same declarative definition.
 """
 from __future__ import annotations
 
-import importlib
-import inspect
-import pkgutil
-
-from viva_ecoli_core.declarative.model_manifest import _IMPL_PACKAGES, generate_manifest
+from viva_ecoli_core.declarative.model_manifest import generate_manifest, impl_class_map
 
 # A declarative rate-law definition needs a module whose contract declares a
 # compiled rate function and its Jacobian; stoichiometry is matched by name
@@ -38,31 +34,9 @@ _RATE_LAW_KEYS = {"rates_fn", "rates_jac_fn"}
 
 def _impl_classes() -> dict[str, type]:
     """``name -> class`` for every implementation module (Process/Step with a
-    ``name``), so a candidate's ProcessContract can be read."""
-    import process_bigraph as pb
-
-    classes: dict[str, type] = {}
-    for pkgname in _IMPL_PACKAGES:
-        try:
-            pkg = importlib.import_module(pkgname)
-        except Exception:
-            continue
-        for modinfo in pkgutil.iter_modules(pkg.__path__):
-            if modinfo.ispkg:
-                continue
-            try:
-                mod = importlib.import_module(f"{pkgname}.{modinfo.name}")
-            except Exception:
-                continue
-            for _, obj in vars(mod).items():
-                if not (inspect.isclass(obj) and obj.__module__ == mod.__name__):
-                    continue
-                if obj in (pb.Process, pb.Step) or not issubclass(obj, (pb.Process, pb.Step)):
-                    continue
-                pname = getattr(obj, "name", None)
-                if pname and pname not in classes:
-                    classes[pname] = obj
-    return classes
+    ``name``), most-derived winning on a collision, so a candidate's
+    ProcessContract can be read."""
+    return impl_class_map()
 
 
 def _address(cls) -> str:

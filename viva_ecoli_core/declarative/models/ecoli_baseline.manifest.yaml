@@ -283,7 +283,7 @@ processes:
     - attenuation_config
 - param_db_config: ecoli-polypeptide-elongation
   kind: process
-  address: polypeptide_elongation.BasePolypeptideElongation
+  address: polypeptide_elongation.SteadyStatePolypeptideElongation
   builder: get_polypeptide_elongation_config
   model_file:
   contract: true

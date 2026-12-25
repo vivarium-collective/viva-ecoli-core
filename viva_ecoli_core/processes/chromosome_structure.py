@@ -189,6 +189,15 @@ class ChromosomeStructure(Step):
                 "Reads domain_index, coordinates, DnaA_bound, pool_label and DnaA_bound_form to select "
                 "passed boxes for duplication and to release any DnaA bound on them."
             ),
+            "oriCs": (
+                "Reads replication-origin (oriC) unique molecules' domain_index to locate the origins "
+                "per chromosome domain when updating chromosome structure."
+            ),
+            "chromosomal_segments": (
+                "Reads the chromosomal-segment unique molecules (DNA segments between bound molecules, "
+                "with boundary coordinates and linking number) whose topology is updated as molecules "
+                "are added, removed, or passed by replication forks."
+            ),
             "global_time": "Reads simulation time to gate the step (update_condition) and set the next update time.",
             "timestep": "Reads the step length used to schedule next_update_time.",
             "next_update_time": "Reads the scheduled update time; the step runs only when it has arrived.",
@@ -209,6 +218,8 @@ class ChromosomeStructure(Step):
             "promoters": "Deletes each passed promoter and adds two daughter copies (one per child domain) with TF binding reset.",
             "genes": "Deletes each passed gene and adds two daughter copies on the child domains.",
             "DnaA_boxes": "Deletes each passed DnaA box and adds two daughter copies (pool_label propagated, DnaA_bound_form reset to 0).",
+            "oriCs": "Writes replication-origin (oriC) unique-molecule updates as chromosome domains are duplicated/finished.",
+            "chromosomal_segments": "Writes the updated chromosomal-segment unique molecules (recomputed boundaries and linking number) after bound molecules are duplicated or removed.",
             "next_update_time": "Writes the next scheduled update time (global_time + timestep).",
         },
         config={

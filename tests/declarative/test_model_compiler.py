@@ -63,14 +63,14 @@ def test_declarative_appropriateness_needs_a_rate_law_contract():
     assert not any(c.endswith(".Metabolism") for c in cands)
 
 
-def test_contract_coverage_gaps_are_reported_not_hidden():
-    """Contract validation surfaces real contract/topology mismatches. The known
-    gaps are reported with the ports they omit; the declarative processes are not
-    among them."""
-    gaps = {g["param_db_config"] for g in contract_coverage_gaps()}
-    assert DECLARATIVE.isdisjoint(gaps)
-    # the gate must actually be discriminating — it found real gaps, not zero
-    assert gaps  # (if contracts are later completed, relax this)
+def test_every_process_contract_covers_its_wiring():
+    """Contract-completeness gate: every model-dynamics process's ProcessContract
+    declares every port it wires — no gaps. (The 5 contracts the compiler first
+    surfaced — rna-degradation/active_ribosome, transcript-elongation/timestep,
+    polypeptide-elongation/boundary, chromosome-structure/chromosomal_segments+oriCs,
+    metabolism/imposed_flux_bounds — are now complete.)"""
+    gaps = contract_coverage_gaps()
+    assert gaps == [], f"incomplete contracts: {gaps}"
 
 
 def test_compiled_plan_is_ordered_and_complete():
