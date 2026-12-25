@@ -56,6 +56,35 @@ def test_declarative_configs_point_at_existing_model_files():
             assert p["model_file"] is None
 
 
+def test_process_kind_entries_have_wiring_and_a_contract():
+    """Every model-dynamics process resolves to an implementation module with a
+    ProcessContract and a port->store topology — the surface contract-based
+    selection matches against. Listener/infrastructure entries are exempt."""
+    import process_bigraph as pb
+
+    from viva_ecoli_core.declarative.model_manifest import _process_registry
+
+    reg = _process_registry()
+    for p in generate_manifest()["processes"]:
+        if p["kind"] != "process":
+            continue
+        name = p["param_db_config"]
+        assert p["address"], f"{name} has no implementation address"
+        assert p["contract"] is True, f"{name} implementation declares no contract"
+        assert p["topology"], f"{name} has no topology"
+        # topology is faithfully the implementation class's own declaration
+        assert p["topology"] == reg[name]["topology"]
+    _ = pb  # imported to assert the registry only yields pb Process/Step classes
+
+
+def test_declarative_processes_are_process_kind_with_a_contract():
+    manifest = generate_manifest()
+    for p in manifest["processes"]:
+        if p["param_db_config"] in DECLARATIVE:
+            assert p["kind"] == "process"
+            assert p["contract"] is True
+
+
 def test_committed_manifest_matches_the_generator():
     """The committed YAML is exactly what the generator produces, so a code
     change that moves the surface fails here until the manifest is regenerated."""

@@ -1,90 +1,456 @@
 # GENERATED — do not hand-edit. Regenerate via model_manifest.generate_manifest().
 # Validated against the live registry by tests/declarative/test_model_manifest.py.
 model: ecoli_baseline
-description: The baseline E. coli whole-cell model, written out as its param-DB provenance surface. Each
-  entry is a config that ParCa materializes into the param DB and the sim consumes; declarative processes
-  also name the model file that states their rate law.
+description: "The baseline E. coli whole-cell model, written out as its param-DB provenance surface. Each\
+  \ entry is a config that ParCa materializes into the param DB and the sim consumes, tied to the implementation\
+  \ module (address) that executes it, its port->store wiring (topology), and \u2014 for declarative processes\
+  \ \u2014 the model file stating its rate law."
 provenance: ParCa -> materialize (core._CACHE_CONFIG_NAMES) -> LoadSimData.get_config_by_name -> param
   DB -> sim
 processes:
 - param_db_config: post-division-mass-listener
+  kind: listener
+  address:
   builder: get_mass_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: ecoli-mass-listener
+  kind: listener
+  address:
   builder: get_mass_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: media_update
+  kind: infrastructure
+  address: media_update.MediaUpdate
   builder: get_media_update_config
   model_file:
+  contract: false
+  topology:
+    boundary:
+    - boundary
+    environment:
+    - environment
 - param_db_config: exchange_data
+  kind: infrastructure
+  address: exchange_data.ExchangeData
   builder: get_exchange_data_config
   model_file:
+  contract: false
+  topology:
+    boundary:
+    - boundary
+    environment:
+    - environment
 - param_db_config: ecoli-tf-unbinding
+  kind: process
+  address: tf_unbinding.TfUnbinding
   builder: get_tf_unbinding_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    promoters:
+    - unique
+    - promoter
+    global_time:
+    - global_time
+    timestep:
+    - timestep
+    next_update_time:
+    - next_update_time
+    - tf_unbinding
 - param_db_config: ecoli-tf-binding
+  kind: process
+  address: tf_binding.TfBinding
   builder: get_tf_config
   model_file:
+  contract: true
+  topology:
+    promoters:
+    - unique
+    - promoter
+    bulk:
+    - bulk
+    bulk_total:
+    - bulk
+    listeners:
+    - listeners
+    timestep:
+    - timestep
+    next_update_time:
+    - next_update_time
+    - tf_binding
+    global_time:
+    - global_time
 - param_db_config: ecoli-equilibrium
+  kind: process
+  address: equilibrium.Equilibrium
   builder: get_equilibrium_config
   model_file: declarative/models/equilibrium.yaml
+  contract: true
+  topology:
+    listeners:
+    - listeners
+    bulk:
+    - bulk
+    timestep:
+    - timestep
+    DnaA_boxes:
+    - unique
+    - DnaA_box
+    dnaa_hydrolysis:
+    - process_state
+    - dnaa_hydrolysis
 - param_db_config: ecoli-two-component-system
+  kind: process
+  address: two_component_system.TwoComponentSystem
   builder: get_two_component_system_config
   model_file: declarative/models/tcs.yaml
+  contract: true
+  topology:
+    listeners:
+    - listeners
+    bulk:
+    - bulk
+    timestep:
+    - timestep
 - param_db_config: ecoli-rna-maturation
+  kind: process
+  address: rna_maturation.RnaMaturation
   builder: get_rna_maturation_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    bulk_total:
+    - bulk
+    listeners:
+    - listeners
 - param_db_config: ecoli-transcript-initiation
+  kind: process
+  address: transcript_initiation.TranscriptInitiation
   builder: get_transcript_initiation_config
   model_file:
+  contract: true
+  topology:
+    environment:
+    - environment
+    full_chromosomes:
+    - unique
+    - full_chromosome
+    RNAs:
+    - unique
+    - RNA
+    active_RNAPs:
+    - unique
+    - active_RNAP
+    promoters:
+    - unique
+    - promoter
+    bulk:
+    - bulk
+    listeners:
+    - listeners
+    timestep:
+    - timestep
+    ppgpp_state:
+    - ppgpp_state
+    dnaa_hydrolysis:
+    - process_state
+    - dnaa_hydrolysis
 - param_db_config: ecoli-polypeptide-initiation
+  kind: process
+  address: polypeptide_initiation.PolypeptideInitiation
   builder: get_polypeptide_initiation_config
   model_file:
+  contract: true
+  topology:
+    environment:
+    - environment
+    listeners:
+    - listeners
+    active_ribosome:
+    - unique
+    - active_ribosome
+    RNA:
+    - unique
+    - RNA
+    bulk:
+    - bulk
+    timestep:
+    - timestep
 - param_db_config: ecoli-chromosome-replication
+  kind: process
+  address: chromosome_replication.ChromosomeReplication
   builder: get_chromosome_replication_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    active_replisomes:
+    - unique
+    - active_replisome
+    oriCs:
+    - unique
+    - oriC
+    chromosome_domains:
+    - unique
+    - chromosome_domain
+    full_chromosomes:
+    - unique
+    - full_chromosome
+    listeners:
+    - listeners
+    environment:
+    - environment
+    timestep:
+    - timestep
+    global_time:
+    - global_time
 - param_db_config: ecoli-protein-degradation
+  kind: process
+  address: protein_degradation.ProteinDegradation
   builder: get_protein_degradation_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    timestep:
+    - timestep
 - param_db_config: ecoli-rna-degradation
+  kind: process
+  address: rna_degradation.RnaDegradation
   builder: get_rna_degradation_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    RNAs:
+    - unique
+    - RNA
+    active_ribosome:
+    - unique
+    - active_ribosome
+    listeners:
+    - listeners
+    timestep:
+    - timestep
 - param_db_config: ecoli-complexation
+  kind: process
+  address: complexation.Complexation
   builder: get_complexation_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    listeners:
+    - listeners
+    timestep:
+    - timestep
 - param_db_config: ecoli-transcript-elongation
+  kind: process
+  address: transcript_elongation.TranscriptElongation
   builder: get_transcript_elongation_config
   model_file:
+  contract: true
+  topology:
+    environment:
+    - environment
+    RNAs:
+    - unique
+    - RNA
+    active_RNAPs:
+    - unique
+    - active_RNAP
+    bulk:
+    - bulk
+    bulk_total:
+    - bulk
+    listeners:
+    - listeners
+    timestep:
+    - timestep
+    attenuation_config:
+    - attenuation_config
 - param_db_config: ecoli-polypeptide-elongation
+  kind: process
+  address: polypeptide_elongation.BasePolypeptideElongation
   builder: get_polypeptide_elongation_config
   model_file:
+  contract: true
+  topology:
+    environment:
+    - environment
+    boundary:
+    - boundary
+    listeners:
+    - listeners
+    active_ribosome:
+    - unique
+    - active_ribosome
+    bulk:
+    - bulk
+    polypeptide_elongation:
+    - process_state
+    - polypeptide_elongation
+    bulk_total:
+    - bulk
+    timestep:
+    - timestep
 - param_db_config: ecoli-chromosome-structure
+  kind: process
+  address: chromosome_structure.ChromosomeStructure
   builder: get_chromosome_structure_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    listeners:
+    - listeners
+    active_replisomes:
+    - unique
+    - active_replisome
+    oriCs:
+    - unique
+    - oriC
+    chromosome_domains:
+    - unique
+    - chromosome_domain
+    active_RNAPs:
+    - unique
+    - active_RNAP
+    RNAs:
+    - unique
+    - RNA
+    active_ribosome:
+    - unique
+    - active_ribosome
+    full_chromosomes:
+    - unique
+    - full_chromosome
+    promoters:
+    - unique
+    - promoter
+    DnaA_boxes:
+    - unique
+    - DnaA_box
+    genes:
+    - unique
+    - gene
+    chromosomal_segments:
+    - unique
+    - chromosomal_segment
+    global_time:
+    - global_time
+    timestep:
+    - timestep
+    next_update_time:
+    - next_update_time
+    - chromosome_structure
 - param_db_config: ecoli-metabolism
+  kind: process
+  address: metabolism.Metabolism
   builder: get_metabolism_config
   model_file:
+  contract: true
+  topology:
+    bulk:
+    - bulk
+    bulk_total:
+    - bulk
+    listeners:
+    - listeners
+    environment:
+    - environment
+    boundary:
+    - boundary
+    polypeptide_elongation:
+    - process_state
+    - polypeptide_elongation
+    global_time:
+    - global_time
+    timestep:
+    - timestep
+    next_update_time:
+    - next_update_time
+    - metabolism
+    pinned_flux_targets:
+    - pinned_flux_targets
+    imposed_flux_bounds:
+    - imposed_flux_bounds
 - param_db_config: RNA_counts_listener
+  kind: listener
+  address:
   builder: get_rna_counts_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: rna_synth_prob_listener
+  kind: listener
+  address:
   builder: get_rna_synth_prob_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: monomer_counts_listener
+  kind: listener
+  address:
   builder: get_monomer_counts_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: dna_supercoiling_listener
+  kind: listener
+  address:
   builder: get_dna_supercoiling_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: ribosome_data_listener
+  kind: listener
+  address:
   builder: get_ribosome_data_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: rnap_data_listener
+  kind: listener
+  address:
   builder: get_rnap_data_listener_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: unique_molecule_counts
+  kind: listener
+  address:
   builder: get_unique_molecule_counts_config
   model_file:
+  contract: false
+  topology:
 - param_db_config: allocator
+  kind: infrastructure
+  address: allocator.Allocator
   builder: get_allocator_config
   model_file:
+  contract: false
+  topology:
+    request:
+    - request
+    allocate:
+    - allocate
+    bulk:
+    - bulk
+    listeners:
+    - listeners
+    allocator_rng:
+    - allocator_rng

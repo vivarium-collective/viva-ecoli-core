@@ -18,7 +18,9 @@ step toward a manifest a different engine could compile.
 from __future__ import annotations
 
 import ast
+import importlib
 import inspect
+import pkgutil
 import textwrap
 from pathlib import Path
 
@@ -28,6 +30,65 @@ _MODEL_FILES = {
     "ecoli-two-component-system": "declarative/models/tcs.yaml",
     "ecoli-equilibrium": "declarative/models/equilibrium.yaml",
 }
+
+# Packages scanned for implementation modules (a Process/Step with a ``name``).
+_IMPL_PACKAGES = (
+    "viva_ecoli_core.processes",
+    "viva_ecoli_core.steps",
+    "viva_ecoli_core.composites",
+)
+
+# config names that are observation (listeners) or partitioning/environment
+# infrastructure rather than model dynamics.
+_INFRASTRUCTURE = {"allocator", "media_update", "exchange_data"}
+
+
+def _classify(name: str) -> str:
+    if "listener" in name or name == "unique_molecule_counts":
+        return "listener"
+    if name in _INFRASTRUCTURE:
+        return "infrastructure"
+    return "process"
+
+
+def _process_registry() -> dict[str, dict]:
+    """Scan the implementation packages for Process/Step classes that declare a
+    ``name``, returning ``{name: {address, topology, contract}}``.
+
+    Faithful and bundle-free: a module's own ``name`` / ``topology`` / ``contract``
+    class attributes are its self-description; this reads them without building a
+    sim_data bundle or a composite.
+    """
+    import process_bigraph as pb
+
+    reg: dict[str, dict] = {}
+    for pkgname in _IMPL_PACKAGES:
+        try:
+            pkg = importlib.import_module(pkgname)
+        except Exception:
+            continue
+        for modinfo in pkgutil.iter_modules(pkg.__path__):
+            if modinfo.ispkg:
+                continue
+            try:
+                mod = importlib.import_module(f"{pkgname}.{modinfo.name}")
+            except Exception:
+                continue
+            for _, obj in vars(mod).items():
+                if not (inspect.isclass(obj) and obj.__module__ == mod.__name__):
+                    continue
+                if obj in (pb.Process, pb.Step) or not issubclass(obj, (pb.Process, pb.Step)):
+                    continue
+                pname = getattr(obj, "name", None)
+                if not pname or pname in reg:
+                    continue
+                topo = getattr(obj, "topology", None)
+                reg[pname] = {
+                    "address": f"{modinfo.name}.{obj.__qualname__}",
+                    "topology": {k: list(v) for k, v in dict(topo).items()} if topo else None,
+                    "contract": bool(getattr(obj, "contract", None)),
+                }
+    return reg
 
 
 def default_manifest_path() -> Path:
@@ -81,13 +142,19 @@ def generate_manifest() -> dict:
     from viva_ecoli_core import core
 
     dispatch = _dispatch_mapping()
+    registry = _process_registry()
     processes = []
     for name in core._CACHE_CONFIG_NAMES:
+        impl = registry.get(name, {})
         processes.append(
             {
                 "param_db_config": name,
+                "kind": _classify(name),
+                "address": impl.get("address"),
                 "builder": dispatch.get(name),
                 "model_file": _MODEL_FILES.get(name),
+                "contract": impl.get("contract", False),
+                "topology": impl.get("topology"),
             }
         )
     return {
@@ -95,8 +162,9 @@ def generate_manifest() -> dict:
         "description": (
             "The baseline E. coli whole-cell model, written out as its param-DB "
             "provenance surface. Each entry is a config that ParCa materializes "
-            "into the param DB and the sim consumes; declarative processes also "
-            "name the model file that states their rate law."
+            "into the param DB and the sim consumes, tied to the implementation "
+            "module (address) that executes it, its port->store wiring (topology), "
+            "and — for declarative processes — the model file stating its rate law."
         ),
         "provenance": (
             "ParCa -> materialize (core._CACHE_CONFIG_NAMES) -> "
