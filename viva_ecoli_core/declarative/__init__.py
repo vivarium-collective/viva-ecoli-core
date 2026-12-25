@@ -21,6 +21,10 @@ from viva_ecoli_core.declarative.model_compiler import (
     appropriate_modules, compile_from_manifest, contract_coverage_gaps,
 )
 from viva_ecoli_core.declarative.model_builder import build_pbg_definition
+from viva_ecoli_core.declarative.model_generate import (
+    generate_equilibrium_spec, generate_tcs_spec,
+    generate_equilibrium_model_file, generate_tcs_model_file, write_model_file,
+)
 
 __all__ = [
     "ModelSpec", "Reaction", "Symbol", "Feature", "SpecError", "load_model_spec",
@@ -29,4 +33,6 @@ __all__ = [
     "default_manifest_path", "generate_manifest",
     "appropriate_modules", "compile_from_manifest", "contract_coverage_gaps",
     "build_pbg_definition",
+    "generate_equilibrium_spec", "generate_tcs_spec",
+    "generate_equilibrium_model_file", "generate_tcs_model_file", "write_model_file",
 ]

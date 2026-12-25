@@ -1,0 +1,142 @@
+# Hand-authored TEMPLATE for the two-component-system model file.
+# ParCa supplies species + reactions (the data); this file owns name,
+# kinetics, the symbol legend (human biological-role descriptions), and the
+# contract. model_generate fuses this with the reconstruction to produce the
+# committed tcs.yaml. Species absent from the legend default to count / empty.
+name: two_component_system
+kinetics: mass_action
+symbols:
+  PHOSPHO-ARCB-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK
+  ADP[c]:
+    unit: count
+    description: ADP
+  PROTON[c]:
+    unit: count
+    description: PROTON
+  ARCB-CPLX[i]:
+    unit: count
+    description: HK
+  ATP[c]:
+    unit: count
+    description: ATP
+  PHOSPHO-ARCA[c]:
+    unit: count
+    description: PHOSPHO-RR
+  ARCA-MONOMER[c]:
+    unit: count
+    description: RR
+  Pi[c]:
+    unit: count
+    description: Pi
+  WATER[c]:
+    unit: count
+    description: WATER
+  PHOSPHO-BAES-INDOLE-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  BAES-INDOLE-CPLX[i]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-BAER[c]:
+    unit: count
+    description: PHOSPHO-RR
+  BAER-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-BAES[i]:
+    unit: count
+    description: PHOSPHO-HK
+  BAES-MONOMER[i]:
+    unit: count
+    description: HK
+  PHOSPHO-BASS-FE+3-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  BASS-FE+3-CPLX[i]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-BASR[c]:
+    unit: count
+    description: PHOSPHO-RR
+  BASR-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-BASS[i]:
+    unit: count
+    description: PHOSPHO-HK
+  BASS-MONOMER[i]:
+    unit: count
+    description: HK
+  PHOSPHO-DCUS-SUC-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  DCUS-SUC-CPLX[c]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-DCUR[c]:
+    unit: count
+    description: PHOSPHO-RR
+  DCUR-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-DCUS[i]:
+    unit: count
+    description: PHOSPHO-HK
+  DCUS-MONOMER[c]:
+    unit: count
+    description: HK
+  PHOSPHO-NARX-NITRATE-CPLX[i]:
+    unit: count
+    description: PHOSPHO-HK-LIGAND
+  NARX-NITRATE-CPLX[i]:
+    unit: count
+    description: HK-LIGAND
+  PHOSPHO-NARL[c]:
+    unit: count
+    description: PHOSPHO-RR
+  NARL-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-NARX[i]:
+    unit: count
+    description: PHOSPHO-HK
+  NARX-CPLX[i]:
+    unit: count
+    description: HK
+  PHOSPHO-PHOQ[i]:
+    unit: count
+    description: PHOSPHO-HK
+  CPLX0-8168[i]:
+    unit: count
+    description: HK
+  PHOSPHO-PHOP[c]:
+    unit: count
+    description: PHOSPHO-RR
+  PHOP-MONOMER[c]:
+    unit: count
+    description: RR
+  PHOSPHO-PHOR[i]:
+    unit: count
+    description: PHOSPHO-HK
+  PHOR-CPLX[c]:
+    unit: count
+    description: HK
+  PHOSPHO-PHOB[c]:
+    unit: count
+    description: PHOSPHO-RR
+  PHOB-MONOMER[c]:
+    unit: count
+    description: RR
+contract:
+  math:
+  - dy/dt = S . r(y)   (reaction-network ODE over molecule counts/concentrations)
+  - r_j(y) = rate_fwd_j * prod_i y_i^max(-S_ij,0) - rate_rev_j * prod_i y_i^max(S_ij,0)  (mass action)
+  requires:
+  - y0 >= 0
+  ensures:
+  - y >= 0
+  - per-moiety mass conservation (moieties = left null space of S)
+  references:
+  - vEcoli reconstruction two_component_system._make_y_dy (mass-action over net stoichiometry)

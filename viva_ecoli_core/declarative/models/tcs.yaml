@@ -1,12 +1,9 @@
-# Two-component system (TCS) — declarative model file.
-#
-# AUTHORITATIVE, human-readable statement of the TCS mathematical method:
-#   41 molecular species, 29 mass-action reactions.
-# Each reaction is mass-action over its NET stoichiometry; the compiler
-# (viva_ecoli_core.declarative.compile) regenerates the symbolic rate vector
-# r(y) and Jacobian dr/dy, reproducing the reconstruction's symbolic_rates.
-# Generated once from the native 95b0b45 reconstruction; equivalence is pinned
-# by tests/declarative/test_reconstruction_equivalence.py.
+# GENERATED from the ParCa reconstruction + the model template by
+# viva_ecoli_core.declarative.model_generate -- do not hand-edit.
+# species / symbols / reactions track the reconstruction; name / kinetics /
+# contract / features come from the template. Edit the template (method or
+# features) or ParCa (data), then regenerate. Drift from the reconstruction
+# fails tests/declarative/test_model_generate.py.
 name: two_component_system
 kinetics: mass_action
 symbols:
