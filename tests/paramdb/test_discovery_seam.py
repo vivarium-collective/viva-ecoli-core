@@ -57,7 +57,13 @@ def test_default_slot_prefers_store_db_over_legacy_autobuild(monkeypatch):
 
 
 def test_default_slot_falls_back_to_legacy_when_no_store_db(monkeypatch):
-    """No store DB → the existing legacy auto-build path still runs."""
+    """No store DB AND no shipped packaged DB → the legacy auto-build path runs.
+
+    The default-slot resolution is now three-tier (store DB → shipped
+    ``packaged_param_db`` → legacy build, I3); this pins the last tier, so both
+    DB sources are nulled to reach it. The packaged-DB tier is covered by
+    ``test_packaged_db_fallback``.
+    """
     import viva_ecoli_core.core as core
     from viva_ecoli_core.library.cache_version import StaleCacheError
 
@@ -72,6 +78,7 @@ def test_default_slot_falls_back_to_legacy_when_no_store_db(monkeypatch):
     monkeypatch.setattr(core, "verify_cache_version", _verify)
     monkeypatch.setattr(core, "_cache_verify_skipped", lambda: False)
     monkeypatch.setattr(core, "resolve_store_param_db", lambda *a, **k: None)
+    monkeypatch.setattr(core, "packaged_param_db", lambda *a, **k: None)
     monkeypatch.setattr(core, "_ensure_default_cache",
                         lambda d: built.append(d) or True)
     monkeypatch.setattr(core, "_load_cache_bundle_cached",
