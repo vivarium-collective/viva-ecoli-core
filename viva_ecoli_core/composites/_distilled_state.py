@@ -25,7 +25,7 @@ def load_sim_data(path: "str | None" = None):
     from viva_ecoli_core.library.sim_data import (
         LoadSimData, resolve_upstream_sim_data_path,
     )
-    if not path:
+    if path is None:
         path = resolve_upstream_sim_data_path(require=True)
     return LoadSimData(sim_data_path=path).sim_data
 

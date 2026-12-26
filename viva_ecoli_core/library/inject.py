@@ -1133,17 +1133,23 @@ def resolve_injections(fork_repo: str, config: dict) -> list[dict[str, Any]]:
                 and native_entry.config_builder is not None
                 and config.get("cache_dir")):
             # The native builder rebuilds the config from a hydrated sim_data object,
-            # which the param DB does not store; viva no longer writes simData.cPickle
-            # (I3), so resolve one upstream (the run's own bundle, else
-            # $VIVA_ECOLI_CORE_UPSTREAM_SIMDATA / the reference bundle).
+            # which the param DB does not store. This config must match THIS run's
+            # cache (a strain/variant swap), so pair ONLY with the cache's own
+            # simData.cPickle (allow_env=False) — never a generic upstream, which
+            # would silently configure the swap from wild-type sim_data. viva no
+            # longer writes simData.cPickle (I3), so a param-DB cache has none and we
+            # fail loud rather than build a mismatched config.
             from viva_ecoli_core.library.sim_data import resolve_upstream_sim_data_path
-            native_sd = resolve_upstream_sim_data_path(cache_dir=config["cache_dir"])
+            native_sd = resolve_upstream_sim_data_path(
+                cache_dir=config["cache_dir"], allow_env=False)
             if native_sd is None:
                 raise InjectionError(
-                    f"{name!r}: native injection config needs a raw sim_data object, "
-                    f"but none was found under {config['cache_dir']!r} or "
-                    "$VIVA_ECOLI_CORE_UPSTREAM_SIMDATA (viva no longer writes "
-                    "simData.cPickle, I3 — the param DB cannot rebuild this config).")
+                    f"{name!r}: native injection config needs THIS run's own raw "
+                    f"sim_data at {os.path.join(config['cache_dir'], 'simData.cPickle')!r}, "
+                    "which is missing. viva no longer writes simData.cPickle (I3) and the "
+                    "param DB cannot rebuild this config; supply a bundle carrying the "
+                    "run's own simData.cPickle (a generic upstream sim_data is NOT used "
+                    "here — it would mis-configure a strain/variant swap).")
             built = native_entry.config_builder(native_sd)
             if isinstance(built, dict):
                 store_seed = built.pop("_exchange_data_seed", None)
