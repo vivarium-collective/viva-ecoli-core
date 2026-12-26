@@ -20,8 +20,19 @@ from viva_ecoli_core.paramdb import schema
 META_FILENAME = "meta.json"
 
 
-def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
-    """Write DB + meta for ``sim_data_obj`` into ``out_dir`` (no pickled object)."""
+def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict,
+                         perturbations: dict | None = None) -> Path:
+    """Write DB + meta for ``sim_data_obj`` into ``out_dir`` (no pickled object).
+
+    ``perturbations`` (``{transcription-unit id: total synthesis probability}``)
+    are applied to the TRANSIENT fitted object before the config getters run —
+    exactly as the legacy ``build_cache`` set ``sim_data.genetic_perturbations``
+    before ``save_sim_input`` — so the perturbed ``ecoli-transcript-initiation``
+    config and ``initial_state`` are baked into this DB with no raw-object
+    re-pickle. An id the fit does not have raises ``ValueError``. The caller keys
+    the perturbation into ``build_params`` so a perturbed DB is content-addressed
+    distinctly from wild type.
+    """
     from viva_ecoli_core.library.run_provenance import chassis_provenance
     from viva_ecoli_core.library.sim_data import LoadSimData
     from viva_ecoli_core.paramdb.equivalence import all_cached_config_names
@@ -30,6 +41,15 @@ def materialize_param_db(sim_data_obj, out_dir, *, build_params: dict) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     bp = dict(build_params or {})
+
+    if perturbations:
+        known = {str(i) for i in sim_data_obj.process.transcription.rna_data["id"]}
+        unknown = sorted(set(perturbations) - known)
+        if unknown:
+            raise ValueError(
+                f"perturbations name transcription units the ParCa fit does not "
+                f"have: {unknown}")
+        sim_data_obj.genetic_perturbations = dict(perturbations)
 
     kwargs = {"sim_data": sim_data_obj, "seed": int(bp.get("seed") or 0)}
     if bp.get("condition") is not None:
