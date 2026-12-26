@@ -81,6 +81,24 @@ _FORM_BOUND_ATP = 1
 _HYDROLYSIS_RATE_PER_SEC = 0.046 / 60.0
 
 
+def _solve_ivp_try_methods(deriv, jac, t_span, y0, methods, *, error_msg):
+    """Integrate ``deriv`` (with Jacobian ``jac``) over ``t_span`` from ``y0``,
+    trying each method in ``methods`` in order and returning the first
+    ``solve_ivp`` result that does not raise ``ValueError``; raise
+    ``RuntimeError(error_msg)`` if every method fails.
+
+    ``t_eval`` is ``t_span`` (its endpoints), matching the two equilibrium
+    steady-state phases this replaces: each ran this exact loop inline.
+    """
+    for method in methods:
+        try:
+            return solve_ivp(deriv, t_span, y0, method=method,
+                             t_eval=t_span, jac=jac)
+        except ValueError:
+            continue
+    raise RuntimeError(error_msg)
+
+
 class Equilibrium(Step):
     """Equilibrium Step
 
@@ -349,17 +367,9 @@ class Equilibrium(Step):
         # Phase 1: kinetic integration over dt (only if any reaction is
         # flagged; otherwise skip straight to the SS solve).
         if has_kinetic:
-            for method in ["LSODA", "BDF"]:
-                try:
-                    sol1 = solve_ivp(deriv_kinetic, [0, dt], y_init,
-                                     method=method, t_eval=[0, dt],
-                                     jac=jac_kinetic)
-                    break
-                except ValueError:
-                    continue
-            else:
-                raise RuntimeError(
-                    "Could not solve equilibrium kinetic-phase ODE.")
+            sol1 = _solve_ivp_try_methods(
+                deriv_kinetic, jac_kinetic, [0, dt], y_init, ["LSODA", "BDF"],
+                error_msg="Could not solve equilibrium kinetic-phase ODE.")
             y_after_dt = sol1.y[:, -1]
             y_after_dt[y_after_dt < 0] = 0
         else:
@@ -367,16 +377,9 @@ class Equilibrium(Step):
 
         # Phase 2: steady-state solve from the phase-1 endpoint, with
         # kinetic-only reactions disabled.
-        for method in ["LSODA", "BDF"]:
-            try:
-                sol = solve_ivp(deriv_ss, [0, 1e20], y_after_dt,
-                                method=method, t_eval=[0, 1e20],
-                                jac=jac_ss)
-                break
-            except ValueError:
-                continue
-        else:
-            raise RuntimeError("Could not solve equilibrium ODE to steady state.")
+        sol = _solve_ivp_try_methods(
+            deriv_ss, jac_ss, [0, 1e20], y_after_dt, ["LSODA", "BDF"],
+            error_msg="Could not solve equilibrium ODE to steady state.")
 
         # Convert concentration changes back to molecule count changes
         y = sol.y.T
