@@ -406,8 +406,10 @@ def _ensure_default_cache(cache_dir: str) -> bool:
         if _cache_is_valid(cache_dir):
             return True
         warnings.warn(
-            f"ParCa cache at {cache_dir!r} is missing or stale; building it "
-            "from the shipped fixture (models/parca/parca_state.pkl.gz, ~3s). "
+            f"ParCa cache at {cache_dir!r} is missing or stale, and neither the "
+            "content-addressed store nor the shipped param-DB fixture "
+            "(models/parca/param_db) resolved; falling back to a legacy build from "
+            "a raw ParCa fixture if one is reachable. "
             f"Set {_AUTO_CACHE_ENV}=1 to disable this and fail instead.",
             stacklevel=2,
         )
@@ -998,15 +1000,13 @@ def _write_sim_input_bundle_into(loader, bundle_dir, *, seed=None,
     with open(cache_path, 'wb') as f:
         dill.dump(cache, f)
 
-    # Also dump the RAW SimulationData as vEcoli's classic simData.cPickle so the
-    # vEcoli composite (ecoli.library.sim_data.LoadSimData, via sim_data_path)
-    # can consume the SAME ParCa output as the viva_ecoli_core composite — identical
-    # sim_data isolates the MODEL difference in the viva_ecoli_core↔vEcoli comparison.
-    # viva_ecoli_core's own composite uses the `configs` dict above and ignores this file.
-    import pickle as _pickle
-    simdata_path = os.path.join(bundle_dir, 'simData.cPickle')
-    with open(simdata_path, 'wb') as f:
-        _pickle.dump(loader.sim_data, f, protocol=_pickle.HIGHEST_PROTOCOL)
+    # NO raw SimulationData pickle is written (I3): viva_ecoli_core produces no
+    # ``simData.cPickle``. The param DB (materialize_param_db) is the authoritative
+    # artifact, and viva_ecoli_core's own composite uses the ``configs`` dict above.
+    # The vEcoli comparison arm, which used to consume viva_ecoli_core's exported
+    # ``simData.cPickle`` so the two arms shared one ParCa output, now sources its
+    # OWN upstream sim_data (vecoli.py: ``$VIVA_ECOLI_CORE_UPSTREAM_SIMDATA`` / the
+    # vEcoli-native ParCa cache) — the decoupling that lets the raw pickle go.
 
     # Record the media this bundle was BUILT for. A per-condition bundle bakes
     # media_id into its configs at generation; recording it here lets a later
