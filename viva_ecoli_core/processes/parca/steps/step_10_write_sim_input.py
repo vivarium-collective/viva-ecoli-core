@@ -102,5 +102,10 @@ class SimInputWriteStep(Step):
                     'new_genes': _or_none(self.config.get('new_genes')),
                     'bundle_overrides': _or_none(self.config.get('bundle_overrides')),
                     'bundle_manifest': _or_none(self.config.get('bundle_manifest')),
-                })
+                },
+                # The DB is the authoritative artifact — the perturbation must be
+                # baked in here too, exactly as the save_sim_input call above does,
+                # or a perturbed build writes a wild-type DB (silent divergence).
+                perturbations=_or_none(self.config.get('perturbations')),
+            )
         return {'bundle_dir': cache_dir}

@@ -38,7 +38,7 @@ from viva_ecoli_core.library.cache_version import (
 # nucleotide/amino_acid/count defined before any dill.load hydrates
 # a Quantity whose unit string references those names.
 from viva_ecoli_core.library.unit_bridge import rebind_cache_quantities  # noqa: F401
-from viva_ecoli_core.paramdb.resolve import resolve_store_param_db
+from viva_ecoli_core.paramdb.resolve import packaged_param_db, resolve_store_param_db
 from viva_ecoli_core.types import ECOLI_TYPES
 
 
@@ -406,8 +406,10 @@ def _ensure_default_cache(cache_dir: str) -> bool:
         if _cache_is_valid(cache_dir):
             return True
         warnings.warn(
-            f"ParCa cache at {cache_dir!r} is missing or stale; building it "
-            "from the shipped fixture (models/parca/parca_state.pkl.gz, ~3s). "
+            f"ParCa cache at {cache_dir!r} is missing or stale, and neither the "
+            "content-addressed store nor the shipped param-DB fixture "
+            "(models/parca/param_db) resolved; falling back to a legacy build from "
+            "a raw ParCa fixture if one is reachable. "
             f"Set {_AUTO_CACHE_ENV}=1 to disable this and fail instead.",
             stacklevel=2,
         )
@@ -705,9 +707,16 @@ def load_cache_bundle(cache_dir: str) -> dict[str, Any]:
                 store_db = resolve_store_param_db()
                 if store_db is not None:
                     return _load_param_db_bundle(store_db)
-            # Missing/stale default cache: build it from the shipped fixture
-            # and retry. A custom-strain cache_dir is a no-op here, so its
-            # original error re-raises below (it must be built deliberately).
+                # No store DB: fall to the param-DB fixture this package SHIPS
+                # (models/parca/param_db) — the DB that replaced the raw
+                # parca_state.pkl.gz, so a fresh checkout loads a DB and builds no
+                # legacy dill cache from a pickle (I3).
+                pkg_db = packaged_param_db()
+                if pkg_db is not None:
+                    return _load_param_db_bundle(pkg_db)
+            # Missing/stale default cache and no shipped/stored DB: build it from
+            # the shipped fixture and retry. A custom-strain cache_dir is a no-op
+            # here, so its original error re-raises below (built deliberately).
             _ensure_default_cache(cache_dir)
             verify_cache_version(cache_dir)
     initial_state, cache = _load_cache_bundle_cached(cache_dir)
@@ -991,15 +1000,13 @@ def _write_sim_input_bundle_into(loader, bundle_dir, *, seed=None,
     with open(cache_path, 'wb') as f:
         dill.dump(cache, f)
 
-    # Also dump the RAW SimulationData as vEcoli's classic simData.cPickle so the
-    # vEcoli composite (ecoli.library.sim_data.LoadSimData, via sim_data_path)
-    # can consume the SAME ParCa output as the viva_ecoli_core composite — identical
-    # sim_data isolates the MODEL difference in the viva_ecoli_core↔vEcoli comparison.
-    # viva_ecoli_core's own composite uses the `configs` dict above and ignores this file.
-    import pickle as _pickle
-    simdata_path = os.path.join(bundle_dir, 'simData.cPickle')
-    with open(simdata_path, 'wb') as f:
-        _pickle.dump(loader.sim_data, f, protocol=_pickle.HIGHEST_PROTOCOL)
+    # NO raw SimulationData pickle is written (I3): viva_ecoli_core produces no
+    # ``simData.cPickle``. The param DB (materialize_param_db) is the authoritative
+    # artifact, and viva_ecoli_core's own composite uses the ``configs`` dict above.
+    # The vEcoli comparison arm, which used to consume viva_ecoli_core's exported
+    # ``simData.cPickle`` so the two arms shared one ParCa output, now sources its
+    # OWN upstream sim_data (vecoli.py: ``$VIVA_ECOLI_CORE_UPSTREAM_SIMDATA`` / the
+    # vEcoli-native ParCa cache) — the decoupling that lets the raw pickle go.
 
     # Record the media this bundle was BUILT for. A per-condition bundle bakes
     # media_id into its configs at generation; recording it here lets a later

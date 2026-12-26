@@ -37,19 +37,17 @@ in its environment, and otherwise raises ``UntrustedFileError``:
   add processes there that load any file. A carry file this process wrote for a
   daughter at a division needs no opt-in.
 
-``cache_dir: 'packaged'`` (``PACKAGED_CACHE``) needs none: the simulation input is
-built while the run starts from the ParCa state shipped inside the viva_ecoli_core package
-(``viva_ecoli_core/models/parca/parca_state.pkl.gz``), as the cache builder (``viva_ecoli_core.cli.build_cache``) builds
-``out/cache``, into a temporary directory removed at exit. No checkout, no
-prebuilt cache, no network. Built once per process (a few seconds and ~250 MB of
-temporary disk).
+``cache_dir: 'packaged'`` (``PACKAGED_CACHE``) needs none: wild type loads the param-DB fixture shipped inside
+the viva_ecoli_core package (``viva_ecoli_core/models/parca/param_db`` — the DB that replaced the raw
+``parca_state.pkl.gz``, ``packaged_param_db``) directly, with no build and no temporary disk. No checkout, no
+prebuilt cache, no network, no raw pickle.
 
 ``perturbations`` (``{transcription unit id: synthesis probability}``, e.g.
-``{'TU00259[c]': 1.1e-3}``) builds that packaged input with those units' total synthesis
-probability fixed (``build_cache(perturbations=...)``), so a strain a researcher would
-otherwise ship as a prebuilt cache is stated as numbers and needs no file. It applies only
-with ``cache_dir: 'packaged'`` and is handed on to each daughter at a division. One process builds at
-most ``MAX_PACKAGED_BUILDS`` distinct inputs (wild type counts).
+``{'TU00259[c]': 1.1e-3}``) fixes those units' total synthesis probability, so a strain a researcher would
+otherwise ship as a prebuilt cache is stated as numbers and needs no file. A perturbed strain is still built into
+a temporary directory removed at exit (not the shipped wild-type DB). It applies only with ``cache_dir:
+'packaged'`` and is handed on to each daughter at a division. One process serves at most ``MAX_PACKAGED_BUILDS``
+distinct inputs (wild type counts).
 """
 
 import atexit
@@ -108,17 +106,40 @@ _PACKAGED_BUILD_LOCK = threading.Lock()
 
 @functools.cache
 def _packaged_cache_dir(perturbations=()):
-    """The simulation input built from the packaged ParCa state (with ``perturbations``, as ``_perturbation_key``
-    returns them, fixed), once per process and per set of perturbations, into a private temporary directory that is
-    removed when the process exits. This body runs only for an input not built yet, and only under
-    ``_PACKAGED_BUILD_LOCK``, so ``currsize`` is how many are."""
+    """The simulation input for the packaged ParCa artifact (with ``perturbations``, as ``_perturbation_key``
+    returns them, fixed), once per process and per set of perturbations. This body runs only for an input not
+    resolved/built yet, and only under ``_PACKAGED_BUILD_LOCK``, so ``currsize`` is how many are.
+
+    Wild type (no perturbations) resolves the param-DB fixture this package SHIPS (``packaged_param_db``,
+    ``models/parca/param_db``) and loads it directly — no build, no raw pickle, no temporary disk (I3).
+
+    A perturbed strain needs a *fitted* ``sim_data`` object to mutate, which the shipped param DB does not
+    carry (it stores the precomputed state, not the fit machinery). If a raw ParCa fixture is reachable the
+    legacy build path still serves it; in a DB-only package it is not, so the perturbed-packaged path raises a
+    clear ``NotImplementedError`` naming the fit route (``resolve_or_build`` / ``viva-ecoli-core-parca``) rather
+    than crashing opaquely on a missing pickle (I3)."""
     from viva_ecoli_core.cli.build_cache import build_cache
+
+    if not perturbations:
+        from viva_ecoli_core.paramdb.resolve import packaged_param_db
+        db = packaged_param_db()
+        if db is not None:
+            return db
+        # No shipped DB (e.g. a workspace that ships only a legacy raw fixture):
+        # fall through to the legacy build from _PACKAGED_PARCA_STATE below.
 
     if _packaged_cache_dir.cache_info().currsize >= MAX_PACKAGED_BUILDS:
         raise ValueError(
             f"this process has built {MAX_PACKAGED_BUILDS} packaged inputs (each wild type or one distinct set of "
             f"perturbations, ~250 MB of temporary disk, kept until it exits), the most it builds: put the strains in "
             f"separate runs")
+    if perturbations and not os.path.exists(_PACKAGED_PARCA_STATE):
+        raise NotImplementedError(
+            "cache_dir='packaged' with perturbations needs a fitted sim_data object to mutate, but this package "
+            "ships only a param-DB fixture (models/parca/param_db), not a raw parca_state. A perturbed strain "
+            "requires a ParCa fit: build a content-addressed DB for the strain with resolve_or_build(...) "
+            "(viva-ecoli-core-parca) and pass its directory as cache_dir, or supply a raw parca_state.pkl.gz. "
+            "Wild-type 'packaged' (no perturbations) loads the shipped DB directly, no fit needed.")
     root = tempfile.mkdtemp(prefix='viva-ecoli-core-packaged-cache-')
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     cache_dir = os.path.join(root, 'cache')

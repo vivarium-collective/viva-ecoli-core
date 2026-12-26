@@ -387,8 +387,15 @@ def link_sim_data(out_dir: str, cache_dir: str) -> "str | None":
     unavailable. Returns the linked path, or None when there is nothing to link
     or the sweep already carries its own pickle.
     """
-    src = os.path.join(cache_dir, "simData.cPickle")
-    if not os.path.isfile(src):
+    # Pair the sweep with ITS cache's own simData.cPickle — the exact pairing the
+    # analyses rely on (they prefer a sweep-local pickle first). Only the cache's own
+    # pickle (allow_env=False): a generic upstream is NOT linked, because the analyses
+    # would then treat a wild-type sim_data as the sweep's own and never fall through
+    # to a more correct source. viva no longer writes simData.cPickle (I3), so a
+    # param-DB cache has none -> return None and let the analyses resolve their own.
+    from viva_ecoli_core.library.sim_data import resolve_upstream_sim_data_path
+    src = resolve_upstream_sim_data_path(cache_dir=cache_dir, allow_env=False)
+    if src is None:
         return None
     dest = os.path.join(out_dir, "simData.cPickle")
     if os.path.exists(dest):

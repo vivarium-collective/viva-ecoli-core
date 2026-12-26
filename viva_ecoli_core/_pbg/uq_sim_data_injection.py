@@ -27,11 +27,12 @@ one of two mechanisms, and *which one* is an empirical property of the param:
 
 * ``REBUILD`` — the parameter is consumed only at bundle-build time (it shapes
   ``initial_state`` and/or is projected into configs by a getter), so patching a
-  runtime config key does nothing.  We deep-copy the fitted ``sim_data``, mutate
-  the attribute, and regenerate the bundle with
-  :func:`viva_ecoli_core.core.save_sim_input` into a per-sample temp cache dir.  Crucially
-  this is **not a full ParCa refit** — ``save_sim_input`` reuses the fitted
-  ``sim_data`` and only re-projects configs + regenerates ``initial_state``, which
+  runtime config key does nothing.  We deep-copy the fitted ``sim_data`` (which the
+  caller must supply via ``sim_data_path`` — viva_ecoli_core no longer ships a
+  ``simData.cPickle``, I3), mutate the attribute, and materialize a per-sample
+  param-DB bundle with :func:`viva_ecoli_core.paramdb.materialize.materialize_param_db`
+  (no raw pickle).  Crucially this is **not a full ParCa refit** — it reuses the
+  fitted ``sim_data`` and only re-projects configs + regenerates ``initial_state``, which
   measures ~2 s/sample on the Mac mini, ~75x cheaper than the ~2.5-min full ParCa
   the study originally budgeted for.  The caveat: this captures the *direct*
   (initial-state/config-projection) effect of the parameter, not any refit
@@ -199,8 +200,9 @@ class SimDataInjector:
     Loads the fitted ``sim_data`` once (only if any REBUILD params are present)
     and the base bundle once.  Per sample:
 
-    * REBUILD params  -> deep-copy sim_data, apply every ``mutate``, regenerate a
-      temp bundle via ``save_sim_input`` (returned with a cleanup callback).
+    * REBUILD params  -> deep-copy sim_data, apply every ``mutate``, materialize a
+      temp param-DB bundle via ``materialize_param_db`` (returned with a cleanup
+      callback; no raw pickle).
     * POST_PARCA params -> collect ``config_overrides`` against the active bundle.
 
     A sample with no REBUILD param reuses the shared base bundle (no temp dir).
@@ -221,6 +223,16 @@ class SimDataInjector:
         self._base_sim_data: Any = None
         if self._needs_rebuild:
             sdp = sim_data_path or os.path.join(cache_dir, "simData.cPickle")
+            if not os.path.exists(sdp):
+                rebuild_names = [p.name for p in params if p.mode == REBUILD]
+                raise FileNotFoundError(
+                    f"deep-UQ REBUILD params {rebuild_names} need a raw "
+                    f"SimulationDataEcoli to mutate, but {sdp!r} does not exist. "
+                    f"viva_ecoli_core no longer writes simData.cPickle — the param "
+                    f"DB is the sole artifact (I3). Pass sim_data_path=<a raw "
+                    f"SimulationDataEcoli pickle> explicitly, or use only "
+                    f"POST_PARCA params, whose config_overrides apply directly to "
+                    f"the DB bundle with no raw object.")
             with open(sdp, "rb") as f:
                 self._base_sim_data = pickle.load(f)
 
@@ -238,13 +250,18 @@ class SimDataInjector:
         post_params = [p for p in self.params if p.mode == POST_PARCA]
 
         if rebuild_params:
-            from viva_ecoli_core.core import load_cache_bundle, save_sim_input
+            from viva_ecoli_core.core import load_cache_bundle
+            from viva_ecoli_core.paramdb.materialize import materialize_param_db
 
             sd = pickle.loads(pickle.dumps(self._base_sim_data))  # isolate per sample
             for p in rebuild_params:
                 p.mutate(sample[p.name], sd)
             tmp = tempfile.mkdtemp(prefix="uq_deep_rebuild_")
-            save_sim_input(sd, bundle_dir=tmp, seed=seed)
+            # Materialize the mutated sim_data as a param DB (NOT a pickle, I3):
+            # materialize runs generate_initial_state with the mutated object, so
+            # the REBUILD effect (e.g. cell_dry_mass_fraction's initial-state
+            # partition) is baked into the DB bundle load_cache_bundle reads back.
+            materialize_param_db(sd, tmp, build_params={"seed": seed})
             bundle = load_cache_bundle(tmp)
             cleanup = lambda d=tmp: shutil.rmtree(d, ignore_errors=True)
         else:

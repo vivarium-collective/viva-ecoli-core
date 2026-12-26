@@ -121,6 +121,46 @@ def resolve_store_param_db(store_root=None) -> str | None:
     return None
 
 
+#: The param-DB fixture this package ships, relative to a search root.
+_PACKAGED_PARAM_DB_REL = Path("models") / "parca" / "param_db"
+
+
+def packaged_param_db(search_roots=None) -> str | None:
+    """The param-DB fixture this package ships, or ``None`` if absent/invalid.
+
+    The DB counterpart of the old ``models/parca/parca_state.pkl.gz``: a
+    self-contained ``<root>/models/parca/param_db`` directory (flat
+    ``parameters.duckdb`` + ``arrays/`` + ``initial_state.json``), so a fresh
+    checkout consumes a validated DB and never a raw pickle. ``search_roots`` are
+    tried in order (default: the package root, then — for a package installed as a
+    dependency of a workspace that ships its own fixture —
+    ``candidate_repo_roots``, mirroring how ``parca_state.pkl.gz`` was resolved).
+    Each candidate must hold ``parameters.duckdb`` and pass
+    :func:`open_and_validate`; the first that does wins.
+    """
+    if search_roots is None:
+        import viva_ecoli_core
+        from viva_ecoli_core.library.cache_version import candidate_repo_roots
+        roots = [Path(viva_ecoli_core.__file__).parent]
+        roots += [Path(r) for r in candidate_repo_roots()]
+    else:
+        roots = [Path(r) for r in search_roots]
+
+    for root in roots:
+        d = root / _PACKAGED_PARAM_DB_REL
+        if not (d / "parameters.duckdb").exists():
+            continue
+        try:
+            open_and_validate(d)
+        except Exception:
+            # A shipped-fixture probe must never crash the runtime: any open
+            # failure (validation error, a corrupt/foreign ``parameters.duckdb``
+            # raising a duckdb error, a truncated LFS pointer) means "not usable".
+            continue
+        return str(d)
+    return None
+
+
 def open_and_validate(db_dir) -> ParamDBReader:
     """Open ``db_dir`` as a :class:`ParamDBReader` after structural validation.
 

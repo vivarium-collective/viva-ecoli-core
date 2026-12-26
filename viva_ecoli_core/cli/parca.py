@@ -109,8 +109,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Step 9's mechanistic_supply/export/uptake fits can fail on "
              "numerically-marginal kinetics (e.g. debug mode's truncated TF "
              "set). By default such a failure aborts the run so no "
-             "partially-fit parca_state.pkl is written (PARCA_REVIEW A3). "
-             "Pass this flag to write it anyway, with a per-fit ok/error "
+             "partially-fit parameter DB is materialized (PARCA_REVIEW A3). "
+             "Pass this flag to materialize it anyway, with a per-fit ok/error "
              "status recorded at state['mechanistic_fit_status'].")
     parser.add_argument(
         "--paramdb-store", type=str, default=None, metavar="DIR",
@@ -118,8 +118,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              "$VIVA_ECOLI_CORE_PARAMDB_STORE or out/paramdb_store). The fit "
              "materializes <DIR>/<key>/{parameters.duckdb,arrays/,meta.json}; "
              "an identical earlier fit is reused without re-running. "
-             "A store HIT skips the fit entirely and does NOT refresh the "
-             "legacy out/cache bundle or parca_state.pkl.")
+             "A store HIT skips the fit entirely.")
     return parser
 
 
@@ -185,15 +184,14 @@ def main():
     db_dir = resolve_or_build(build_params, build_fn,
                               store_root=args.paramdb_store)
     if not fitted:
-        print(f"Cache hit: fit skipped; parameter DB at {db_dir}. The legacy "
-              "out/cache bundle and parca_state.pkl were NOT regenerated on "
-              "this hit.")
+        print(f"Cache hit: fit skipped; parameter DB at {db_dir}.")
     print(f"Parameter DB: {db_dir}")
 
 
 def _run_fit(args, outdir, cache_dir):
-    """Run the ParCa fit, write the legacy ``parca_state.pkl`` + provenance, and
-    return the state dict (containing the live ``sim_data_root``)."""
+    """Run the ParCa fit and return the state dict (containing the live
+    ``sim_data_root``). Persists NO raw ``parca_state.pkl``: ``main`` materializes
+    the param DB from the returned state — the sole ParCa artifact (I3)."""
     from viva_ecoli_core.processes.parca.composite import build_parca_composite
     from viva_ecoli_core.processes.parca.reconstruction.ecoli.knowledge_base_raw import (
         KnowledgeBaseEcoli,
@@ -336,7 +334,7 @@ def _run_fit(args, outdir, cache_dir):
             resume_state=resume_state,
             allow_partial_fit=args.allow_partial_fit,
             # Record WHICH genotype this state was fit from. Without these the
-            # emitted parca_state.pkl reads '' for all three and a new-gene
+            # fit state reads '' for all three and a new-gene
             # build is indistinguishable from a wild-type one by its own
             # recorded config -- so a cache's provenance has to be reconstructed
             # from outside it, which is exactly the ambiguity these fields exist
@@ -370,38 +368,14 @@ def _run_fit(args, outdir, cache_dir):
                            'promoter_binding', 'adjust_promoters',
                            'set_conditions', 'final_adjustments'}}
 
-    out_path = os.path.join(outdir, "parca_state.pkl")
-    with open(out_path, "wb") as f:
-        pickle.dump(state, f, protocol=pickle.HIGHEST_PROTOCOL)
-    size_mb = os.path.getsize(out_path) / (1024 * 1024)
-
-    # Chassis provenance sidecar (parca_state.provenance.json): pins this
-    # pickle's exact bytes + the code/workspace commits + the build inputs that
-    # produced it, so a downstream sim_data cache can embed it in its
-    # derived_from chain and a swap of the chassis is detectable rather than
-    # silent. Best-effort: a provenance-write failure must never discard a
-    # completed ParCa build, but it IS logged loudly.
-    try:
-        from viva_ecoli_core.library.run_provenance import write_chassis_provenance
-        build_info = {
-            "mode": args.mode,
-            "new_genes": args.new_genes,
-            "bundle_manifest": args.bundle_manifest_path or "",
-            "bundle_overrides": list(args.bundle_overrides or ()),
-            "rnaseq_source": args.rnaseq_source,
-            "argv": sys.argv,
-        }
-        prov = write_chassis_provenance(out_path, build=build_info)
-        print(f"    chassis provenance -> {out_path.rsplit('.', 1)[0]}"
-              f".provenance.json (sha256 {prov['artifact']['sha256'][:12]})")
-    except Exception as e:  # noqa: BLE001 — provenance must not fail the build
-        print(f"    WARN: chassis provenance write failed: "
-              f"{type(e).__name__}: {e}")
-
+    # No raw ``parca_state.pkl`` is persisted (I3): the live state is returned to
+    # ``main``, which hydrates it and materializes the param DB — the sole ParCa
+    # artifact. Provenance now rides on the DB (``materialize_param_db`` ->
+    # ``chassis_provenance(<db>/parameters.duckdb)``), so there is no separate
+    # pickle to pin or to swap.
     total = time.time() - t0
     print(f"\n{'=' * 60}")
     print(f"Total time:  {total:.1f}s ({total / 60:.1f} min)")
-    print(f"Output:      {out_path} ({size_mb:.1f} MB)")
     print(f"Store keys:  {sorted(state.keys())}")
     print(f"{'=' * 60}\n")
     return state
