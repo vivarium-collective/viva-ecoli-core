@@ -8,40 +8,12 @@ This package does not co-install that package, so we alias that old name to
 ``viva_ecoli_core`` module paths. Removable once a native-chassis fixture is committed.
 See ``tests/paramdb/test_phase1_cleanup.py``.
 """
-import importlib
-import importlib.abc
-import importlib.util
-import sys
+# The legacy-name unpickle alias now lives in an importable runtime helper so
+# the differ CLI and other plain-python consumers get it too; install it here at
+# collection time (idempotent) exactly as before.
+from viva_ecoli_core._compare.legacy_sim_data_alias import install_v2ecoli_alias  # noqa: E402
 
-_OLD, _NEW = "v2ecoli", "viva_ecoli_core"
-
-
-class _AliasLoader(importlib.abc.Loader):
-    def __init__(self, real):
-        self._real = real
-
-    def create_module(self, spec):
-        return importlib.import_module(self._real)
-
-    def exec_module(self, module):
-        pass
-
-
-class _AliasFinder(importlib.abc.MetaPathFinder):
-    def find_spec(self, fullname, path=None, target=None):
-        if fullname == _OLD or fullname.startswith(_OLD + "."):
-            real = _NEW + fullname[len(_OLD):]
-            try:
-                if importlib.util.find_spec(real) is None:
-                    return None
-            except (ImportError, ValueError):
-                return None
-            return importlib.util.spec_from_loader(fullname, _AliasLoader(real))
-        return None
-
-
-if importlib.util.find_spec(_OLD) is None:  # only when the legacy package is genuinely absent
-    sys.meta_path.insert(0, _AliasFinder())
+install_v2ecoli_alias()
 
 
 # --- legacy reference bundle (Phase-1 seam) --------------------------------
