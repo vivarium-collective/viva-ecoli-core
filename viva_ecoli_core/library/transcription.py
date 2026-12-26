@@ -7,9 +7,9 @@ function-registry factories; the closure data is now an explicit plain ``data`` 
 """
 import numpy as np
 
+from viva_ecoli_core.library.elongation_rates import make_elongation_rates_core
 from viva_ecoli_core.library.fitting import interpolate_linearized_fit
 from viva_ecoli_core.library.function_registry import emergent_growth_rate, growth_law_mode
-from viva_ecoli_core.library.random import stochasticRound
 from viva_ecoli_core.library.unit_bridge import unum_to_pint
 from viva_ecoli_core.types.quantity import ureg as _pint_units
 
@@ -24,25 +24,16 @@ def rna_id_to_cistron_indexes(data, rna_id):
 
 
 def make_elongation_rates(data, random, base, time_step, variable_elongation=False):
-    """Per-TU elongation lengths for one timestep, stochastically rounded.
+    """Per-TU RNA elongation lengths for one timestep, stochastically rounded.
 
     ``data``: ``n_TUs``, ``rRNA_indexes``, ``stable_RNA_elongation_rate``.
     ``random``: a ``np.random.RandomState`` (consumed exactly as the original did).
+    Delegates to the shared :func:`~viva_ecoli_core.library.elongation_rates.make_elongation_rates_core`.
     """
-    size = data["n_TUs"]
-    amplified_indexes = np.asarray(data["rRNA_indexes"])
-    ceiling = data["stable_RNA_elongation_rate"]
-
-    rates = np.full(size, base * time_step)
-
-    # Only amplify rRNA indexes when variable_elongation is enabled.
-    if variable_elongation and len(amplified_indexes) > 0:
-        rates[amplified_indexes] = ceiling * time_step
-
-    # Always stochastically round when a random state is provided
-    rates = stochasticRound(random, rates).astype(np.int64)
-
-    return rates
+    return make_elongation_rates_core(
+        data["n_TUs"], data["rRNA_indexes"],
+        base, data["stable_RNA_elongation_rate"], time_step, random,
+        variable_elongation)
 
 
 def get_attenuation_stop_probabilities(data, trna_conc):
