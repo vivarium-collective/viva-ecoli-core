@@ -95,6 +95,43 @@ def test_render_text_summarizes_and_lists_mismatches():
     assert "  a:" not in mismatch_block
 
 
+def test_comparator_exception_is_a_mismatch_not_a_crash(monkeypatch):
+    """A comparator that raises a NON-AssertionError (pint units, unum, etc. can)
+    must mark THAT config a mismatch and keep going — never abort the collect-all
+    report. Monkeypatch the comparator to raise deterministically at this seam."""
+    import viva_ecoli_core._compare.db_sim_data_diff as mod
+
+    seen = []
+
+    def boom(expected, actual, *, name):
+        seen.append(name)
+        if name == "b":
+            raise TypeError("comparator blew up")  # NOT an AssertionError
+
+    monkeypatch.setattr(mod, "assert_configs_equal", boom)
+    db = _FakeLoader({"a": {}, "b": {}, "c": {}})
+    ref = _FakeLoader({"a": {}, "b": {}, "c": {}})
+
+    report = mod.diff_configs(db, ref, config_names=["a", "b", "c"])
+
+    assert report.n_total == 3
+    assert report.n_mismatch == 1
+    bad = report.mismatches()[0]
+    assert bad.name == "b"
+    assert bad.detail  # explains the comparator crash
+    assert seen == ["a", "b", "c"]  # continued past the exception
+
+
+def test_render_text_empty_report_does_not_claim_match():
+    """An empty comparison (no configs) must not read as 'ALL CONFIGS MATCH' —
+    that would be a false green for a gate whose verdict (all_match) is False."""
+    empty = diff_configs(_FakeLoader({}), _FakeLoader({}), config_names=[])
+
+    assert empty.all_match is False
+    text = render_text(empty)
+    assert "ALL CONFIGS MATCH" not in text
+
+
 def test_missing_config_on_one_side_is_a_mismatch_not_a_crash():
     db = _FakeLoader({"a": {"v": 1}})  # 'b' absent -> KeyError inside loader
     ref = _FakeLoader({"a": {"v": 1}, "b": {"v": 2}})

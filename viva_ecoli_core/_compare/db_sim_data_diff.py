@@ -80,14 +80,19 @@ def _one_config(db_loader, ref_loader, name: str) -> ConfigDiff:
         assert_configs_equal(ref_val, db_val, name=name)
     except AssertionError as e:
         return ConfigDiff(name, False, str(e))
+    except Exception as e:  # noqa: BLE001 - a comparator crash is a mismatch, never aborts the report
+        return ConfigDiff(name, False, f"comparison raised: {type(e).__name__}: {e}")
     return ConfigDiff(name, True, "")
 
 
 def diff_configs(db_loader, ref_loader, *, config_names=None) -> DiffReport:
-    """Compare every cached config served by ``db_loader`` against ``ref_loader``.
+    """Compare cached configs between ``db_loader`` and ``ref_loader``.
 
-    Both arguments need only a ``get_config_by_name(name)`` method. Returns a
-    :class:`DiffReport` with one :class:`ConfigDiff` per name, in order.
+    Both arguments need only a ``get_config_by_name(name)`` method. ``config_names``
+    defaults to the engine's canonical cached-config list
+    (:func:`all_cached_config_names`); a config outside that list is compared only
+    when named explicitly. Returns a :class:`DiffReport` with one
+    :class:`ConfigDiff` per name, in order.
     """
     names = list(config_names) if config_names is not None else all_cached_config_names()
     report = DiffReport(
@@ -152,8 +157,10 @@ def render_text(report: DiffReport) -> str:
         lines.append("MISMATCH:")
         for d in bad:
             lines.append(f"  {d.name}: {d.detail}")
-    else:
+    elif report.all_match:
         lines.append("ALL CONFIGS MATCH")
+    else:
+        lines.append("NO CONFIGS COMPARED")
     return "\n".join(lines)
 
 
