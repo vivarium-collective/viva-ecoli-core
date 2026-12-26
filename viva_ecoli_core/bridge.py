@@ -111,9 +111,13 @@ def _packaged_cache_dir(perturbations=()):
     resolved/built yet, and only under ``_PACKAGED_BUILD_LOCK``, so ``currsize`` is how many are.
 
     Wild type (no perturbations) resolves the param-DB fixture this package SHIPS (``packaged_param_db``,
-    ``models/parca/param_db``) and loads it directly — no build, no raw pickle, no temporary disk (I3). A
-    perturbed strain still builds into a private temp directory removed at exit (the perturbation is stated as
-    numbers, not a shipped file)."""
+    ``models/parca/param_db``) and loads it directly — no build, no raw pickle, no temporary disk (I3).
+
+    A perturbed strain needs a *fitted* ``sim_data`` object to mutate, which the shipped param DB does not
+    carry (it stores the precomputed state, not the fit machinery). If a raw ParCa fixture is reachable the
+    legacy build path still serves it; in a DB-only package it is not, so the perturbed-packaged path raises a
+    clear ``NotImplementedError`` naming the fit route (``resolve_or_build`` / ``viva-ecoli-core-parca``) rather
+    than crashing opaquely on a missing pickle (I3)."""
     from viva_ecoli_core.cli.build_cache import build_cache
 
     if not perturbations:
@@ -129,6 +133,13 @@ def _packaged_cache_dir(perturbations=()):
             f"this process has built {MAX_PACKAGED_BUILDS} packaged inputs (each wild type or one distinct set of "
             f"perturbations, ~250 MB of temporary disk, kept until it exits), the most it builds: put the strains in "
             f"separate runs")
+    if perturbations and not os.path.exists(_PACKAGED_PARCA_STATE):
+        raise NotImplementedError(
+            "cache_dir='packaged' with perturbations needs a fitted sim_data object to mutate, but this package "
+            "ships only a param-DB fixture (models/parca/param_db), not a raw parca_state. A perturbed strain "
+            "requires a ParCa fit: build a content-addressed DB for the strain with resolve_or_build(...) "
+            "(viva-ecoli-core-parca) and pass its directory as cache_dir, or supply a raw parca_state.pkl.gz. "
+            "Wild-type 'packaged' (no perturbations) loads the shipped DB directly, no fit needed.")
     root = tempfile.mkdtemp(prefix='viva-ecoli-core-packaged-cache-')
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     cache_dir = os.path.join(root, 'cache')

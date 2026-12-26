@@ -45,11 +45,15 @@ def test_perturbation_does_not_return_wildtype_db(sim_data_obj, tmp_path, monkey
 
     bridge._packaged_cache_dir.cache_clear()
     try:
-        # A perturbed strain must NOT be served the wild-type shipped DB. (It takes
-        # the build path; here that path has no raw fixture, so it raises — which is
-        # still proof it did not short-circuit to the wild-type DB.)
-        with pytest.raises(Exception) as ei:
+        # A perturbed strain must NOT be served the wild-type shipped DB. In a
+        # DB-only repo (no shipped raw fixture) the perturbed path cannot build,
+        # and must fail with a CLEAR message that names the fit route — not an
+        # opaque FileNotFoundError on a package-internal pickle path.
+        with pytest.raises(NotImplementedError) as ei:
             bridge._resolve_cache_dir(bridge.PACKAGED_CACHE, perturbations={tu: 1.1e-3})
-        assert str(db) not in str(ei.value)
+        msg = str(ei.value)
+        assert str(db) not in msg
+        assert "perturb" in msg.lower() and "fit" in msg.lower(), \
+            "perturbed-packaged error must direct the user to a ParCa fit"
     finally:
         bridge._packaged_cache_dir.cache_clear()

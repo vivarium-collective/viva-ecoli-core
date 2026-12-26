@@ -43,3 +43,25 @@ def test_materialize_no_perturbations_is_unchanged(sim_data_obj, tmp_path):
         copy.deepcopy(sim_data_obj), tmp_path / "plain", build_params=BP)
     cfg = ParamDBReader(db).get_config("ecoli-transcript-initiation")
     assert cfg["perturbations"] == {}
+
+
+def test_perturbation_propagates_into_materialized_initial_state(sim_data_obj, tmp_path):
+    """The perturbation must change the artifact DOWNSTREAM, not just echo a config
+    key: generate_initial_state (run inside materialize) reads genetic_perturbations,
+    so a strong single-TU perturbation must alter the stored initial_state.json. This
+    guards the DB-native perturbation path against silently storing a wild-type state.
+    """
+    import json
+    from pathlib import Path
+
+    tu = str(sim_data_obj.process.transcription.rna_data["id"][0])
+    wt = materialize_param_db(
+        copy.deepcopy(sim_data_obj), tmp_path / "wt", build_params=BP)
+    pert = materialize_param_db(
+        copy.deepcopy(sim_data_obj), tmp_path / "pert",
+        build_params=BP, perturbations={tu: 10.0})
+
+    wt_is = json.loads((Path(wt) / "initial_state.json").read_text())
+    pert_is = json.loads((Path(pert) / "initial_state.json").read_text())
+    assert wt_is != pert_is, \
+        "a strong perturbation must change the materialized initial_state (it propagated)"
