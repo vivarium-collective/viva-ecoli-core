@@ -167,13 +167,21 @@ def build_check(composite_name, cache_dir=None):
 
 
 def resolve_bundle_dir(cache_dir=None, bundle_path=None) -> Path:
-    """Locate the ParCa bundle dir; RuntimeError if absent."""
+    """Locate the ParCa bundle dir; RuntimeError if absent.
+
+    A valid bundle is either a param-DB dir (``parameters.duckdb`` / ``base_ref.json``,
+    the artifact viva ships now, I3) or a legacy dill bundle (``simData.cPickle``).
+    """
+    from viva_ecoli_core.core import _is_param_db_dir
     raw = bundle_path or cache_dir or os.environ.get(SIMDATA_CACHE_ENV)
     p = Path(raw) if raw else None
-    if p is None or not p.is_dir() or not (p / "simData.cPickle").exists():
+    valid = p is not None and p.is_dir() and (
+        _is_param_db_dir(str(p)) or (p / "simData.cPickle").exists())
+    if not valid:
         raise RuntimeError(
-            f"ParCa bundle not found at {p} (need simData.cPickle). Set "
-            f"{SIMDATA_CACHE_ENV} or pass cache_dir/bundle_path.")
+            f"ParCa bundle not found at {p} (need a param DB — parameters.duckdb — "
+            f"or a legacy simData.cPickle). Set {SIMDATA_CACHE_ENV} or pass "
+            f"cache_dir/bundle_path.")
     return p
 
 

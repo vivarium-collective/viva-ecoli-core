@@ -1132,11 +1132,18 @@ def resolve_injections(fork_repo: str, config: dict) -> list[dict[str, Any]]:
         if (config_dict is None and native_entry is not None
                 and native_entry.config_builder is not None
                 and config.get("cache_dir")):
-            native_sd = os.path.join(config["cache_dir"], "simData.cPickle")
-            if not os.path.isfile(native_sd):
+            # The native builder rebuilds the config from a hydrated sim_data object,
+            # which the param DB does not store; viva no longer writes simData.cPickle
+            # (I3), so resolve one upstream (the run's own bundle, else
+            # $VIVA_ECOLI_CORE_UPSTREAM_SIMDATA / the reference bundle).
+            from viva_ecoli_core.library.sim_data import resolve_upstream_sim_data_path
+            native_sd = resolve_upstream_sim_data_path(cache_dir=config["cache_dir"])
+            if native_sd is None:
                 raise InjectionError(
-                    f"{name!r}: native injection config needs this run's bundle "
-                    f"sim_data at {native_sd!r}, which is missing.")
+                    f"{name!r}: native injection config needs a raw sim_data object, "
+                    f"but none was found under {config['cache_dir']!r} or "
+                    "$VIVA_ECOLI_CORE_UPSTREAM_SIMDATA (viva no longer writes "
+                    "simData.cPickle, I3 — the param DB cannot rebuild this config).")
             built = native_entry.config_builder(native_sd)
             if isinstance(built, dict):
                 store_seed = built.pop("_exchange_data_seed", None)

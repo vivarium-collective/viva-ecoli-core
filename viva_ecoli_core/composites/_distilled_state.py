@@ -12,13 +12,21 @@ import numpy as np
 from viva_ecoli_core.library.class_stores import BulkIndex, partition_bulk
 from viva_ecoli_core.library.molecule_classes import classify_bulk_molecules
 
-DEFAULT_SIM_DATA_PATH = "out/cache/simData.cPickle"
+# Resolved on demand via resolve_upstream_sim_data_path (I3): viva_ecoli_core no
+# longer writes simData.cPickle, and build_distilled_state needs a hydrated
+# sim_data object (classify_bulk_molecules / calculate_cell_mass / cell_density),
+# which the param DB does not store. None -> resolve upstream.
+DEFAULT_SIM_DATA_PATH = None
 # Compartment that carries the whole (unsplit) unique/chromosome stores.
 UNIQUE_COMPARTMENT = "cytoplasm"
 
 
-def load_sim_data(path: str = DEFAULT_SIM_DATA_PATH):
-    from viva_ecoli_core.library.sim_data import LoadSimData
+def load_sim_data(path: "str | None" = None):
+    from viva_ecoli_core.library.sim_data import (
+        LoadSimData, resolve_upstream_sim_data_path,
+    )
+    if not path:
+        path = resolve_upstream_sim_data_path(require=True)
     return LoadSimData(sim_data_path=path).sim_data
 
 
@@ -40,7 +48,7 @@ def _mass_fields(bulk, unique, sim_data) -> dict:
 
 
 def build_distilled_state(bundle, seed, *, sim_data=None,
-                          sim_data_path: str = DEFAULT_SIM_DATA_PATH,
+                          sim_data_path: "str | None" = None,
                           ) -> tuple[dict, BulkIndex]:
     """Return ``(state, index)``.
 

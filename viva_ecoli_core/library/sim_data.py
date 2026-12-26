@@ -107,6 +107,44 @@ def seed_bulk_species(bulk_state, specs):
     return np.append(bulk_state, appended)
 
 
+def resolve_upstream_sim_data_path(cache_dir=None, *, require: bool = False):
+    """Path to a raw ``SimulationDataEcoli`` pickle for consumers that need a
+    *hydrated object* — the object-bound machinery (``sim_data.mass``,
+    ``calculate_ppgpp_expression``, ``external_state``, bulk-molecule classification)
+    that the parameter DB does not store (it holds precomputed outputs, not the
+    object). viva_ecoli_core no longer WRITES ``simData.cPickle`` (I3), so these
+    resolve one upstream.
+
+    Order: ``<cache_dir>/simData.cPickle`` (a legacy/reference bundle), then
+    ``$VIVA_ECOLI_CORE_UPSTREAM_SIMDATA`` (a file), then
+    ``$VIVA_ECOLI_SIMDATA_CACHE/simData.cPickle`` (the reference-bundle dir).
+    Returns the first that exists; ``None`` when none does, or (``require=True``)
+    raises ``FileNotFoundError`` naming where it looked and how to supply one.
+    """
+    import os as _os
+
+    cands = []
+    if cache_dir:
+        cands.append(_os.path.join(str(cache_dir), "simData.cPickle"))
+    env = _os.environ.get("VIVA_ECOLI_CORE_UPSTREAM_SIMDATA", "")
+    if env:
+        cands.append(env)
+    ref = _os.environ.get("VIVA_ECOLI_SIMDATA_CACHE", "")
+    if ref:
+        cands.append(_os.path.join(ref, "simData.cPickle"))
+    for c in cands:
+        if c and _os.path.exists(c):
+            return _os.path.abspath(c)
+    if require:
+        raise FileNotFoundError(
+            "no raw sim_data found: viva_ecoli_core no longer writes simData.cPickle "
+            "(I3), and this consumer needs a hydrated SimulationDataEcoli object (the "
+            "param DB stores precomputed outputs, not the object). Pass a bundle that "
+            "has a raw simData.cPickle, or set $VIVA_ECOLI_CORE_UPSTREAM_SIMDATA to a "
+            f"vEcoli sim_data. Looked in: {cands or ['<cache_dir and env both unset>']}")
+    return None
+
+
 class LoadSimData:
     def __init__(
         self,
