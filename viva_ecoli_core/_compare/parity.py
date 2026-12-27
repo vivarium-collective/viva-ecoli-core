@@ -107,22 +107,33 @@ def signature(composite_or_state) -> dict:
     """Deep state signature of a composite (or a raw state dict)."""
     state = getattr(composite_or_state, "state", composite_or_state) or {}
     agent = (state.get("agents") or {}).get("0") or {}
-    mass = (agent.get("listeners") or {}).get("mass") or {}
+    # Biological store re-layout (I1): bulk/listeners/unique now live under the
+    # `cell` group. Read the biological path, falling back to the flat path so a
+    # non-relabeled state (older composites, raw cache) still signs identically.
+    cell = agent.get("cell") or {}
+    listeners = cell.get("observables")
+    if listeners is None:
+        listeners = agent.get("listeners") or {}
+    mass = (listeners or {}).get("mass") or {}
 
     sig = {"cell_mass": _num(mass.get("cell_mass")),
            "dry_mass": _num(mass.get("dry_mass"))}
 
-    bulk = agent.get("bulk")
+    bulk = cell.get("molecules")
+    if bulk is None:
+        bulk = agent.get("bulk")
     if isinstance(bulk, np.ndarray):
         cn = bulk["count"] if bulk.dtype.names and "count" in bulk.dtype.names else bulk
         sig["bulk_sum"] = float(np.asarray(cn).astype("float64", copy=False).sum())
 
     acc = {"s": 0.0, "n": 0}
-    _walk(agent.get("listeners") or {}, acc)
+    _walk(listeners or {}, acc)
     sig["listeners_sum"] = acc["s"]
     sig["listeners_n"] = acc["n"]
 
-    unique = agent.get("unique") or {}
+    unique = cell.get("unique_molecules")
+    if unique is None:
+        unique = agent.get("unique") or {}
     sig["unique"] = {
         k: int(np.asarray(unique[k]["_entryState"]).astype("int64", copy=False).sum())
         for k in sorted(unique)

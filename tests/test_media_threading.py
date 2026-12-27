@@ -77,7 +77,14 @@ def _synthetic_condition_cache(legacy_cache_dir, tmp_path, fixed):
 def _media_id(doc):
     st = doc.state
     cell = st.get("agents", {}).get("0") or st
-    return cell["environment"]["media_id"]
+    # Biological store re-layout (I1): the standalone baseline nests the
+    # environment store under environment/media. Fall back to the flat path for
+    # non-relabeled documents (colony sub-cells, raw cache).
+    env = cell["environment"]
+    media = env.get("media")
+    if isinstance(media, dict) and "media_id" in media:
+        return media["media_id"]
+    return env["media_id"]
 
 
 def test_baseline_threads_cache_medium(legacy_cache_dir, legacy_bundle_verify_bypass, tmp_path):

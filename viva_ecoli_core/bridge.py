@@ -439,7 +439,7 @@ class EcoliWCM(Process):
         # full-state RAMEmitter default (CD2 pipeline audit, P2-8).
         document = baseline(
             core=internal_core, seed=seed, cache_dir=cache_dir,
-            emitter="null")
+            emitter="null", biological_layout=False)
 
         # Use the full document directly — preserves agents wrapper.
         # The division step's '..' wire to parent agents will resolve to
