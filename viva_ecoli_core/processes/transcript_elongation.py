@@ -70,8 +70,11 @@ from bigraph_schema.contract import ProcessContract
 NAME = "ecoli-transcript-elongation"
 TOPOLOGY = {
     "environment": ("environment",),
-    "RNAs": ("unique", "RNA"),
-    "active_RNAPs": ("unique", "active_RNAP"),
+    # Biological ports (I4): the collections this process evolves, named for the
+    # molecular species they hold rather than the raw unique-store keys. The wire
+    # VALUES still address the unique stores (I1 rebases them under cell/...).
+    "transcripts": ("unique", "RNA"),
+    "active_rna_polymerases": ("unique", "active_RNAP"),
     "bulk": ("bulk",),
     "bulk_total": ("bulk",),
     "listeners": ("listeners",),
@@ -148,11 +151,11 @@ class TranscriptElongation(PartitionedProcess):
                 "reads media_id to select the media-dependent RNAP elongation rate "
                 "ν used when building the transcribable sequences."
             ),
-            'RNAs': (
+            'transcripts': (
                 "reads TU_index, transcript_length and is_full_transcript of each "
                 "partial RNA to build the sequences to elongate this tick."
             ),
-            'active_RNAPs': (
+            'active_rna_polymerases': (
                 "reads each RNAP's coordinates, direction and unique_index to map "
                 "RNAPs to their partial transcripts and advance their positions; an "
                 "empty set short-circuits the tick."
@@ -180,12 +183,12 @@ class TranscriptElongation(PartitionedProcess):
                 "inactive RNAP for terminated/attenuated/stalled RNAPs, and adds "
                 "completed non-mRNA transcripts (and fragment bases if recycling stalls)."
             ),
-            'RNAs': (
+            'transcripts': (
                 "sets updated transcript_length and mass submasses, marks completed "
                 "transcripts as full, and deletes terminated non-mRNA / attenuated / "
                 "stalled partial transcripts."
             ),
-            'active_RNAPs': (
+            'active_rna_polymerases': (
                 "sets advanced coordinates and deletes RNAPs that terminated, "
                 "attenuated, or (if enabled) stalled."
             ),
@@ -336,8 +339,8 @@ class TranscriptElongation(PartitionedProcess):
             'environment': {
                 'media_id': {'_type': 'string', '_default': ''},
             },
-            'RNAs': {'_type': RNA_ARRAY, '_default': []},
-            'active_RNAPs': {'_type': ACTIVE_RNAP_ARRAY, '_default': []},
+            'transcripts': {'_type': RNA_ARRAY, '_default': []},
+            'active_rna_polymerases': {'_type': ACTIVE_RNAP_ARRAY, '_default': []},
             'bulk': {'_type': 'bulk_array', '_default': []},
             'bulk_total': {'_type': 'bulk_array', '_default': []},
             'listeners': {
@@ -355,8 +358,8 @@ class TranscriptElongation(PartitionedProcess):
         return (
             {
                 'bulk': 'bulk_array',
-                'RNAs': RNA_ARRAY,
-                'active_RNAPs': ACTIVE_RNAP_ARRAY,
+                'transcripts': RNA_ARRAY,
+                'active_rna_polymerases': ACTIVE_RNAP_ARRAY,
                 'listeners':                 {
                     'transcript_elongation_listener':                     {
                         'count_rna_synthesized': {'_type': 'overwrite[array[integer]]', '_default': []},
@@ -406,13 +409,13 @@ class TranscriptElongation(PartitionedProcess):
         )
 
         # If there are no active RNA polymerases, return immediately
-        if states["active_RNAPs"]["_entryState"].sum() == 0:
+        if states["active_rna_polymerases"]["_entryState"].sum() == 0:
             return {}
 
         # Determine total possible sequences of nucleotides that can be
         # transcribed in this time step for each partial transcript
         TU_indexes, transcript_lengths, is_full_transcript = attrs(
-            states["RNAs"], ["TU_index", "transcript_length", "is_full_transcript"]
+            states["transcripts"], ["TU_index", "transcript_length", "is_full_transcript"]
         )
         is_partial_transcript = np.logical_not(is_full_transcript)
         TU_indexes_partial = TU_indexes[is_partial_transcript]
@@ -458,7 +461,7 @@ class TranscriptElongation(PartitionedProcess):
         ntpCounts = counts(states["bulk"], self.ntps_idx)
 
         # If there are no active RNA polymerases, return immediately
-        if states["active_RNAPs"]["_entryState"].sum() == 0:
+        if states["active_rna_polymerases"]["_entryState"].sum() == 0:
             return {
                 "listeners": {
                     "transcript_elongation_listener": {
@@ -475,8 +478,8 @@ class TranscriptElongation(PartitionedProcess):
                         "termination_loss": 0,
                     },
                 },
-                "active_RNAPs": {},
-                "RNAs": {},
+                "active_rna_polymerases": {},
+                "transcripts": {},
             }
 
         # Get attributes from existing RNAs
@@ -487,7 +490,7 @@ class TranscriptElongation(PartitionedProcess):
             is_mRNA_all_RNAs,
             RNAP_index_all_RNAs,
         ) = attrs(
-            states["RNAs"],
+            states["transcripts"],
             [
                 "TU_index",
                 "transcript_length",
@@ -581,7 +584,7 @@ class TranscriptElongation(PartitionedProcess):
 
         # Get attributes of active RNAPs
         coordinates, is_forward, RNAP_unique_index = attrs(
-            states["active_RNAPs"], ["coordinates", "is_forward", "unique_index"]
+            states["active_rna_polymerases"], ["coordinates", "is_forward", "unique_index"]
         )
 
         # Active RNAP count should equal partial transcript count
@@ -653,22 +656,22 @@ class TranscriptElongation(PartitionedProcess):
         n_new_bulk_RNAs = terminated_RNAs.copy()
         n_new_bulk_RNAs[self.is_mRNA] = 0
 
-        update["RNAs"] = {
+        update["transcripts"] = {
             "set": {
                 "transcript_length": length_all_RNAs,
                 "is_full_transcript": is_full_transcript_updated,
                 "massDiff_nonspecific_RNA": attrs(
-                    states["RNAs"], ["massDiff_nonspecific_RNA"]
+                    states["transcripts"], ["massDiff_nonspecific_RNA"]
                 )[0]
                 + added_nsRNA_mass_all_RNAs,
-                "massDiff_mRNA": attrs(states["RNAs"], ["massDiff_mRNA"])[0]
+                "massDiff_mRNA": attrs(states["transcripts"], ["massDiff_mRNA"])[0]
                 + added_mRNA_mass_all_RNAs,
             },
             "delete": partial_transcript_indexes[
                 np.logical_and(did_terminate_mask, np.logical_not(is_mRNA_partial_RNAs))
             ],
         }
-        update["active_RNAPs"] = {
+        update["active_rna_polymerases"] = {
             "set": {"coordinates": updated_coordinates},
             "delete": np.where(did_terminate_mask[partial_RNA_to_RNAP_mapping])[0],
         }
@@ -678,11 +681,11 @@ class TranscriptElongation(PartitionedProcess):
         if np.any(rna_to_attenuate):
             for idx in TU_index_partial_RNAs[rna_to_attenuate]:
                 counts_attenuated[self.attenuated_rna_indices_lookup[idx]] += 1
-            update["RNAs"]["delete"] = np.append(
-                update["RNAs"]["delete"], partial_transcript_indexes[rna_to_attenuate]
+            update["transcripts"]["delete"] = np.append(
+                update["transcripts"]["delete"], partial_transcript_indexes[rna_to_attenuate]
             )
-            update["active_RNAPs"]["delete"] = np.append(
-                update["active_RNAPs"]["delete"],
+            update["active_rna_polymerases"]["delete"] = np.append(
+                update["active_rna_polymerases"]["delete"],
                 np.where(rna_to_attenuate[partial_RNA_to_RNAP_mapping])[0],
             )
         n_attenuated = rna_to_attenuate.sum()
@@ -692,15 +695,15 @@ class TranscriptElongation(PartitionedProcess):
         if self.recycle_stalled_elongation and (n_total_stalled > 0):
             # Remove RNAPs that were bound to stalled elongation transcripts
             # and increment counts of inactive RNAPs
-            update["active_RNAPs"]["delete"] = np.append(
-                update["active_RNAPs"]["delete"],
+            update["active_rna_polymerases"]["delete"] = np.append(
+                update["active_rna_polymerases"]["delete"],
                 np.where(did_stall_mask[partial_RNA_to_RNAP_mapping])[0],
             )
             update["bulk"].append((self.inactive_RNAP_idx, n_total_stalled))
 
             # Remove partial transcripts from stalled elongation
-            update["RNAs"]["delete"] = np.append(
-                update["RNAs"]["delete"], partial_transcript_indexes[did_stall_mask]
+            update["transcripts"]["delete"] = np.append(
+                update["transcripts"]["delete"], partial_transcript_indexes[did_stall_mask]
             )
             stalled_sequence_lengths = updated_transcript_lengths[did_stall_mask]
             n_initiated_sequences = np.count_nonzero(stalled_sequence_lengths)
