@@ -71,7 +71,7 @@ from viva_ecoli_core.library.schema_types import RNA_ARRAY, ACTIVE_RIBOSOME_ARRA
 NAME = "ecoli-rna-degradation"
 TOPOLOGY = {
     "bulk": ("bulk",),
-    "RNAs": ("unique", "RNA"),
+    "transcripts": ("unique", "RNA"),
     "active_ribosome": ("unique", "active_ribosome"),
     "listeners": ("listeners",),
     "timestep": ("timestep",),
@@ -175,13 +175,13 @@ class RnaDegradation(PartitionedProcess):
         },
         inputs={
             "bulk": "reads RNA counts, charged-tRNA counts (added to uncharged), endoRNase and exoRNase enzyme counts, fragment-base counts, and water; endo/exo counts and Kms set the degradation rates, and after partitioning the allocated RNA/water/fragment counts drive the reactions",
-            "RNAs": "reads unique mRNA entries (TU_index, can_translate, is_full_transcript) to add translatable mRNAs to the degradation pool, deactivate cleaved mRNAs, and delete full inactive transcripts",
+            "transcripts": "reads unique mRNA entries (TU_index, can_translate, is_full_transcript) to add translatable mRNAs to the degradation pool, deactivate cleaved mRNAs, and delete full inactive transcripts",
             "listeners": "reads mass.cell_mass to convert molecule counts to concentrations (V = cell_mass/cell_density) for the Michaelis–Menten rates",
             "timestep": "tick length dt (s) scaling the per-class degradation draws and the exoRNase capacity",
         },
         outputs={
             "bulk": "decrements degraded bulk RNAs, adds endo-cleavage fragment bases + PPi (endo cleavage consumes no water — its stoich water row is 0), then digests fragment bases into NMPs (+H⁺), consuming one H2O per fragment base in the exonucleolytic step",
-            "RNAs": "sets can_translate=False on endonucleolytically cleaved unique mRNAs and deletes full inactive mRNAs that are degraded",
+            "transcripts": "sets can_translate=False on endonucleolytically cleaved unique mRNAs and deletes full inactive mRNAs that are degraded",
             "listeners": "writes rna_degradation_listener: per-cistron and (optionally) per-RNA degraded counts, nucleotides_from_degradation, fraction_active_endoRNases (∑fᵢ), diff_relative_first_order_decay, and fragment_bases_digested",
         },
         config={
@@ -334,7 +334,7 @@ class RnaDegradation(PartitionedProcess):
         return (
             {
                 'bulk': {'_type': 'bulk_array', '_default': []},
-                'RNAs': {'_type': RNA_ARRAY, '_default': []},
+                'transcripts': {'_type': RNA_ARRAY, '_default': []},
                 'active_ribosome': {'_type': ACTIVE_RIBOSOME_ARRAY, '_default': []},
                 'listeners':                 {
                     'mass':                     {
@@ -349,7 +349,7 @@ class RnaDegradation(PartitionedProcess):
         return (
             {
                 'bulk': {'_type': 'bulk_array', '_default': []},
-                'RNAs': {'_type': RNA_ARRAY, '_default': []},
+                'transcripts': {'_type': RNA_ARRAY, '_default': []},
                 'listeners':                 {
                     'rna_degradation_listener':                     {
                         'count_rna_degraded': {'_type': 'overwrite[array[integer]]', '_default': []},
@@ -433,7 +433,7 @@ class RnaDegradation(PartitionedProcess):
         )
 
         TU_index, can_translate, is_full_transcript = attrs(
-            states["RNAs"], ["TU_index", "can_translate", "is_full_transcript"]
+            states["transcripts"], ["TU_index", "can_translate", "is_full_transcript"]
         )
 
         TU_index_translatable_mRNAs = TU_index[can_translate]
@@ -656,7 +656,7 @@ class RnaDegradation(PartitionedProcess):
         n_degraded_RNA = n_degraded_bulk_RNA + n_degraded_unique_RNA
 
         # Deactivate and degrade unique RNAs
-        TU_index, can_translate = attrs(states["RNAs"], ["TU_index", "can_translate"])
+        TU_index, can_translate = attrs(states["transcripts"], ["TU_index", "can_translate"])
         can_translate = can_translate.copy()
         n_deactivated_unique_RNA = self.n_unique_RNAs_to_deactivate
 
@@ -701,7 +701,7 @@ class RnaDegradation(PartitionedProcess):
             },
             # Degrade bulk RNAs
             "bulk": [(self.bulk_rnas_idx, -n_degraded_bulk_RNA)],
-            "RNAs": {
+            "transcripts": {
                 "set": {"can_translate": can_translate},
                 # Degrade full mRNAs that are inactive
                 "delete": np.where(self.unique_mRNAs_to_degrade)[0],

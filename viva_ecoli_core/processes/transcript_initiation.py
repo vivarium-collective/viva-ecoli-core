@@ -107,8 +107,8 @@ NAME = "ecoli-transcript-initiation"
 TOPOLOGY = {
     "environment": ("environment",),
     "full_chromosomes": ("unique", "full_chromosome"),
-    "RNAs": ("unique", "RNA"),
-    "active_RNAPs": ("unique", "active_RNAP"),
+    "transcripts": ("unique", "RNA"),
+    "active_rna_polymerases": ("unique", "active_RNAP"),
     "promoters": ("unique", "promoter"),
     "bulk": ("bulk",),
     "listeners": ("listeners",),
@@ -261,18 +261,18 @@ class TranscriptInitiation(Step):
                 "reads promoter_fraction (bound fraction of dnaA-box sites) to "
                 "scale down the dnaA TU's initiation probability (autoregulation)."
             ),
-            'RNAs': (
+            'transcripts': (
                 "reads existing RNA unique molecules only to allocate fresh, "
                 "non-colliding unique indices for the RNAs/RNAPs added this tick."
             ),
         },
         outputs={
             'bulk': "decrements the inactive-RNAP pool by the number of RNAPs activated.",
-            'RNAs': (
+            'transcripts': (
                 "adds one partially-transcribed RNA unique molecule per initiation "
                 "(transcript_length 0, linked to its RNAP via RNAP_index)."
             ),
-            'active_RNAPs': (
+            'active_rna_polymerases': (
                 "adds the newly activated RNAP unique molecules with starting "
                 "coordinates, direction and domain index."
             ),
@@ -460,7 +460,7 @@ class TranscriptInitiation(Step):
                 'media_id': {'_type': 'string', '_default': ''},
             },
             'full_chromosomes': {'_type': FULL_CHROMOSOME_ARRAY, '_default': []},
-            'RNAs': {'_type': RNA_ARRAY, '_default': []},
+            'transcripts': {'_type': RNA_ARRAY, '_default': []},
             'promoters': {'_type': PROMOTER_ARRAY, '_default': []},
             'bulk': {'_type': 'bulk_array', '_default': []},
             # active_RNAPs and listeners are OUTPUT-only: this process adds RNAPs
@@ -494,8 +494,8 @@ class TranscriptInitiation(Step):
         return (
             {
                 'bulk': 'bulk_array',
-                'RNAs': RNA_ARRAY,
-                'active_RNAPs': ACTIVE_RNAP_ARRAY,
+                'transcripts': RNA_ARRAY,
+                'active_rna_polymerases': ACTIVE_RNAP_ARRAY,
                 'listeners':                 {
                     'rna_synth_prob':                     {
                         'target_rna_synth_prob': {'_type': 'overwrite[array[float]]', '_default': []},
@@ -753,10 +753,10 @@ class TranscriptInitiation(Step):
                     "rna_init_event": np.zeros(self.n_TUs, dtype=np.int64),
                 },
             },
-            "active_RNAPs": {},
+            "active_rna_polymerases": {},
             "full_chromosomes": {},
             "promoters": {},
-            "RNAs": {},
+            "transcripts": {},
         }
 
     def _tu_to_promoter(self, states, TU_index):
@@ -830,17 +830,17 @@ class TranscriptInitiation(Step):
         coordinates = self.replication_coordinate[TU_index_partial_RNAs]
         is_forward = self.transcription_direction[TU_index_partial_RNAs]
 
-        RNAP_indexes = create_unique_indices(n, states["RNAs"])
+        RNAP_indexes = create_unique_indices(n, states["transcripts"])
         is_mRNA = np.isin(TU_index_partial_RNAs, self.idx_mRNA)
         return {
-            "active_RNAPs": {"add": {
+            "active_rna_polymerases": {"add": {
                 "unique_index": RNAP_indexes,
                 "domain_index": domain_index_rnap,
                 "coordinates": coordinates,
                 "is_forward": is_forward,
             }},
             "bulk": [(self.inactive_RNAP_idx, -n_initiations.sum())],
-            "RNAs": {"add": {
+            "transcripts": {"add": {
                 "TU_index": TU_index_partial_RNAs,
                 "transcript_length": np.zeros(cast(int, n)),
                 "is_mRNA": is_mRNA,
