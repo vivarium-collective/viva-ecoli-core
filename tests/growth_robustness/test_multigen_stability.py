@@ -62,10 +62,25 @@ def test_ppgpp_bounded_and_growth_not_decaying_across_division(legacy_cache_dir,
                 prune_to_followed_lineage(comp, followed)
                 gen += 1
             cell = comp.state["agents"][followed]
-            # Biological layout (single-cell agent "0") nests listeners at
-            # cell/observables; flat daughters (rebuilt biological_layout=False)
-            # keep a top-level listeners store. Read either (I1 relabel).
-            lst = (cell.get("cell", {}) or {}).get("observables") or cell["listeners"]
+            # Pick whichever observables store is actually populated. The
+            # single-cell mother (agent "0", biological layout) writes
+            # cell/observables. A flat daughter (rebuilt biological_layout=False)
+            # writes a top-level `listeners` store AND carries an empty
+            # cell/observables scaffold from baseline() — so a plain
+            # `nested or flat` keeps the empty scaffold (a truthy dict of zeros)
+            # and never falls through, reading the daughter as all-zeros though
+            # its real mass/ppGpp are populated under `listeners`. Prefer the
+            # store whose mass.dry_mass is populated.
+            _nested = (cell.get("cell", {}) or {}).get("observables")
+            _flat = cell.get("listeners")
+
+            def _has_mass(obs):
+                try:
+                    return _mag(obs["mass"]["dry_mass"]) > 0
+                except Exception:
+                    return False
+            lst = _nested if _has_mass(_nested) else (
+                _flat if _has_mass(_flat) else (_nested or _flat))
             rows.append((t, gen,
                          _mag(lst["growth_limits"]["ppgpp_conc"]),
                          _mag(lst["mass"]["instantaneous_growth_rate"]),
