@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from viva_ecoli_core.composites.store_groups import _apply_store_groups, STORE_GROUPS
+from viva_ecoli_core.composites.store_groups import (
+    _apply_store_groups, STORE_GROUPS, UNIQUE_GROUPS_PHASE2, unique_molecule_wires)
 
 
 def test_relocates_single_data_store():
@@ -24,11 +25,75 @@ def test_relocates_single_data_store():
 
 
 def test_merges_multiple_stores_under_one_group():
-    cell_state = {"bulk": np.arange(2), "listeners": {"mass": {"cell_mass": 1.0}},
-                  "unique": {"RNA": {}}}
+    cell_state = {"bulk": np.arange(2), "listeners": {"mass": {"cell_mass": 1.0}}}
     _apply_store_groups(cell_state)
-    assert set(cell_state["cell"]) == {"molecules", "observables", "unique_molecules"}
+    assert "molecules" in cell_state["cell"] and "observables" in cell_state["cell"]
     assert cell_state["cell"]["observables"]["mass"]["cell_mass"] == 1.0
+
+
+def test_splits_unique_store_per_molecule():
+    arr_r, arr_p, arr_o = object(), object(), object()
+    cell_state = {"unique": {"RNA": arr_r, "active_RNAP": arr_p, "oriC": arr_o}}
+    _apply_store_groups(cell_state)
+    assert "unique" not in cell_state
+    assert cell_state["cell"]["transcription"]["transcripts"] is arr_r
+    assert cell_state["cell"]["transcription"]["rna_polymerases"] is arr_p
+    assert cell_state["cell"]["chromosome"]["oriC"] is arr_o
+
+
+def test_remaps_per_molecule_unique_wire():
+    cell_state = {
+        "proc": {
+            "address": "local:Proc",
+            "inputs": {"transcripts": ["unique", "RNA"],
+                       "rnaps": ["unique", "active_RNAP", "coordinates"]},
+        },
+    }
+    _apply_store_groups(cell_state)
+    ins = cell_state["proc"]["inputs"]
+    assert ins["transcripts"] == ["cell", "transcription", "transcripts"]
+    assert ins["rnaps"] == ["cell", "transcription", "rna_polymerases", "coordinates"]
+
+
+def test_remaps_dict_unique_wire_for_whole_consumer():
+    cell_state = {
+        "counts": {
+            "address": "local:Counts",
+            "inputs": {"unique": unique_molecule_wires(["active_RNAP", "RNA"])},
+        },
+    }
+    _apply_store_groups(cell_state)
+    wire = cell_state["counts"]["inputs"]["unique"]
+    # dict wire keyed by ORIGINAL molecule name -> biological path
+    assert wire["active_RNAP"] == ["cell", "transcription", "rna_polymerases"]
+    assert wire["RNA"] == ["cell", "transcription", "transcripts"]
+
+
+def test_expands_whole_unique_wire_to_dict_over_present_molecules():
+    # A whole-store ('unique',) consumer wire is expanded to a dict wire over
+    # exactly the molecules present, each at its split biological path — so the
+    # consumer reassembles states['unique'] unchanged after the split.
+    cell_state = {
+        "unique": {"RNA": object(), "active_ribosome": object()},
+        "masslistener": {
+            "address": "local:Mass",
+            "inputs": {"unique": ["unique"]},
+        },
+    }
+    _apply_store_groups(cell_state)
+    wire = cell_state["masslistener"]["inputs"]["unique"]
+    assert isinstance(wire, dict)
+    assert wire["RNA"] == ["cell", "transcription", "transcripts"]
+    assert wire["active_ribosome"] == ["cell", "translation", "ribosomes"]
+    # only the molecules that were present, nothing invented
+    assert set(wire) == {"RNA", "active_ribosome"}
+
+
+def test_unique_molecule_wires_helper():
+    assert unique_molecule_wires(["RNA", "oriC"]) == {
+        "RNA": ("unique", "RNA"), "oriC": ("unique", "oriC")}
+    # default = all mapped molecules
+    assert set(unique_molecule_wires()) == set(UNIQUE_GROUPS_PHASE2)
 
 
 def test_remaps_edge_input_output_wires():

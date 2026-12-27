@@ -30,6 +30,7 @@ from bigraph_schema.contract import ProcessContract
 from viva_ecoli_core.library.ecoli_step import EcoliStep as Step
 from viva_ecoli_core.types.labeled_array import register_labeled_array
 from viva_ecoli_core.library.schema import attrs, bulk_name_to_idx, counts
+from viva_ecoli_core.composites.store_groups import unique_molecule_wires
 from viva_ecoli_core.library.schema_types import (
     RNA_ARRAY,
     ACTIVE_RIBOSOME_ARRAY,
@@ -42,7 +43,10 @@ NAME = "counts_deriver"
 TOPOLOGY = {
     "listeners": ("listeners",),
     "bulk": ("bulk",),
-    "unique": ("unique",),
+    # Whole-unique consumer: dict wire of the 3 molecule types it reads, keyed by
+    # original name so the per-molecule split (I3) reassembles states['unique']
+    # unchanged. The schema already restricts the view to these 3.
+    "unique": unique_molecule_wires(["active_ribosome", "active_RNAP", "active_replisome"]),
     "RNAs": ("unique", "RNA"),
     "promoters": ("unique", "promoter"),
     "global_time": ("global_time",),

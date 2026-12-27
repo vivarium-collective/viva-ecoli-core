@@ -62,7 +62,10 @@ def test_ppgpp_bounded_and_growth_not_decaying_across_division(legacy_cache_dir,
                 prune_to_followed_lineage(comp, followed)
                 gen += 1
             cell = comp.state["agents"][followed]
-            lst = cell["listeners"]
+            # Biological layout (single-cell agent "0") nests listeners at
+            # cell/observables; flat daughters (rebuilt biological_layout=False)
+            # keep a top-level listeners store. Read either (I1 relabel).
+            lst = (cell.get("cell", {}) or {}).get("observables") or cell["listeners"]
             rows.append((t, gen,
                          _mag(lst["growth_limits"]["ppgpp_conc"]),
                          _mag(lst["mass"]["instantaneous_growth_rate"]),

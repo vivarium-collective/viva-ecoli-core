@@ -234,7 +234,8 @@ class Division(V2Step):
     def inputs(self):
         return {
             "bulk": InPlaceDict(),
-            "unique": InPlaceDict(),
+            # Dict-wired per molecule after the I3 split; read-only map view here.
+            "unique": 'map[node]',
             "listeners": InPlaceDict(),
             "environment": InPlaceDict(),
             "boundary": InPlaceDict(),

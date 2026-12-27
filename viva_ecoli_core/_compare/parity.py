@@ -131,9 +131,22 @@ def signature(composite_or_state) -> dict:
     sig["listeners_sum"] = acc["s"]
     sig["listeners_n"] = acc["n"]
 
-    unique = cell.get("unique_molecules")
+    # Unique molecules: flat (biological_layout=False) or split per molecule
+    # across the biological subsystem groups (I3, cell/<subsystem>/<bio_name>).
+    # Reconstruct {original_molecule: array} so the signature keeps the frozen
+    # golden's molecule keys and values.
+    unique = agent.get("unique")
     if unique is None:
-        unique = agent.get("unique") or {}
+        from viva_ecoli_core.composites.store_groups import UNIQUE_GROUPS_PHASE2
+        unique = dict(cell.get("unique_molecules") or {})  # unmapped-molecule fallback
+        for mol, grp in UNIQUE_GROUPS_PHASE2.items():
+            node = agent
+            for seg in grp:
+                node = node.get(seg) if isinstance(node, dict) else None
+                if node is None:
+                    break
+            if isinstance(node, np.ndarray):
+                unique[mol] = node
     sig["unique"] = {
         k: int(np.asarray(unique[k]["_entryState"]).astype("int64", copy=False).sum())
         for k in sorted(unique)
