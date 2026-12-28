@@ -9,7 +9,38 @@ from viva_ecoli_core.library.unit_bridge import unum_to_pint
 from viva_ecoli_core.types.quantity import ureg as _pint_units
 
 
+# Run-scoped memo: this is a pure function of (data, media_id, imports,
+# conversion_units); in a fixed-media run every call returns the identical dict,
+# but it was recomputed from scratch each timestep (profile: ~6 ms/call, every
+# metabolism tick). Cache keyed on all four inputs, so a media/import change is a
+# miss and recomputes — correctness (and the bit-for-bit parity gate) is unaffected.
+# Keyed on id(data): the config block lives for the whole process, so its identity
+# is a stable, cheap proxy for its (array-laden, expensive-to-hash) contents.
+_CONC_NUTRIENTS_CACHE: dict = {}
+
+
+def _conc_cache_key(data, media_id, imports, conversion_units):
+    imp = frozenset(imports) if imports is not None else None
+    cu = None if conversion_units is None else str(conversion_units)
+    return (id(data), media_id, imp, cu)
+
+
 def concentrations_based_on_nutrients(data, media_id=None, imports=None, conversion_units=None):
+    """Metabolite target concentrations for a media / import set (memoized wrapper).
+
+    Pure function of its inputs; see ``_CONC_NUTRIENTS_CACHE``. Returns a fresh
+    shallow copy each call so callers may freely ``.update()`` the result.
+    """
+    key = _conc_cache_key(data, media_id, imports, conversion_units)
+    hit = _CONC_NUTRIENTS_CACHE.get(key)
+    if hit is None:
+        hit = _concentrations_based_on_nutrients_impl(
+            data, media_id=media_id, imports=imports, conversion_units=conversion_units)
+        _CONC_NUTRIENTS_CACHE[key] = hit
+    return dict(hit)
+
+
+def _concentrations_based_on_nutrients_impl(data, media_id=None, imports=None, conversion_units=None):
     """Metabolite target concentrations for a media / import set.
 
     ``data``: ``default_concentrations_dict``, ``exchange_fluxes``, ``relative_changes``,
