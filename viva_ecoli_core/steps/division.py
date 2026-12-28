@@ -234,7 +234,8 @@ class Division(V2Step):
     def inputs(self):
         return {
             "bulk": InPlaceDict(),
-            "unique": InPlaceDict(),
+            # Dict-wired per molecule after the I3 split; read-only map view here.
+            "unique": 'map[node]',
             "listeners": InPlaceDict(),
             "environment": InPlaceDict(),
             "boundary": InPlaceDict(),
@@ -431,7 +432,8 @@ class Division(V2Step):
                         injected_processes=self._injected_processes,
                         config_overrides=self._config_overrides,
                         exchange_fluxes=self._exchange_fluxes,
-                        exchange_flux_basis=self._exchange_flux_basis)
+                        exchange_flux_basis=self._exchange_flux_basis,
+                        biological_layout=False)  # daughter overlay speaks flat (I1)
                 finally:
                     if _saved is not None:
                         set_parquet_emitter_override(_saved)
@@ -472,6 +474,24 @@ class Division(V2Step):
                     inst = div_edge.get('instance')
                     if inst is not None:
                         inst.agent_id = daughter_id
+                # Relabel the finished daughter to the SAME biological layout the
+                # single-cell mother gets (ecoli_baseline applies this when
+                # biological_layout=True). All the carry/divide/overlay machinery
+                # above addresses the daughter by FLAT key (divide_cell reads the
+                # Division step's flat ports; the overlays, carried listeners and
+                # mass seed all write flat stores), so it must run first — then
+                # this one relabel moves listeners -> cell/observables,
+                # bulk -> cell/molecules, &c. and remaps every edge's wires,
+                # exactly as the mother. Without it a flat daughter resolved
+                # against the agents-Map's (biological) shared _value schema grew
+                # an EMPTY cell/observables scaffold beside its real flat
+                # listeners (readers that address the nested path saw zeros);
+                # now daughter state and the promoted schema agree, and every
+                # generation shares one layout. Resolves ecoli_baseline.py's
+                # "Migrating them is a later increment."
+                from viva_ecoli_core.composites.store_groups import (
+                    _apply_store_groups)
+                _apply_store_groups(agent)
                 return doc
 
             d1_doc = _build_daughter_doc(d1_data, d1_seed, d1_id)

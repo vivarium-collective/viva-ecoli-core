@@ -318,7 +318,8 @@ from viva_ecoli_core.composites._helpers import (
 # baseline's EMITTED paths stay flat (global_time/bulk/listeners) so analyses are
 # unaffected; display tools (Composite Explorer / loom, follow-up) read this to
 # render the flat stores grouped as biology. See store_groups.py.
-from viva_ecoli_core.composites.store_groups import STORE_GROUPS as STORE_GROUPS  # noqa: PLC0414
+from viva_ecoli_core.composites.store_groups import (  # noqa: PLC0414
+    STORE_GROUPS as STORE_GROUPS, _apply_store_groups)
 
 from process_bigraph.emitter import Emitter
 
@@ -1720,6 +1721,7 @@ def baseline(
     initial_carry_state_path: str = "",
     initial_generation_index: int = 0,
     daughter_state_out_path: str = "",
+    biological_layout: bool = True,
 ) -> dict:
     """Build the process-bigraph state document for the baseline architecture.
 
@@ -2440,6 +2442,23 @@ def baseline(
                          list((injected_processes.get("swap_processes") or {}).keys()))
         remove_processes(cell_state, flow_order,
                          list(injected_processes.get("exclude_processes") or []))
+
+    # Physical biological re-layout (I1): rebase the flat top-level stores +
+    # every edge wire onto the STORE_GROUPS hierarchy. Pure relabel — numerics
+    # unchanged. Runs LAST, after flow wiring + any process injection, so every
+    # edge and data store is present. The document-level `global_time` below is
+    # separate from cell_state's own clock store and stays flat.
+    #
+    # Applied to the STANDALONE single-cell document only. baseline() is also
+    # used as a colony sub-cell / division-daughter builder with
+    # biological_layout=False, because the carry/divide/overlay machinery
+    # addresses the inner state by FLAT key and must see a flat build. The
+    # division-daughter path now gets the biological layout anyway: the Division
+    # step does its flat overlays, then calls _apply_store_groups on the finished
+    # daughter (steps/division.py), so every generation shares the mother's
+    # layout. The EcoliWCM bridge sub-cell stays flat.
+    if biological_layout:
+        _apply_store_groups(cell_state)
 
     state = {
         'agents': {'0': cell_state},

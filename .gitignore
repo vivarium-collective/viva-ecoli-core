@@ -9,3 +9,6 @@ out/
 
 # task-local report (not committed)
 MEMO_REPORT.md
+
+# Superpowers SDD scratch (ledger, briefs, review packages)
+.superpowers/

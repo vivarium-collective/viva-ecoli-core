@@ -19,6 +19,9 @@ from viva_ecoli_core.library.quantity_helpers import fg_magnitude
 NAME = "ecoli-mass-listener"
 TOPOLOGY = {
     "bulk": ("bulk",),
+    # Whole-unique consumer. The biological seam (_apply_store_groups, I3)
+    # expands this to a dict wire over the split molecules; a flat build leaves
+    # it as the whole-store wire, byte-identical to before.
     "unique": ("unique",),
     "listeners": ("listeners",),
     "global_time": ("global_time",),

@@ -1821,6 +1821,8 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
         instance = _make_instance(Division, div_config, core)
         topo = {
             'bulk': ('bulk',),
+            # Whole-unique consumer; the biological seam (I3) expands this to a
+            # dict wire over the split molecules, flat builds leave it whole.
             'unique': ('unique',),
             'listeners': ('listeners',),
             'environment': ('environment',),
