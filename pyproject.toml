@@ -145,7 +145,7 @@ packages = { find = { where = ["."], include = ["viva_ecoli_core*"] } }
 
 [tool.uv]
 override-dependencies = [
-    "process-bigraph @ git+https://github.com/vivarium-collective/process-bigraph.git@8c422be8a68ecbbc0511479498190dbc6c6bd403",
+    "process-bigraph @ git+https://github.com/vivarium-collective/process-bigraph.git@f936657fb3fcbafab6f6aad388ad9be48148d24f",
     "bigraph-schema>=1.8.4",
     "viva-superpowers>=0.28.0",
     "pbg-superpowers>=0.28.0",

@@ -2828,8 +2828,8 @@ wheels = [
 
 [[package]]
 name = "process-bigraph"
-version = "1.11.3"
-source = { git = "https://github.com/vivarium-collective/process-bigraph.git?branch=main#545e55ab65a9a284086702b655f95d0fc137211e" }
+version = "1.14.0"
+source = { git = "https://github.com/vivarium-collective/process-bigraph.git?branch=main#f936657fb3fcbafab6f6aad388ad9be48148d24f" }
 dependencies = [
     { name = "bigraph-schema" },
     { name = "pint" },
