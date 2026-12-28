@@ -2449,11 +2449,14 @@ def baseline(
     # edge and data store is present. The document-level `global_time` below is
     # separate from cell_state's own clock store and stays flat.
     #
-    # Applied to the STANDALONE single-cell document only. When baseline() is
-    # used as a colony sub-cell / division-daughter builder (the EcoliWCM bridge
-    # and the Division step pass biological_layout=False), the flat layout is
-    # kept, because those paths and the carry/divide machinery still address the
-    # inner state by flat key. Migrating them is a later increment.
+    # Applied to the STANDALONE single-cell document only. baseline() is also
+    # used as a colony sub-cell / division-daughter builder with
+    # biological_layout=False, because the carry/divide/overlay machinery
+    # addresses the inner state by FLAT key and must see a flat build. The
+    # division-daughter path now gets the biological layout anyway: the Division
+    # step does its flat overlays, then calls _apply_store_groups on the finished
+    # daughter (steps/division.py), so every generation shares the mother's
+    # layout. The EcoliWCM bridge sub-cell stays flat.
     if biological_layout:
         _apply_store_groups(cell_state)
 

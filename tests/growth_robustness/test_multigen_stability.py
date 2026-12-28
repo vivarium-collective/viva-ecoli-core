@@ -62,15 +62,12 @@ def test_ppgpp_bounded_and_growth_not_decaying_across_division(legacy_cache_dir,
                 prune_to_followed_lineage(comp, followed)
                 gen += 1
             cell = comp.state["agents"][followed]
-            # Pick whichever observables store is actually populated. The
-            # single-cell mother (agent "0", biological layout) writes
-            # cell/observables. A flat daughter (rebuilt biological_layout=False)
-            # writes a top-level `listeners` store AND carries an empty
-            # cell/observables scaffold from baseline() — so a plain
-            # `nested or flat` keeps the empty scaffold (a truthy dict of zeros)
-            # and never falls through, reading the daughter as all-zeros though
-            # its real mass/ppGpp are populated under `listeners`. Prefer the
-            # store whose mass.dry_mass is populated.
+            # Every generation shares ONE layout: the mother (agent "0") and each
+            # division daughter both carry observables under cell/observables (the
+            # Division step relabels the daughter with _apply_store_groups after
+            # its flat overlays — steps/division.py). Read cell/observables, with a
+            # flat-`listeners` fallback only for a non-biological build. _has_mass
+            # picks the populated one.
             _nested = (cell.get("cell", {}) or {}).get("observables")
             _flat = cell.get("listeners")
 
@@ -81,6 +78,17 @@ def test_ppgpp_bounded_and_growth_not_decaying_across_division(legacy_cache_dir,
                     return False
             lst = _nested if _has_mass(_nested) else (
                 _flat if _has_mass(_flat) else (_nested or _flat))
+            if gen >= 2:
+                # Layout-migration guard: the daughter must be biological like the
+                # mother — real observables under cell/observables, and the flat
+                # top-level `listeners` store relocated (not left beside an empty
+                # cell/observables scaffold, the pre-migration bug).
+                assert _has_mass(_nested), (
+                    f"daughter observables not under cell/observables at t={t}: "
+                    f"nested={_nested!r}")
+                assert "listeners" not in cell, (
+                    f"daughter kept a flat top-level `listeners` store at t={t} "
+                    f"— layout not migrated (keys={sorted(cell)[:12]})")
             rows.append((t, gen,
                          _mag(lst["growth_limits"]["ppgpp_conc"]),
                          _mag(lst["mass"]["instantaneous_growth_rate"]),
