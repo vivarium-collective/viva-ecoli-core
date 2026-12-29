@@ -1,0 +1,118 @@
+# Network-reduction plan — shrinking the metabolism FBA LP
+
+**Status:** proposed (follow-up to PR #27 — the statistical-equivalence gate).
+**Owner:** TBD. **Gate:** `viva_ecoli_core._compare.equivalence` (not bit-for-bit parity).
+
+## Why
+
+Profiling the baseline engine (`ecoli_baseline`, warm, null emitter) puts the
+metabolism step at ~38% of a ~58 ms/sim-second whole-cell step. Within it, the
+single dominant cost is the warm-started LP re-optimization:
+
+| metabolism cost | per step | nature |
+|---|---|---|
+| `glp_simplex` (LP re-opt) | **~10.5 ms (44% of metabolism)** | real work |
+| `set_reaction_targets` (kinetic ODE + `setKineticTarget`×414) | ~6.2 ms | real state |
+| homeostatic / internal / external set + flux extract | ~7 ms | real state |
+
+The cheap levers are already spent (see PR #27): the LP is **persistent** (not
+rebuilt), **warm-started** (presolve off → basis reused; re-solving an *unchanged*
+LP costs 0 ms), and the redundant per-step bound dispatch is already eliminated
+(`_prev_no_rxn_mask` diff; `setFlowBounds` is no longer a profile hotspot). A
+GLPK→HiGHS swap is 44% *slower* for these small repeated solves.
+
+What remains is structural: the LP has **9,460 reaction columns**, and
+`glp_simplex` re-optimizes all of them every step. The only way to make that
+cheaper is to make the LP smaller.
+
+## The opportunity: a 9,460-variable LP with a ~430-quantity interface
+
+The whole-cell model reads back from the FBA only:
+
+- **172 internal metabolite pools** — `fba.getInternalMoleculeIDs()` / the
+  homeostatic targets that feed back to bulk counts.
+- **87 external exchanges** — `fba.getExternalMoleculeIDs()`.
+- **414 kinetic-constrained reactions** — `fba.getKineticTargetFluxNames()`.
+- Plus biomass/NGAM/polypeptide-elongation-energy pseudo-reactions.
+
+So ~430 interface quantities out of 9,460 reactions. The other ~9,000 reactions
+are internal plumbing: their *individual* fluxes never couple back to the rest of
+the cell — only their *net* effect on the interface molecules does. That is the
+textbook precondition for **network reduction / compression**: replace the full
+network with a smaller one that reproduces the achievable flux space on the
+interface.
+
+**Not** subsystem block-decomposition (Dantzig-Wolfe/Benders). Metabolism is
+densely coupled through the energy/redox currency (ATP, NADH, NADPH, Pi…), which
+touches most of the 9,460 reactions; the "complicating" variables are pervasive,
+so block methods won't pay. Reduction attacks the dimension, not the coupling.
+
+## Approach
+
+Offline, precompute a reduced stoichiometric model `S_red` (hundreds of columns
+instead of ~9,460) that preserves the interface flux space, then solve the per-step
+FBA on `S_red`. This cuts both cost components: a smaller `glp_simplex` **and**
+less Python/GLPK per-step setup.
+
+### Interface contract to preserve (the reduction's correctness spec)
+For every medium/condition the cell visits, the reduced model must reproduce, to a
+tolerance the gate accepts:
+1. the feasible/optimal **exchange fluxes** (87 external),
+2. the achievable **internal pool change** directions/magnitudes (172 homeostatic),
+3. the **kinetic-constrained** reaction fluxes (414) — these carry enzyme-capacity
+   bounds set each step, so they must survive reduction as named reactions, not be
+   lumped away,
+4. **biomass**, **NGAM**, and **polypeptide-elongation-energy** pseudo-reactions.
+
+### Candidate reduction methods (evaluate, don't presume)
+- **Flux-coupling / lumping** (lumpGEM-style): collapse linear chains and fully-
+  coupled reaction sets into lumped reactions. Cheapest; preserves interpretability.
+- **NetworkReducer** (protected-reactions + protected-metabolites): keep the
+  interface + kinetic reactions as *protected*, compress the rest while preserving
+  a sampled set of flux states. Most directly matches our interface contract.
+- **EFM / minimal-network basis**: express the solution space in a lower-dimensional
+  basis spanning the interface's degrees of freedom. Most aggressive; highest risk
+  of condition-dependence.
+
+The homeostatic+kinetic FBA here is a weighted-deviation LP (not plain FBA-max), so
+the reduction must preserve the *objective geometry* on the interface, not just the
+feasible cone — favoring NetworkReducer with the deviation weights represented.
+
+## Phasing
+
+- **P0 — headroom check (cheap, do first).** Offline: build `S_red` with the
+  simplest lumping, solve the per-step LP on it for a canned trajectory, and measure
+  `glp_simplex` time vs the full LP. If a 10–20× column reduction doesn't cut solve
+  time materially (simplex can be insensitive to column count when the active set is
+  small), stop — the headroom isn't there. Expected ceiling if it holds: ~20–30%
+  off the whole step.
+- **P1 — offline reduction + interface validation.** Generate `S_red`; verify it
+  reproduces the interface contract across the media/conditions in the study suite
+  (sample the conditions the baseline + variant runs actually visit — reduction
+  validity is condition-dependent, this is the main risk). Ship `S_red` as a data
+  artifact (LFS), regenerable from the param DB.
+- **P2 — wire as an opt-in backend.** Add a `MetabolismReduced` process (subclass of
+  `Metabolism`, same pattern as `MetabolismHighs`) selected via an env toggle +
+  `STANDALONE_STEP_OVERRIDES` resolver (the `_resolve_step_overrides()` seam
+  prototyped and reverted in this investigation is the intended hook). Default stays
+  the full GLPK LP → parity gate unaffected.
+- **P3 — gate + tune.** Run the equivalence gate: reference (full LP) ensemble vs
+  candidate (reduced LP) ensemble, full `DEFAULT_SEEDS`/`DEFAULT_SECONDS`. Must be
+  EQUIVALENT on all primary observables. Tune the reduction (less aggressive) until
+  it passes; if it can't pass at a reduction that's still faster, that's an honest
+  negative.
+
+## Risks / honest caveats
+- **Condition-dependence.** A reduction valid for one medium can be invalid for
+  another. P1's cross-condition validation is the gate on this; the reduced model may
+  need to be condition-parameterized, which erodes the win.
+- **Alternate optima.** Reduction can shift which vertex the LP picks → interface
+  fluxes drift. This is exactly what the equivalence gate bounds (P3).
+- **Simplex insensitivity to column count.** If the warm-started active set is already
+  small, fewer columns may not speed the solve much — P0 fails fast on this.
+- **Maintenance of a second network.** `S_red` must track param-DB changes; stale
+  reductions silently drift. Regenerate from the param DB, don't hand-edit.
+
+## Not in scope
+Making each solve faster by other means (solver, tolerances, warm-start) — all
+investigated and exhausted in PR #27. This plan is specifically about LP *size*.
