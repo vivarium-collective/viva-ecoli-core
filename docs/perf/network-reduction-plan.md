@@ -341,7 +341,45 @@ Validated (`ws_backend_test.py`, `tests/test_metabolism_workingset.py`):
 end-to-end. v1's value is the validated, robust, dynamic *mechanism*; the speed prize is
 the deletion-based v2.
 
-### Remaining work (v2 — speed) and the parallel-refresh idea
+## v2 measurement (executed): the Python/swiglpk restriction overhead cancels the win
+
+Before building v2, timed the actual per-step `fba.solve` end-to-end (`bench_ws.py`,
+`bench_del2.py`), which overturned the v2 premise:
+
+| mode | median solve/step | verdict |
+|---|---|---|
+| default full-LP | **6.3–6.7 ms** | baseline (the earlier ~1 ms warm-perturb microbench under-counted — real steps change many bounds → more iterations) |
+| v1 working-set (fixing) | **7.5 ms** | **NET SLOWER** — the per-step Python loop over 9,460 cols (~17k swiglpk fix+restore calls) costs ~1–5 ms, exceeding the solve saving |
+| deletion, copy+`glp_std_basis`+solve | **423 ms** | dead — `std_basis` forces a COLD solve |
+| deletion, copy+del+warm (keep basis) | 0.05 ms | the excluded cols are nonbasic so the basis survives — but it returns the *full* solution unchanged (re-solves nothing) and needed the full solve to seed → **no critical-path win** |
+
+**The wall:** any per-step per-column Python manipulation — fixing (~17k calls) OR
+syncing a separate LP's bounds (~14k calls) — costs the same order (~1–5 ms) as the
+~3 ms solve saving from fewer columns, so it cancels. v1 measuring *slower* confirms it.
+**The planned "deletion for 1.92×" does not survive this architecture.** The P0 1.9×
+was a warm-perturb-one-column microbench; a real per-step restriction pays the Python
+overhead the microbench omitted.
+
+**v1 as committed is a correctness-valid mechanism but a speed pessimization** (off by
+default, so harmless; but not a speedup). It should be kept only as the validated seam
+for a faster restriction mechanism, or reverted.
+
+### The two architectures that could still win (neither is "delete columns in Python")
+- **(A) Redirect the existing setters to a persistent smaller LP.** The metabolism's
+  per-tick setters already call `glp_set_col_bnds` etc. on the full LP in Python. Point
+  the solver's `_lp`/`_flows` at a persistent restricted LP during restricted steps so
+  those *same* setters write to the smaller LP (excluded reactions become no-ops) and the
+  warm solve runs on fewer columns — **no extra per-step manipulation**, so it dodges the
+  wall. Swap back to the full LP on refresh. Real engineering (mid-run `_lp` swap, flux
+  read-back remap, structural rebuild on refresh, retry/relaxation path), ceiling ~9%
+  overall (FBA ≈ 18% of the step, ~2× on it).
+- **(B) Parallelism — hide the 6.3 ms solve, don't shrink it.** Pipeline the metabolism
+  FBA: compute step *t*'s solve on another core concurrently with step *t*'s other
+  processes, applying fluxes with a 1-step lag. Removes the whole solve from the critical
+  path (bigger potential than ~9%), at the cost of a 1-step lag whose phenotype effect the
+  equivalence gate must clear. This is the real home for "use vivarium's parallelization."
+
+### (superseded) deletion v2 + parallel-refresh idea
 1. **Deletion-based restricted LP for the real speedup (1.92× solve).** Keep a
    solver-owned restricted LP (full LP minus excluded columns); same solution as fixing,
    so v1's phenotype validation carries over. The obstacle is that the metabolism's
