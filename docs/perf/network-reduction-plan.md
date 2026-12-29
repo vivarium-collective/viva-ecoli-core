@@ -80,12 +80,12 @@ feasible cone — favoring NetworkReducer with the deviation weights represented
 
 ## Phasing
 
-- **P0 — headroom check (cheap, do first).** Offline: build `S_red` with the
-  simplest lumping, solve the per-step LP on it for a canned trajectory, and measure
-  `glp_simplex` time vs the full LP. If a 10–20× column reduction doesn't cut solve
-  time materially (simplex can be insensitive to column count when the active set is
-  small), stop — the headroom isn't there. Expected ceiling if it holds: ~20–30%
-  off the whole step.
+- **P0 — headroom check (cheap, do first). ✅ EXECUTED — PASS.** Offline: build
+  `S_red` with the simplest lumping, solve the per-step LP on it for a canned
+  trajectory, and measure `glp_simplex` time vs the full LP. If a 10–20× column
+  reduction doesn't cut solve time materially (simplex can be insensitive to column
+  count when the active set is small), stop — the headroom isn't there. **Result
+  below (P0 results): the cut is 3.4×, PASS.**
 - **P1 — offline reduction + interface validation.** Generate `S_red`; verify it
   reproduces the interface contract across the media/conditions in the study suite
   (sample the conditions the baseline + variant runs actually visit — reduction
@@ -101,6 +101,37 @@ feasible cone — favoring NetworkReducer with the deviation weights represented
   EQUIVALENT on all primary observables. Tune the reduction (less aggressive) until
   it passes; if it can't pass at a reduction that's still faster, that's an honest
   negative.
+
+## P0 results (executed)
+
+The simplest interface-exact "reduction" — drop reactions that carry zero flux
+across a trajectory — was applied as a direct GLPK column cut on a copy of the live
+LP, and timed against the full LP on identical bases.
+
+- The full FBA LP is **12,484 columns × 7,250 rows** (9,460 reactions + exchange/
+  pseudo-reaction/kinetic machinery).
+- Over a 40-step single-condition window, **8,763 of 9,460 reaction columns
+  (92.6%) are always-zero** — only ~698 reactions ever carry flux, ~606 active per
+  step.
+- The warm-started simplex does only **~30 iterations/step** (min 0, max 126) — low,
+  which is why P0 existed: a warm solve doing little work might not care about column
+  count.
+- It does. Cutting to **3,721 columns** sped the solve **3.4× cold (1379→407 ms)**
+  and **3.45× warm (4.78→1.38 ms)**. Column pricing over ~12k columns dominates the
+  per-solve cost even at 30 iterations.
+
+**Verdict: PASS.** Projected onto the real ~10.5 ms/step metabolism solve, a
+reduction of this magnitude saves ~7 ms/step — ~13% of the whole step from the
+simplex alone, before the Python-setup savings on the smaller column set. Proceed
+to P1.
+
+**What P0 did NOT establish (now the gating risk for P1):** the 92.6% figure is
+from one medium over 40 steps — an *optimistic upper bound* on prunability. Dormant
+reactions can fire in other media, under stress, or across division. P1's first job
+is the **condition-robust** prunable set: the ever-active union across every
+medium/condition the study suite visits and across full multi-generation runs (not
+a 40-step window). The shippable reduction keeps that union; the achievable overall
+win is bounded by how much smaller the *robust* set is than 3,721 columns.
 
 ## Risks / honest caveats
 - **Condition-dependence.** A reduction valid for one medium can be invalid for
