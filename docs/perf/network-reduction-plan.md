@@ -133,6 +133,33 @@ medium/condition the study suite visits and across full multi-generation runs (n
 a 40-step window). The shippable reduction keeps that union; the achievable overall
 win is bounded by how much smaller the *robust* set is than 3,721 columns.
 
+## P1 results so far (executed): within-condition robustness ✅
+
+Tracked the ever-active **union** over a 700-step single-condition run (baseline
+glucose-minimal), checkpointing union size:
+
+| step | ever-active | prunable | |
+|---|---|---|---|
+| 25–100 | ~690–700 | 92.6% | early plateau |
+| 200–500 | ~718–724 | 92.3% | stable across the plateau |
+| **600** | **859 (+135)** | 90.9% | **chromosome-replication onset** — a discrete block activates |
+| 700 | 869 | 90.8% | |
+
+The union **plateaus, then steps up at cell-cycle regime changes** (the +135 jump at
+replication onset) — it does *not* creep toward using the whole network. Even
+through replication onset, prunability holds at **~91%**. This is the key structural
+result: the ever-active set is a **union of discrete metabolic programs**, so a
+condition-robust reduction is enumerable (keep the union over media × cell-cycle
+phases) rather than open-ended.
+
+**Still open — the gating measurement before building:** the **cross-media** union.
+This run is one medium; other media (alternate carbon sources, amino-acid
+supplementation, anaerobic) will activate different programs. Measure the ever-active
+union across the media/conditions the study suite actually uses, over full
+multi-generation runs (through division, not just replication onset at step ~600).
+That union size sets the real win ceiling and is the reduction's correctness basis.
+Only then build `S_red` (P1 proper) and wire the opt-in backend (P2).
+
 ## Risks / honest caveats
 - **Condition-dependence.** A reduction valid for one medium can be invalid for
   another. P1's cross-condition validation is the gate on this; the reduced model may
