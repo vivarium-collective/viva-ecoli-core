@@ -379,6 +379,37 @@ for a faster restriction mechanism, or reverted.
   path (bigger potential than ~9%), at the cost of a 1-step lag whose phenotype effect the
   equivalence gate must clear. This is the real home for "use vivarium's parallelization."
 
+## Prototype (A) result (executed): real 2.29× on the solve, but gated behind persistent-R surgery
+
+`persist_R_proto.py` first gave a bogus 128× — R was solving a STALE problem because
+`update_homeostatic_targets` runs every step and calls `setFlowMaterialCoeff` →
+`glp_set_mat_row`, mutating MATRIX coefficients (not just bounds), which the bound-only
+sync missed; R's old basis stayed optimal → 0 iterations. Caught it (kinetic Δ=0.325 +
+0.05 ms were the tells).
+
+`persist_R_proto2.py` (faithful: R gets the current matrix+bounds, warm-starts from
+**R's own persistent basis**, so it re-optimizes for real):
+
+| | median solve | |
+|---|---|---|
+| full warm | 6.49 ms | baseline |
+| R warm re-solve | **2.83 ms** | **2.29×**, real work, obj Δ vs full = 7e-4 (same optimum) |
+
+**(A) is real: 2.29× on the solve** (~6–7% overall — solve is ~15% of the step, run on
+9/10 steps). **But the easy implementation is a wash:** rebuilding R each step via
+copy+delete costs ~3.5 ms, and 3.5 + 2.83 ≈ 6.3 ms ≈ full 6.49 ms. The win needs a
+**truly persistent R** with the metabolism's per-tick setters redirected to write deltas
+(bounds, objective, AND the `setFlowMaterialCoeff` matrix updates) into R's own remapped
+column layout — NetworkFlowGLPK surgery: mid-run solver swap, R-layout
+`_flow_locations`/`_coeff_arrays`, excluded-reaction skip (the setter currently *raises*),
+flux read-back remap, refresh rebuild, retry/relaxation path. Real, risky engineering for
+~6–7% overall.
+
+**Decision input:** (A) works but its realizable gain (~6–7%) is gated behind risky
+persistent-R surgery, while **(B) parallelism removes the whole ~6.5 ms solve from the
+critical path (~11–15% overall) and sidesteps all restricted-LP complexity** — it needs
+only the 1-step lag to clear the equivalence gate. The prototype points to (B).
+
 ### (superseded) deletion v2 + parallel-refresh idea
 1. **Deletion-based restricted LP for the real speedup (1.92× solve).** Keep a
    solver-owned restricted LP (full LP minus excluded columns); same solution as fixing,
