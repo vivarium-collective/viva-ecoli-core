@@ -243,7 +243,44 @@ offline cross-media bundle** and has **no lock-out**. It also dissolves the P1 b
 gap: anaerobic/succinate reactions enter `W` whenever their exchange molecules and
 catalysts are present, with no precomputed union required.
 
+## Prototype results (executed): viable + fast, but blocked on alternate optima
+
+Built a column-generation prototype (GLPK copy + `del_cols` to a working set `W`
+seeded from a 30-step history; priced excluded columns against the restricted duals;
+tested on a step that did NOT build `W`). Findings:
+
+- **Speed ✅ ~2×.** Restricted solve 0.52 ms vs full 1.07 ms (**2.04×**); vectorized
+  pricing (precomputed sparse `Aᵀ·y` SpMV over 8,768 excluded cols) is **0.026 ms** —
+  negligible. Net **1.95× faster**. The economics hold; pricing is not a bottleneck
+  once vectorized (a naive per-column Python pass was 14 ms — 540× slower — and is the
+  wrong way to do it).
+- **Objective-exact, flux NOT exact ❌ (the blocker).** `|z_full − z_work| = 1.4e-7`
+  — the restricted LP reaches the full optimum *value*. But 159 internal reactions and
+  **33 of 414 kinetic-INTERFACE fluxes differ by >1%** (one by 9×). FBA **alternate
+  optima**: the full LP is parity-green only because GLPK deterministically returns the
+  same vertex for the same LP; a restricted LP is a *different* LP and lands on a
+  different optimal vertex, shifting fluxes the cell reads back.
+- **Classical pricing certificate is degeneracy-unreliable:** it flagged 1,211
+  "entering" columns though the objective already matched — spurious, from non-unique
+  duals. Pricing-based *exact* column generation is the wrong tool on this degenerate LP.
+
+**Verdict:** the dynamic working-set idea is fast and mechanically sound, but it is
+**blocked on alternate optima**, not on speed or pricing. Naive restriction silently
+re-routes interface fluxes.
+
+**The enabling fix — pin a unique optimum.** Add a parsimonious-FBA-style secondary
+objective (lexicographic: first the homeostatic/kinetic deviation objective, then
+minimize total |flux|) that BOTH the full and restricted LP share. A unique optimum is
+basis-independent, so the restricted solution coincides with the full one on the shared
+support → interface-exact, and plausibly bit-exact. This must land FIRST; everything
+downstream depends on it. Note it is itself a numeric change to the engine (the current
+engine has no tie-break), so pinning the optimum is gated by the equivalence gate (and
+re-baselines parity) before any working-set restriction is layered on.
+
 ### Remaining work (revised to the dynamic design)
+0. **Pin a unique FBA optimum** (pFBA-style secondary objective), shared by full and
+   restricted solves — the precondition the prototype exposed. Validate against the
+   equivalence gate; it changes reference fluxes, so re-baseline parity to it.
 1. **Prototype the column-generation loop (the P0-equivalent for this design):** on a
    live step, solve on `W` = recently-active reactions, price the excluded columns
    against the duals, add improving ones, re-solve. Verify (a) the restricted+priced
