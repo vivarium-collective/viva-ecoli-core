@@ -293,10 +293,46 @@ is not the fix.
   (dry mass, growth, fractions) beyond ~3%? They may wash out. If the gate passes, ship it
   gated; if it fails, fall back to (a).
 
-### Remaining work (revised to the dynamic design)
-0. ~~Pin a unique optimum via L1 pFBA~~ — **tried, ruled out** (L1 is degenerate). Choose
-   path (b) gate-first (recommended) or (a) L2/QP. Under (b) there is no step-0 blocker:
-   go straight to the working-set solver and let the equivalence gate decide.
+## Path (b) VALIDATED (executed): the working-set engine is phenotype-equivalent
+
+Wrapped the metabolism's `fba.solve` with a dynamic working-set restriction
+(`ws_gate.py`): between periodic FULL refreshes (every 10 steps, which rebuild `W`
+from the full solve's active support), reactions not in `W` are fixed to `[0,0]` so the
+solve routes only through `W` — the restricted vertex. (Fixing produces the same
+*solution* as deletion, so the phenotype transfers to the fast deletion-based version;
+fixing is just the easy way to test correctness.) Ran a 4-seed × 150 s working-set
+ensemble vs the reference engine through the equivalence gate:
+
+| observable | role | ref | working-set | rel% | ok |
+|---|---|---|---|---|---|
+| dry_mass | primary | 390.85 | 390.36 | **−0.13%** | ✓ |
+| protein_frac | primary | 0.4865 | 0.4861 | −0.07% | ✓ |
+| rna_frac | primary | 0.1290 | 0.1288 | −0.18% | ✓ |
+| growth_rate | advisory | — | — | −7.2% (tol 25%) | ✓ |
+| ppgpp | advisory | — | — | +11.0% (tol 25%) | ✓ |
+
+**→ EQUIVALENT.** While fixing ~8,751 of 9,460 reactions to zero each step (solving on
+~700; final |W|~568; ~15 refreshes/seed), the phenotype stays within **0.13% on dry
+mass** — far inside the 3% bar. The alternate-optima reroutings that blocked the exact
+path (§ "L1 pFBA") **wash out at the phenotype level**. So the **L2/QP unique-optimum
+machinery is NOT needed** — path (b) is the answer. (dry_mass is 8.6σ from the ref mean:
+a real but biologically negligible deviation — detectable, not meaningful, which is
+exactly what the discovery-loop bar intends.)
+
+### Remaining work (path (b) validated → productionize)
+1. **Deletion-based working-set solver for SPEED.** The phenotype is validated with
+   column *fixing*; fixing doesn't speed GLPK (P0: only *deletion* gives the 3.4×). The
+   production `MetabolismWorkingSet` must delete the excluded columns from a solver-owned
+   restricted LP and re-add on refresh — same solution (so phenotype carries over), with
+   the P0 speedup. Keep the full LP as the refresh oracle.
+2. **Working-set policy tuning:** refresh period (10 worked; longer = faster, more drift
+   — sweep against the gate), eviction, and seeding `W` from catalyst/kinetic signals so
+   the first non-refresh steps start warm.
+3. **Wire `MetabolismWorkingSet`** as an opt-in backend (the `MetabolismHighs` /
+   `_resolve_step_overrides()` seam); default stays the full LP (parity untouched).
+4. **Full gate before shipping:** 8 seeds × 350 s across every target medium
+   (minimal/with_aa/acetate; add anaerobic/succinate once their bundles exist), + a speed
+   benchmark of the deletion-based backend end-to-end.
 1. **Prototype the column-generation loop (the P0-equivalent for this design):** on a
    live step, solve on `W` = recently-active reactions, price the excluded columns
    against the duals, add improving ones, re-solve. Verify (a) the restricted+priced
