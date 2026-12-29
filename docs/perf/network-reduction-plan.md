@@ -319,20 +319,47 @@ machinery is NOT needed** — path (b) is the answer. (dry_mass is 8.6σ from th
 a real but biologically negligible deviation — detectable, not meaningful, which is
 exactly what the discovery-loop bar intends.)
 
-### Remaining work (path (b) validated → productionize)
-1. **Deletion-based working-set solver for SPEED.** The phenotype is validated with
-   column *fixing*; fixing doesn't speed GLPK (P0: only *deletion* gives the 3.4×). The
-   production `MetabolismWorkingSet` must delete the excluded columns from a solver-owned
-   restricted LP and re-add on refresh — same solution (so phenotype carries over), with
-   the P0 speedup. Keep the full LP as the refresh oracle.
-2. **Working-set policy tuning:** refresh period (10 worked; longer = faster, more drift
-   — sweep against the gate), eviction, and seeding `W` from catalyst/kinetic signals so
-   the first non-refresh steps start warm.
-3. **Wire `MetabolismWorkingSet`** as an opt-in backend (the `MetabolismHighs` /
-   `_resolve_step_overrides()` seam); default stays the full LP (parity untouched).
-4. **Full gate before shipping:** 8 seeds × 350 s across every target medium
-   (minimal/with_aa/acetate; add anaerobic/succinate once their bundles exist), + a speed
-   benchmark of the deletion-based backend end-to-end.
+## Backend BUILT + wired (fix-in-place, v1)
+
+`viva_ecoli_core/processes/metabolism_workingset.py` — `MetabolismWorkingSet(Metabolism)`,
+opt-in via `VIVA_ECOLI_CORE_FBA_WORKINGSET=1` (refresh period
+`VIVA_ECOLI_CORE_WS_REFRESH`, default 10), selected at build time by
+`ecoli_baseline._resolve_step_overrides()` (the `MetabolismHighs` seam). It wraps
+`fba.solve`: fix reactions outside `W` to `[0,0]` between full refreshes; on any
+restricted-solve infeasibility it falls back to a full solve and relearns `W` (so `W`
+is never wrong, only transiently small — the "nothing locked out" guarantee).
+
+Validated (`ws_backend_test.py`, `tests/test_metabolism_workingset.py`):
+- **Parity gate: 4 passed** with the toggle off — default full-LP path is bit-exact.
+- **Equivalence gate: PASS** with the toggle on (5 seeds × 200 s): dry_mass −0.18%,
+  protein_frac −0.08%, rna_frac −0.22% — all inside 3%. Two `GLP_NOFEAS` events during
+  the run were caught by the fallback; phenotype held.
+- Unit + integration tests green (toggle wiring, explicit-override precedence, W
+  actually restricts).
+
+**Speed of v1 is modest** — fixing gives ~1.33× on the solve (§ fix-vs-deletion), ~4-5%
+end-to-end. v1's value is the validated, robust, dynamic *mechanism*; the speed prize is
+the deletion-based v2.
+
+### Remaining work (v2 — speed) and the parallel-refresh idea
+1. **Deletion-based restricted LP for the real speedup (1.92× solve).** Keep a
+   solver-owned restricted LP (full LP minus excluded columns); same solution as fixing,
+   so v1's phenotype validation carries over. The obstacle is that the metabolism's
+   per-tick setters address reactions by column, so deletion needs a separate LP whose
+   W-columns' bounds/targets are synced from the full LP each step (~700 columns), with
+   the full LP kept as the refresh oracle.
+2. **Parallel refresh (vivarium step parallelism).** The full-LP refresh oracle is the
+   expensive periodic cost. Run it as a *separate vivarium process/step* on another core,
+   asynchronously feeding `W` to the fast restricted solve — so the main loop never pays
+   the full solve inline. This is where "break the problem into separate small steps"
+   fits: not splitting the LP (dense coupling defeats that), but decoupling the *refresh*
+   from the *hot solve* across steps. Design: refresh step writes `W` to a shared store;
+   restricted solver reads the latest `W`; staleness bounded by the refresh period.
+3. **Policy tuning:** refresh period (10 worked; longer = faster, more drift — sweep
+   against the gate), eviction, warm `W` seeding from catalyst/kinetic signals.
+4. **Full gate before shipping v2:** 8 seeds × 350 s across every target medium
+   (minimal/with_aa/acetate; add anaerobic/succinate once their bundles exist) + an
+   end-to-end speed benchmark.
 1. **Prototype the column-generation loop (the P0-equivalent for this design):** on a
    live step, solve on `W` = recently-active reactions, price the excluded columns
    against the duals, add improving ones, re-solve. Verify (a) the restricted+priced
