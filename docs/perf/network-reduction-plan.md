@@ -1,7 +1,15 @@
 # Network-reduction plan — shrinking the metabolism FBA LP
 
 **Status:** proposed (follow-up to PR #27 — the statistical-equivalence gate).
-**Owner:** TBD. **Gate:** `viva_ecoli_core._compare.equivalence` (not bit-for-bit parity).
+**Owner:** TBD. **Gate:** bit-for-bit parity (exact column-generation mode) or
+`viva_ecoli_core._compare.equivalence` (sampled/lazy mode).
+
+> **Architecture note (read first):** the design is a **dynamic, adaptive
+> working-set LP (column generation)**, NOT a static offline-reduced network. A
+> baked `S_red` would lock reactions out of ever re-entering, which the requirement
+> forbids. The "Approach / Phasing" sections below describe the original static
+> framing and are kept for the P0/P1 headroom evidence they motivated; the binding
+> design is **"Architecture revision: DYNAMIC working-set"** further down.
 
 ## Why
 
@@ -186,15 +194,72 @@ unsound for those media. Extrapolating from the bounded per-medium blocks, even 
 the anaerobic program the union likely stays well under ~2,000 reactions (≥80%
 prunable, ≳2.5× LP cut) — but that must be *measured* on a proper bundle, not assumed.
 
-### Remaining P1 → P2 work
-1. Build/obtain a multi-media bundle registering all target media's molecules (or run
-   each medium's own ParCa bundle), and measure the full cross-media × cell-cycle
-   union over multi-generation runs — the reduction's correctness basis.
-2. Build `S_red` keeping that union (+ protected interface + kinetic reactions).
-3. Wire `MetabolismReduced` as an opt-in backend (the `MetabolismHighs` /
-   `_resolve_step_overrides()` seam).
-4. Validate against the equivalence gate (reference full-LP vs candidate reduced-LP
-   ensembles) on every target medium; tune until primary observables pass.
+## Architecture revision: DYNAMIC working-set, not a baked `S_red`
+
+**Requirement (Eran):** the pruning must adapt on the fly as media, gene/catalyst
+coverage, and data availability change — **no reaction may be permanently locked out
+of re-entering.** A static offline `S_red` (a fixed cross-media union, shipped as an
+artifact) is exactly that lock-out and is therefore rejected. The sections above
+(P0/P1) stand as *motivation and headroom evidence*; the design below replaces the
+"build a fixed reduced network" approach.
+
+**Design: an adaptive working-set FBA (column generation).** The LP carries only the
+reactions that can *currently* carry flux (the working set `W`); `W` expands and
+contracts each step, driven by signals the model already computes:
+- media → exchange bounds (reachable uptake/catabolism),
+- catalyst coverage → `catalysis_matrix · catalyst_counts` → `no_rxn_mask` (the model
+  already diffs this per tick),
+- kinetic-data availability → which reactions carry targets,
+- and the solver's own **duals** — a reaction re-enters the moment its reduced cost
+  says it would improve the objective.
+
+Nothing is cut permanently: an excluded reaction is simply out of `W` this step and
+re-enters automatically when any of those signals favor it.
+
+**Two correctness tiers (measured):**
+- **Tier 1 — forced-zero exclusion (EXACT, free): only ~1.2% (110 rxns).** Reactions
+  fixed at `[0,0]` (catalyst-absent + irreversible) cannot carry flux, so dropping
+  them never changes the optimum. Small — not the win on its own, but a free,
+  always-parity-safe floor.
+- **Tier 2 — column generation (the ~91% win; EXACT if verified, gated if sampled).**
+  The ~8,648 zero-at-optimum-but-feasible reactions are excluded from the inner solve
+  and **priced** after it: reduced cost `r_j = c_j − yᵀA_j` over the excluded columns
+  is one sparse mat-vec against the solved duals `y`; any `r_j` that would improve the
+  objective is added to `W` and the LP re-solved; iterate until none remain. At that
+  point `W`'s optimum **equals the full-LP optimum** — standard column generation,
+  **bit-for-bit exact**. If verification is sampled/lazy for more speed, the residual
+  drift is bounded by the equivalence gate.
+
+**Why it pays (same mechanism P0 proved).** Inner solves run on ~1,100 columns, not
+12,484 (P0: 3.4× faster). Full pricing is **one mat-vec per round**, not per simplex
+iteration — so the ~30 iters/step price ~1,100 columns in the inner loop plus ~12k
+once to verify, vs ~30×12k for the full LP (~8× fewer column-prices). The working set
+is small and slow-changing (P1: ~600 active/step, union grows in bounded blocks), so
+few columns price in per step and re-solves are rare.
+
+**Why it beats the baked reduction on Eran's requirement.** It is inherently dynamic
+— `W` tracks whatever medium/condition/expression the run is in — so it needs **no
+offline cross-media bundle** and has **no lock-out**. It also dissolves the P1 bundle
+gap: anaerobic/succinate reactions enter `W` whenever their exchange molecules and
+catalysts are present, with no precomputed union required.
+
+### Remaining work (revised to the dynamic design)
+1. **Prototype the column-generation loop (the P0-equivalent for this design):** on a
+   live step, solve on `W` = recently-active reactions, price the excluded columns
+   against the duals, add improving ones, re-solve. Verify (a) the restricted+priced
+   optimum MATCHES the full-LP objective/fluxes (exactness), and (b) restricted-solve
+   + pricing wall-time beats the full solve. This is the gate on the whole approach —
+   measure before building, exactly as P0/P1 did. Main unknown: the reduced-cost
+   computation on this homeostatic/kinetic-deviation objective (pseudo-reactions,
+   deviation vars) — get the objective/constraint bookkeeping right.
+2. **Working-set policy:** seed `W` (initial active set + catalyst-present + kinetic),
+   admission (forced-zero drop = tier 1 always; tier-2 via pricing), and eviction
+   (drop reactions nonbasic with unfavorable reduced cost for > K steps, bounded size).
+3. **Wire `MetabolismWorkingSet`** as an opt-in backend (the `MetabolismHighs` /
+   `_resolve_step_overrides()` seam). Default stays the full GLPK LP → parity
+   untouched.
+4. **Validate:** exact mode → the bit-for-bit parity gate (should stay green by
+   construction); sampled/lazy mode → the equivalence gate per medium.
 
 ## Risks / honest caveats
 - **Condition-dependence.** A reduction valid for one medium can be invalid for
