@@ -268,19 +268,35 @@ tested on a step that did NOT build `W`). Findings:
 **blocked on alternate optima**, not on speed or pricing. Naive restriction silently
 re-routes interface fluxes.
 
-**The enabling fix — pin a unique optimum.** Add a parsimonious-FBA-style secondary
-objective (lexicographic: first the homeostatic/kinetic deviation objective, then
-minimize total |flux|) that BOTH the full and restricted LP share. A unique optimum is
-basis-independent, so the restricted solution coincides with the full one on the shared
-support → interface-exact, and plausibly bit-exact. This must land FIRST; everything
-downstream depends on it. Note it is itself a numeric change to the engine (the current
-engine has no tie-break), so pinning the optimum is gated by the equivalence gate (and
-re-baselines parity) before any working-set restriction is layered on.
+**Attempted fix — L1 pFBA — DOES NOT WORK (executed).** Hypothesis: add a
+parsimonious-FBA secondary objective (pin the primary deviation optimum, then minimize
+total flux; all 9,460 reactions are irreversible so |v|=v, no splitting) to make the
+optimum unique and basis-independent. Implemented and tested (`pfba_proto.py`): pin the
+primary via a `≤ z*+tol` constraint row, re-objective to Σvⱼ, solve both the full LP and
+one restricted to the full-pFBA's **own support** (452 active reactions). Result:
+**restricted-pFBA still differs from full-pFBA — 51 kinetic-interface fluxes shift**
+(vs 35 with no pFBA at all). **The L1 min-total-flux objective is itself degenerate** (an
+optimal L1 *face*, not a point), so it does not pin a unique flux distribution. L1 pFBA
+is not the fix.
+
+**The two real paths forward (L1 ruled out):**
+- **(a) L2 / QP tie-break (exact, heavier).** Minimize Σvⱼ² subject to the primary
+  optimum — strictly convex, so the optimum is **unique** and restriction becomes
+  interface-exact (plausibly bit-exact). But it is a quadratic program the GLPK backend
+  cannot solve; needs a QP solver (CPLEX — `nf_cplex` exists but CPLEX isn't installed —
+  or OSQP/quadprog wired as a new backend). Bigger lift.
+- **(b) Gate the restricted solver directly (pragmatic, cheaper — RECOMMENDED FIRST).**
+  Skip unique-optimum entirely: build the dynamic working-set solver, accept that it
+  picks a different optimal *vertex* (objective-exact, ~35 interface fluxes reroute), and
+  run it through the **equivalence gate** over an ensemble. The gate (already built, PR
+  #27) exists for exactly this question: do the internal reroutings move the *phenotype*
+  (dry mass, growth, fractions) beyond ~3%? They may wash out. If the gate passes, ship it
+  gated; if it fails, fall back to (a).
 
 ### Remaining work (revised to the dynamic design)
-0. **Pin a unique FBA optimum** (pFBA-style secondary objective), shared by full and
-   restricted solves — the precondition the prototype exposed. Validate against the
-   equivalence gate; it changes reference fluxes, so re-baseline parity to it.
+0. ~~Pin a unique optimum via L1 pFBA~~ — **tried, ruled out** (L1 is degenerate). Choose
+   path (b) gate-first (recommended) or (a) L2/QP. Under (b) there is no step-0 blocker:
+   go straight to the working-set solver and let the equivalence gate decide.
 1. **Prototype the column-generation loop (the P0-equivalent for this design):** on a
    live step, solve on `W` = recently-active reactions, price the excluded columns
    against the duals, add improving ones, re-solve. Verify (a) the restricted+priced
