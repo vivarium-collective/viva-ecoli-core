@@ -379,6 +379,22 @@ for a faster restriction mechanism, or reverted.
   path (bigger potential than ~9%), at the cost of a 1-step lag whose phenotype effect the
   equivalence gate must clear. This is the real home for "use vivarium's parallelization."
 
+## Prototype (B) result (executed): DEAD — the 1-step lag breaks the phenotype
+
+(B) pipelines the FBA off the critical path by applying step *t*'s solve at step *t+1*
+(a 1-step lag). Two sub-results:
+- **The concurrency IS achievable.** `swiglpk`'s `glp_simplex` holds the GIL
+  (`gil_test.py`: overlap ~0), BUT calling `glp_simplex` via **ctypes** on the same LP
+  pointer releases the GIL (`ctypes_gil_test.py`: ctypes obj == swiglpk obj; concurrent
+  1.18 ms < sequential 1.94 ms). So a background thread CAN overlap the solve — no
+  multiprocessing needed. Elegant, and it works.
+- **But the lag is biologically fatal.** Measured the 1-step lag's phenotype FIRST,
+  synchronously (`lag_gate.py`, 5 seeds × 200 s), before building any threading:
+  dry_mass **+12.7% (622σ)**, protein_frac −14.2%, rna_frac −9.1%, growth_rate +1557% —
+  all FAIL, with a flood of "negative amino acid target" warnings. The metabolism FBA is
+  too tightly coupled to AA supply/demand and the rest of the cell; lagging its fluxes by
+  even 1 s diverges. **(B) is dead** regardless of the (working) concurrency unlock.
+
 ## Prototype (A) result (executed): real 2.29× on the solve, but gated behind persistent-R surgery
 
 `persist_R_proto.py` first gave a bogus 128× — R was solving a STALE problem because
@@ -405,10 +421,22 @@ column layout — NetworkFlowGLPK surgery: mid-run solver swap, R-layout
 flux read-back remap, refresh rebuild, retry/relaxation path. Real, risky engineering for
 ~6–7% overall.
 
-**Decision input:** (A) works but its realizable gain (~6–7%) is gated behind risky
-persistent-R surgery, while **(B) parallelism removes the whole ~6.5 ms solve from the
-critical path (~11–15% overall) and sidesteps all restricted-LP complexity** — it needs
-only the 1-step lag to clear the equivalence gate. The prototype points to (B).
+## BOTTOM LINE — all FBA-speedup avenues measured
+
+| avenue | result |
+|---|---|
+| Tier-A memoization | **+4.5%, parity-safe — BANKED** (PR #27) |
+| statistical-equivalence gate | **BANKED** infrastructure (made all the above measurable) |
+| column reduction (fixing / per-step deletion) | **DEAD** — Python/swiglpk per-step manipulation (~14–17k calls) cancels the fewer-column solve saving; v1 measured *slower* than default |
+| (A) persistent-R + setter redirect | **VIABLE but marginal** — real 2.29× on the solve (~6–7% overall), gated behind risky NetworkFlowGLPK surgery; the easy copy-rebuild is a wash |
+| (B) pipelined FBA (1-step lag) | **DEAD** — concurrency works (ctypes GIL release) but the lag breaks the phenotype (dry_mass 622σ) |
+
+The metabolism FBA is a **tightly-coupled, critical-path solve** that resists both
+reduction (Python overhead) and parallelization (lag breaks biology) in this
+architecture. The only remaining positive-EV lever is **(A)**, for ~6–7% at real
+engineering cost/risk. Banked wins stand at **~4.5%** (memoization) plus the
+equivalence-gate infrastructure. Further speed would come from a different layer
+(native/C restriction, or a non-FBA metabolism), not from these levers.
 
 ### (superseded) deletion v2 + parallel-refresh idea
 1. **Deletion-based restricted LP for the real speedup (1.92× solve).** Keep a
