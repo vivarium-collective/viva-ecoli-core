@@ -152,13 +152,49 @@ result: the ever-active set is a **union of discrete metabolic programs**, so a
 condition-robust reduction is enumerable (keep the union over media × cell-cycle
 phases) rather than open-ended.
 
-**Still open — the gating measurement before building:** the **cross-media** union.
-This run is one medium; other media (alternate carbon sources, amino-acid
-supplementation, anaerobic) will activate different programs. Measure the ever-active
-union across the media/conditions the study suite actually uses, over full
-multi-generation runs (through division, not just replication onset at step ~600).
-That union size sets the real win ceiling and is the reduction's correctness basis.
-Only then build `S_red` (P1 proper) and wire the opt-in backend (P2).
+## P1 results so far (executed): cross-media union ✅ (partial) + a bundle gap
+
+The study suite's media, by usage (grep over `~/code/viva-ecoli-studies*`): `minimal`
+(basal), `minimal_plus_amino_acids` (with_aa), `minimal_minus_oxygen` (anaerobic),
+`minimal_succinate`, `minimal_acetate`. Media is a runtime kwarg (`baseline(media=...)`,
+applied via `resolve_media`); the regulatory `condition` is NOT (it's baked into the
+sim_data bundle, so switching it needs a per-condition ParCa bundle).
+
+Ran the ever-active union across media (200 steps each, from the basal cache):
+
+| media | active | vs minimal |
+|---|---|---|
+| minimal | 718 (7.6%) | — |
+| minimal_plus_amino_acids | 980 (10.4%) | +349 new, −87 dropped |
+| minimal_acetate | 681 (7.2%) | +76 new, −113 dropped |
+| **union (3 media)** | **1,093 (11.6%)** | **88.4% prunable** |
+
+Each medium adds a **bounded** block (+349 AAs, +76 acetate) — the discrete-program
+structure holds across media, not just across the cell cycle. The win ceiling softens
+from the single-condition 92.6% to **~88% prunable across media** — a pruned LP of
+~4,100 columns vs 12,484, still a ~3× cut.
+
+**The bundle gap (now the explicit precondition for P1-proper):** `minimal_minus_oxygen`
+and `minimal_succinate` **cannot be run from the basal cache** — they need exchange
+molecules the basal FBA never registered (`FBAError: … 4FE-4S[c] is an unrecognized
+molecule`; `SUC[p] …`). So the basal bundle can only measure media whose molecule set
+is a subset of basal's. Anaerobic (fermentation — a large distinct program) and
+succinate are unmeasured here and would grow the union further. **The shippable
+reduction's correctness basis must be built from a bundle (or union of bundles) that
+registers every target medium's exchange molecules** — otherwise the reduced model is
+unsound for those media. Extrapolating from the bounded per-medium blocks, even adding
+the anaerobic program the union likely stays well under ~2,000 reactions (≥80%
+prunable, ≳2.5× LP cut) — but that must be *measured* on a proper bundle, not assumed.
+
+### Remaining P1 → P2 work
+1. Build/obtain a multi-media bundle registering all target media's molecules (or run
+   each medium's own ParCa bundle), and measure the full cross-media × cell-cycle
+   union over multi-generation runs — the reduction's correctness basis.
+2. Build `S_red` keeping that union (+ protected interface + kinetic reactions).
+3. Wire `MetabolismReduced` as an opt-in backend (the `MetabolismHighs` /
+   `_resolve_step_overrides()` seam).
+4. Validate against the equivalence gate (reference full-LP vs candidate reduced-LP
+   ensembles) on every target medium; tune until primary observables pass.
 
 ## Risks / honest caveats
 - **Condition-dependence.** A reduction valid for one medium can be invalid for
