@@ -702,23 +702,6 @@ FLOW_ORDER = [step for layer in build_execution_layers(DEFAULT_FEATURES) for ste
 STANDALONE_STEP_OVERRIDES: dict = {}
 
 
-def _resolve_step_overrides() -> dict:
-    """STANDALONE_STEP_OVERRIDES plus env-gated Tier-B backend selections, resolved at
-    BUILD time (so a reference and candidate can differ within one process).
-    ``VIVA_ECOLI_CORE_FBA_WORKINGSET=1`` selects the dynamic working-set FBA
-    (:class:`~viva_ecoli_core.processes.metabolism_workingset.MetabolismWorkingSet`) —
-    a deviating speedup governed by the statistical-equivalence gate, NOT bit-for-bit
-    parity. Default (unset) keeps the full-LP ``Metabolism``, so the parity gate is
-    unaffected. An explicit entry in STANDALONE_STEP_OVERRIDES wins over the toggle."""
-    overrides = dict(STANDALONE_STEP_OVERRIDES)
-    if "ecoli-metabolism" not in overrides:
-        from viva_ecoli_core.processes.metabolism_workingset import (
-            build_workingset_overrides,
-        )
-        overrides.update(build_workingset_overrides())
-    return overrides
-
-
 # Step ids that build to nothing, on purpose. 'dna-supercoiling-step' is named
 # by the 'supercoiling' feature but has no builder (the feature currently only
 # adds the dna_supercoiling_listener); it has always been skipped silently.
@@ -799,9 +782,8 @@ def _step_registry() -> dict:
         'ribosome_data_listener': TranslationDeriver,
         'media_update': MediaUpdate,
         'exchange_data': ExchangeData,
-        # Opt-in backend selections (empty unless a caller populated it or a Tier-B
-        # env toggle is set; resolved at build time).
-        **_resolve_step_overrides(),
+        # Opt-in backend selections (empty unless a caller populated it).
+        **STANDALONE_STEP_OVERRIDES,
     }.items()})
     return registry
 

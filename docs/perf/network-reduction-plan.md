@@ -319,15 +319,18 @@ machinery is NOT needed** — path (b) is the answer. (dry_mass is 8.6σ from th
 a real but biologically negligible deviation — detectable, not meaningful, which is
 exactly what the discovery-loop bar intends.)
 
-## Backend BUILT + wired (fix-in-place, v1)
+## Backend v1 was BUILT, measured as a pessimization, and REVERTED
 
-`viva_ecoli_core/processes/metabolism_workingset.py` — `MetabolismWorkingSet(Metabolism)`,
-opt-in via `VIVA_ECOLI_CORE_FBA_WORKINGSET=1` (refresh period
-`VIVA_ECOLI_CORE_WS_REFRESH`, default 10), selected at build time by
-`ecoli_baseline._resolve_step_overrides()` (the `MetabolismHighs` seam). It wraps
-`fba.solve`: fix reactions outside `W` to `[0,0]` between full refreshes; on any
-restricted-solve infeasibility it falls back to a full solve and relearns `W` (so `W`
-is never wrong, only transiently small — the "nothing locked out" guarantee).
+`MetabolismWorkingSet(Metabolism)` (fix-in-place working set, opt-in via
+`VIVA_ECOLI_CORE_FBA_WORKINGSET`, the `MetabolismHighs` seam) was built and
+phenotype-validated, then the end-to-end timing (below) showed it is a *speed
+pessimization* — the per-step Python fixing loop costs more than the solve it saves. It
+was **reverted** (module `metabolism_workingset.py`, its tests, and the
+`_resolve_step_overrides()` wiring removed) so PR #27 ships only the positive wins
+(memoization + equivalence gate). The validation results are kept here as the record.
+It wrapped `fba.solve`: fix reactions outside `W` to `[0,0]` between full refreshes; on
+any restricted-solve infeasibility it fell back to a full solve and relearned `W` (the
+"nothing locked out" guarantee).
 
 Validated (`ws_backend_test.py`, `tests/test_metabolism_workingset.py`):
 - **Parity gate: 4 passed** with the toggle off — default full-LP path is bit-exact.
