@@ -139,6 +139,8 @@ timeout_method = "thread"
 # Cython sources + pickled library defaults the engine loads at runtime.
 "viva_ecoli_core.processes.parca.wholecell.utils" = ["*.pyx", "*.pxd"]
 "viva_ecoli_core.library" = ["*.pickle"]
+# 3D structural packing state blobs + gene/uniprot maps (opt-in [structural] extra).
+"viva_ecoli_core.structural" = ["data/*"]
 
 [tool.setuptools]
 packages = { find = { where = ["."], include = ["viva_ecoli_core*"] } }
