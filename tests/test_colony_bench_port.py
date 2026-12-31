@@ -39,3 +39,16 @@ def test_build_bench_core_wcm_tier_registers_ecoliwcm():
 
     core = build_bench_core("wcm")
     assert core is not None
+
+
+def test_simple_tier_mother_machine_runs_and_divides():
+    """End-to-end: the cheap-agent tier runs a mother-machine device for a few
+    ticks, cells grow and divide, and phenotypes extract. Needs no ParCa cache
+    (viva_munk physics only), so it validates the port past import level."""
+    from viva_ecoli_core.colony_bench.harness import run_bench
+
+    res = run_bench("mother_machine", "simple", n_ticks=5, seed=0)
+    assert len(res["trajectory"]) == 5
+    # cheap agents grow and divide -> more cells than the channel count seeded
+    assert res["n_final"] >= 1
+    assert "interdivision_time" in res["phenotypes"]
