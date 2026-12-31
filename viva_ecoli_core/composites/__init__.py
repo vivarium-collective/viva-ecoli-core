@@ -12,6 +12,12 @@ from viva_superpowers.composite_generator import _REGISTRY as _COMPOSITE_REGISTR
 from viva_ecoli_core.composites import (  # noqa: F401
     ecoli_baseline,
     ecoli_colony,
+    # ecoli_structural (baseline_parsimony): the 3D structural composite. Its
+    # module stays parsimony-free at import — pbg_parsimony / structural.build
+    # are pulled only lazily (inside the core_extensions hook and Step bodies),
+    # so this eager import does NOT break the lean-core invariant
+    # (tests/test_no_parsimony.py).
+    ecoli_structural,
     # ecoli_population / parca_prep are no longer @composite_generators (fold
     # 2026-12-19): their builders are now MODES of ecoli_baseline / parca
     # respectively. They stay imported for their preserved helper functions
@@ -53,6 +59,7 @@ def _register_clean_alias(name: str, module: str | None = None) -> None:
 for _new in (
     "ecoli_baseline",
     "ecoli_colony",
+    "ecoli_structural",
     "parca",
     "vecoli",
 ):
@@ -65,6 +72,7 @@ for _new in (
 __all__ = [
     "ecoli_baseline",
     "ecoli_colony",
+    "ecoli_structural",
     "parca",
     "vecoli",
 ]
