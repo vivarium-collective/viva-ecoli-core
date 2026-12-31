@@ -262,14 +262,23 @@ def baseline_parsimony(
                 "relax_params": relax_params or {},
                 "envelope": envelope,
             },
+            # Store paths are the viva_ecoli_core canonical layout, NOT the
+            # flat v2ecoli paths the port was lifted from: bulk lives at
+            # ['cell','molecules'], the clock at ['clock','global_time'], and
+            # the unique molecules under ['cell','chromosome',...] (verified
+            # against the baseline nodes' own wiring — e.g. ecoli-metabolism
+            # reads bulk at ['cell','molecules'] and global_time at
+            # ['clock','global_time']). With the old flat paths the pack step
+            # bound to empty default stores (global_time stuck at 0.0, bulk
+            # with no 'id' field) so no snapshot ever fired.
             "inputs": {
-                "bulk": ["bulk"],
+                "bulk": ["cell", "molecules"],
                 "shape": ["shape"],
-                "global_time": ["global_time"],
-                "full_chromosome": ["unique", "full_chromosome"],
-                "active_RNAP": ["unique", "active_RNAP"],
-                "active_replisome": ["unique", "active_replisome"],
-                "chromosome_domain": ["unique", "chromosome_domain"],
+                "global_time": ["clock", "global_time"],
+                "full_chromosome": ["cell", "chromosome", "full_chromosome"],
+                "active_RNAP": ["cell", "chromosome", "active_RNAP"],
+                "active_replisome": ["cell", "chromosome", "active_replisome"],
+                "chromosome_domain": ["cell", "chromosome", "chromosome_domain"],
             },
             "outputs": {"pack_status": ["pack_status"]},
         }
