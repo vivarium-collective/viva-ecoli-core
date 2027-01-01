@@ -2204,6 +2204,12 @@ def baseline(
     # unperturbed cached configs at division (#505). Empty/None -> daughters
     # rebuild the plain baseline unchanged.
     loader._config_overrides = config_overrides
+    # Composite layout, read by the Division step config (_helpers) so each
+    # rebuilt daughter shares the mother's layout: biological for the standalone
+    # single-cell / lineage mother (default True), flat for the EcoliWCM colony
+    # sub-cell (biological_layout=False). A flat sub-cell whose daughters were
+    # relabeled biological crashed the colony carry at the first division.
+    loader._biological_layout = bool(biological_layout)
 
     # Build execution layers for the requested feature set
     execution_layers = build_execution_layers(features)

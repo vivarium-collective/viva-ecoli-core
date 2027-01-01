@@ -223,6 +223,22 @@ class Division(V2Step):
         # legacy mass-distribution threshold is used instead.
         self.d_period = bool(self.parameters.get('d_period', True))
 
+        # Layout of the composite this Division step lives in, threaded from
+        # baseline()'s ``biological_layout`` (see _helpers division config).
+        # True (default, the STANDALONE single-cell / lineage composite): each
+        # rebuilt daughter is relabeled to the biological STORE_GROUPS hierarchy
+        # so every generation shares the mother's layout. False (the EcoliWCM
+        # colony sub-cell, built biological_layout=False): the daughter MUST stay
+        # flat to match the flat inner composite — the colony carry machinery
+        # (workflow/lineage.select_carry_daughters / apply_carry_state) addresses
+        # the divided daughter state by FLAT key, so a biological daughter added
+        # to the flat inner agents map realizes its flat ``bulk`` store to the
+        # empty default and the carry snapshots ``[]``, overwriting the rebuilt
+        # daughter's good bulk and crashing every bulk['id'] reader at the
+        # daughter's first tick.
+        self._biological_layout = bool(
+            self.parameters.get('biological_layout', True))
+
         # Division mass multiplier
         seed = self._seed
         self.division_mass_multiplier = 1
@@ -474,24 +490,18 @@ class Division(V2Step):
                     inst = div_edge.get('instance')
                     if inst is not None:
                         inst.agent_id = daughter_id
-                # Relabel the finished daughter to the SAME biological layout the
-                # single-cell mother gets (ecoli_baseline applies this when
-                # biological_layout=True). All the carry/divide/overlay machinery
-                # above addresses the daughter by FLAT key (divide_cell reads the
-                # Division step's flat ports; the overlays, carried listeners and
-                # mass seed all write flat stores), so it must run first — then
-                # this one relabel moves listeners -> cell/observables,
-                # bulk -> cell/molecules, &c. and remaps every edge's wires,
-                # exactly as the mother. Without it a flat daughter resolved
-                # against the agents-Map's (biological) shared _value schema grew
-                # an EMPTY cell/observables scaffold beside its real flat
-                # listeners (readers that address the nested path saw zeros);
-                # now daughter state and the promoted schema agree, and every
-                # generation shares one layout. Resolves ecoli_baseline.py's
-                # "Migrating them is a later increment."
-                from viva_ecoli_core.composites.store_groups import (
-                    _apply_store_groups)
-                _apply_store_groups(agent)
+                # Relabel the finished daughter to the mother's layout. All the
+                # carry/divide/overlay machinery above addresses the daughter by
+                # FLAT key (divide_cell reads the Division step's flat ports; the
+                # overlays, carried listeners and mass seed all write flat
+                # stores), so it must run FIRST — then, ONLY in a biological
+                # composite, _finish_daughter_layout moves listeners ->
+                # cell/observables, bulk -> cell/molecules, &c. and remaps every
+                # edge's wires, exactly as the mother. In a FLAT composite (the
+                # colony sub-cell) the daughter stays flat so it matches the flat
+                # inner agents map and the flat colony carry machinery. See
+                # _finish_daughter_layout / initialize.
+                self._finish_daughter_layout(agent)
                 return doc
 
             d1_doc = _build_daughter_doc(d1_data, d1_seed, d1_id)
@@ -537,6 +547,28 @@ class Division(V2Step):
             print(f'  DIVISION FAILED: {type(e).__name__}: {e}')
             traceback.print_exc()
             raise
+
+    def _finish_daughter_layout(self, agent):
+        """Relabel a rebuilt, FLAT daughter cell to the biological STORE_GROUPS
+        layout — but ONLY when this Division lives in a biological composite
+        (``biological_layout=True``, the standalone single-cell / lineage mother).
+
+        In a FLAT composite (``biological_layout=False``, the EcoliWCM colony
+        sub-cell) the daughter MUST stay flat: the inner agents map was realized
+        from a flat mother, and the colony carry machinery
+        (``workflow/lineage.select_carry_daughters`` -> ``apply_carry_state``)
+        addresses the divided daughter state by FLAT key. A biological daughter
+        added to that flat map realizes its flat ``bulk`` store to the empty
+        default, so the carry snapshots ``[]`` and overwrites the rebuilt
+        daughter's good bulk — crashing every ``bulk['id']`` reader at the
+        daughter's first tick. Keeping the daughter flat here is the fix; the
+        biological mother's daughters are relabeled exactly as before. See
+        ``initialize`` and ``ecoli_baseline.baseline``'s ``biological_layout``.
+        """
+        if not self._biological_layout:
+            return
+        from viva_ecoli_core.composites.store_groups import _apply_store_groups
+        _apply_store_groups(agent)
 
     def update(self, state, interval=None):
         return self.next_update(1.0, state)

@@ -1782,6 +1782,15 @@ def _get_special_step(loader, step_name, core, *, master_seed=0):
             div_config['configs'] = loader._configs
         div_config.setdefault('unique_names', getattr(loader, 'unique_names', []))
         div_config.setdefault('cache_dir', getattr(loader, 'cache_dir', 'out/cache'))
+        # Thread the composite's layout (baseline()'s biological_layout, set on
+        # the loader) so the Division step rebuilds each daughter in the SAME
+        # layout as the mother: biological for the standalone single-cell /
+        # lineage composite, flat for the EcoliWCM colony sub-cell. Without it a
+        # flat colony sub-cell got biological daughters whose flat bulk realized
+        # to [] and crashed the colony carry at the first division. Default True
+        # preserves the standalone single-cell behaviour.
+        div_config.setdefault(
+            'biological_layout', bool(getattr(loader, '_biological_layout', True)))
         # Thread the injected/swapped-process spec (fork_repo/fork_sim_data/
         # swap_processes/…) so the DivisionStep re-supplies it to each daughter's
         # baseline() rebuild — otherwise daughters revert to plain FBA baseline
